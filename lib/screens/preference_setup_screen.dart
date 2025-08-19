@@ -111,9 +111,9 @@ class PreferenceSetupScreen extends StatelessWidget {
                     CustomButton(
                       text: isTurkish ? 'Devam Et' : 'Continue',
                       onPressed: () => _complete(context),
-                      backgroundColor: isDark ? Colors.white.withOpacity(0.1) : Colors.white,
+                      backgroundColor: isDark ? Colors.white.withOpacity(0.05) : Colors.white,
                       textColor: isDark ? Colors.white : const Color(0xFF667eea),
-                      borderColor: isDark ? Colors.white.withOpacity(0.3) : null,
+                      borderColor: isDark ? Colors.white.withOpacity(0.4) : null,
                       icon: Icons.arrow_forward_rounded,
                     ),
                   ],

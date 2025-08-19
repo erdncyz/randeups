@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:provider/provider.dart';
+import 'config/firebase_config.dart';
+import 'providers/theme_provider.dart';
+import 'providers/language_provider.dart';
+import 'screens/onboarding_screen.dart';
+import 'screens/preference_setup_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
+import 'screens/register_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/edit_profile_screen.dart';
+import 'screens/discover_screen.dart';
+import 'screens/dashboard_screen.dart';
+import 'screens/create_appointment_screen.dart';
+import 'screens/appointments_screen.dart';
+import 'screens/messages_screen.dart';
+import 'screens/chat_screen.dart';
+import 'screens/notifications_screen.dart';
+import 'screens/calendar_screen.dart';
+import 'screens/appointment_settings_screen.dart';
+import 'services/auth_service.dart';
+import 'widgets/auth_wrapper.dart';
+import 'widgets/page_with_floating_settings.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await FirebaseConfig.initializeFirebase();
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => LanguageProvider()),
+        Provider<AuthService>(create: (_) => AuthService()),
+      ],
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, child) {
+          return MaterialApp(
+            title: 'Randeups',
+            debugShowCheckedModeBanner: false,
+            theme: themeProvider.lightTheme.copyWith(
+              pageTransitionsTheme: const PageTransitionsTheme(
+                builders: {
+                  TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+                },
+              ),
+            ),
+            darkTheme: themeProvider.darkTheme.copyWith(
+              pageTransitionsTheme: const PageTransitionsTheme(
+                builders: {
+                  TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+                },
+              ),
+            ),
+            themeMode: themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+            home: const AuthWrapper(),
+            routes: {
+              '/onboarding': (context) => const PageWithFloatingSettings(
+                child: OnboardingScreen(),
+                showFloatingSettings: false, // Don't show on onboarding
+              ),
+              '/preferences': (context) => const PageWithFloatingSettings(
+                child: PreferenceSetupScreen(),
+                showFloatingSettings: false,
+              ),
+              '/home': (context) => const PageWithFloatingSettings(
+                child: HomeScreen(),
+              ),
+              '/login': (context) => const PageWithFloatingSettings(
+                child: LoginScreen(),
+              ),
+              '/register': (context) => const PageWithFloatingSettings(
+                child: RegisterScreen(),
+              ),
+              '/settings': (context) => const PageWithFloatingSettings(
+                child: SettingsScreen(),
+              ),
+              '/profile': (context) => const PageWithFloatingSettings(
+                child: ProfileScreen(),
+              ),
+              '/edit-profile': (context) => const PageWithFloatingSettings(
+                child: EditProfileScreen(),
+              ),
+              '/discover': (context) => const PageWithFloatingSettings(
+                child: DiscoverScreen(),
+              ),
+              '/dashboard': (context) => const PageWithFloatingSettings(
+                child: DashboardScreen(),
+              ),
+              '/create-appointment': (context) => const PageWithFloatingSettings(
+                child: CreateAppointmentScreen(),
+              ),
+              '/appointments': (context) => const PageWithFloatingSettings(
+                child: AppointmentsScreen(),
+              ),
+              '/messages': (context) => const PageWithFloatingSettings(
+                child: MessagesScreen(),
+              ),
+              '/notifications': (context) => const PageWithFloatingSettings(
+                child: NotificationsScreen(),
+              ),
+              '/calendar': (context) => const PageWithFloatingSettings(
+                child: CalendarScreen(),
+              ),
+              '/appointment-settings': (context) => const PageWithFloatingSettings(
+                child: AppointmentSettingsScreen(),
+              ),
+            },
+            onGenerateRoute: (settings) {
+              // Backward compatibility: map legacy '/main' to '/home'
+              if (settings.name == '/main') {
+                return MaterialPageRoute(
+                  builder: (context) => const PageWithFloatingSettings(
+                    child: HomeScreen(),
+                  ),
+                  settings: const RouteSettings(name: '/home'),
+                );
+              }
+              
+              // Handle profile route with user ID
+              if (settings.name == '/profile' && settings.arguments != null) {
+                final userId = settings.arguments as String;
+                return MaterialPageRoute(
+                  builder: (context) => PageWithFloatingSettings(
+                    child: ProfileScreen(userId: userId),
+                  ),
+                  settings: settings,
+                );
+              }
+
+              // Handle chat route with arguments
+              if (settings.name == '/chat' && settings.arguments != null) {
+                final args = settings.arguments as Map<String, dynamic>;
+                final userId = args['userId'] as String;
+                final userName = args['userName'] as String;
+                return MaterialPageRoute(
+                  builder: (context) => PageWithFloatingSettings(
+                    child: ChatScreen(userId: userId, userName: userName),
+                  ),
+                  settings: settings,
+                );
+              }
+              
+              return null;
+            },
+            onUnknownRoute: (settings) => MaterialPageRoute(
+              builder: (context) => const PageWithFloatingSettings(
+                child: HomeScreen(),
+              ),
+              settings: const RouteSettings(name: '/home'),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

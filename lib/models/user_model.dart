@@ -1,0 +1,165 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class UserModel {
+  final String id;
+  final String email;
+  final String displayName;
+  final String? photoURL;
+  final String? bio;
+  final List<String> interests;
+  final List<String> socialMediaLinks;
+  final List<String> followers;
+  final List<String> following;
+  final List<String> followRequests; // Takip istekleri
+  final List<String> sentFollowRequests; // Gönderilen takip istekleri
+  final Map<String, dynamic> privacySettings;
+  final Map<String, dynamic> appointmentSettings; // Randevu ayarları
+  final DateTime createdAt;
+  final DateTime lastSeen;
+  final String? timezone;
+  final String language;
+  final bool emailVerified;
+  final bool disabled;
+
+  UserModel({
+    required this.id,
+    required this.email,
+    required this.displayName,
+    this.photoURL,
+    this.bio,
+    this.interests = const [],
+    this.socialMediaLinks = const [],
+    this.followers = const [],
+    this.following = const [],
+    this.followRequests = const [], // Takip istekleri
+    this.sentFollowRequests = const [], // Gönderilen takip istekleri
+    this.privacySettings = const {},
+    this.appointmentSettings = const {
+      'isPrivateProfile': false, // Profil gizli mi?
+      'autoAcceptAppointments': true, // Randevular otomatik onaylansın mı?
+      'availableDays': [1, 2, 3, 4, 5, 6, 7], // 1=Pazartesi, 7=Pazar
+      'availableHours': {
+        'start': '09:00',
+        'end': '18:00',
+      },
+      'maxAppointmentsPerDay': 5,
+      'minNoticeHours': 2, // En az kaç saat önceden randevu alınabilir
+    },
+    required this.createdAt,
+    required this.lastSeen,
+    this.timezone,
+    this.language = 'tr',
+    this.emailVerified = false,
+    this.disabled = false,
+  });
+
+  factory UserModel.fromMap(Map<String, dynamic> map) {
+    return UserModel(
+      id: map['id'] ?? '',
+      email: map['email'] ?? '',
+      displayName: map['displayName'] ?? '',
+      photoURL: map['photoURL'],
+      bio: map['bio'],
+      interests: List<String>.from(map['interests'] ?? []),
+      socialMediaLinks: List<String>.from(map['socialMediaLinks'] ?? []),
+      followers: List<String>.from(map['followers'] ?? []),
+      following: List<String>.from(map['following'] ?? []),
+      followRequests: List<String>.from(map['followRequests'] ?? []),
+      sentFollowRequests: List<String>.from(map['sentFollowRequests'] ?? []),
+      privacySettings: Map<String, dynamic>.from(map['privacySettings'] ?? {}),
+      appointmentSettings: Map<String, dynamic>.from(map['appointmentSettings'] ?? {
+        'isPrivateProfile': false,
+        'autoAcceptAppointments': true,
+        'availableDays': [1, 2, 3, 4, 5, 6, 7],
+        'availableHours': {
+          'start': '09:00',
+          'end': '18:00',
+        },
+        'maxAppointmentsPerDay': 5,
+        'minNoticeHours': 2,
+      }),
+      createdAt: (map['createdAt'] as Timestamp).toDate(),
+      lastSeen: (map['lastSeen'] as Timestamp).toDate(),
+      timezone: map['timezone'],
+      language: map['language'] ?? 'tr',
+      emailVerified: map['emailVerified'] ?? false,
+      disabled: map['disabled'] ?? false,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'email': email,
+      'displayName': displayName,
+      'photoURL': photoURL,
+      'bio': bio,
+      'interests': interests,
+      'socialMediaLinks': socialMediaLinks,
+      'followers': followers,
+      'following': following,
+      'followRequests': followRequests,
+      'sentFollowRequests': sentFollowRequests,
+      'privacySettings': privacySettings,
+      'appointmentSettings': appointmentSettings,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'lastSeen': Timestamp.fromDate(lastSeen),
+      'timezone': timezone,
+      'language': language,
+      'emailVerified': emailVerified,
+      'disabled': disabled,
+    };
+  }
+
+  UserModel copyWith({
+    String? id,
+    String? email,
+    String? displayName,
+    String? photoURL,
+    String? bio,
+    List<String>? interests,
+    List<String>? socialMediaLinks,
+    List<String>? followers,
+    List<String>? following,
+    List<String>? followRequests,
+    List<String>? sentFollowRequests,
+    Map<String, dynamic>? privacySettings,
+    Map<String, dynamic>? appointmentSettings,
+    DateTime? createdAt,
+    DateTime? lastSeen,
+    String? timezone,
+    String? language,
+    bool? emailVerified,
+    bool? disabled,
+  }) {
+    return UserModel(
+      id: id ?? this.id,
+      email: email ?? this.email,
+      displayName: displayName ?? this.displayName,
+      photoURL: photoURL ?? this.photoURL,
+      bio: bio ?? this.bio,
+      interests: interests ?? this.interests,
+      socialMediaLinks: socialMediaLinks ?? this.socialMediaLinks,
+      followers: followers ?? this.followers,
+      following: following ?? this.following,
+      followRequests: followRequests ?? this.followRequests,
+      sentFollowRequests: sentFollowRequests ?? this.sentFollowRequests,
+      privacySettings: privacySettings ?? this.privacySettings,
+      appointmentSettings: appointmentSettings ?? this.appointmentSettings,
+      createdAt: createdAt ?? this.createdAt,
+      lastSeen: lastSeen ?? this.lastSeen,
+      timezone: timezone ?? this.timezone,
+      language: language ?? this.language,
+      emailVerified: emailVerified ?? this.emailVerified,
+      disabled: disabled ?? this.disabled,
+    );
+  }
+
+  // Yardımcı metodlar
+  bool get isPrivateProfile => appointmentSettings['isPrivateProfile'] ?? false;
+  bool get autoAcceptAppointments => appointmentSettings['autoAcceptAppointments'] ?? true;
+  List<int> get availableDays => List<int>.from(appointmentSettings['availableDays'] ?? [1, 2, 3, 4, 5, 6, 7]);
+  Map<String, String> get availableHours => Map<String, String>.from(appointmentSettings['availableHours'] ?? {'start': '09:00', 'end': '18:00'});
+  int get maxAppointmentsPerDay => appointmentSettings['maxAppointmentsPerDay'] ?? 5;
+  int get minNoticeHours => appointmentSettings['minNoticeHours'] ?? 2;
+}

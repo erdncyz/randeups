@@ -24,8 +24,9 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
   late Animation<double> _scaleAnimation;
-  
-  bool _isLoading = false;
+
+  bool _isEmailLoading = false;
+  bool _isGoogleLoading = false;
   bool _obscurePassword = true;
 
   @override
@@ -94,7 +95,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
-      _isLoading = true;
+      _isEmailLoading = true;
     });
 
     try {
@@ -142,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     } finally {
       if (mounted) {
         setState(() {
-          _isLoading = false;
+          _isEmailLoading = false;
         });
       }
     }
@@ -150,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
 
   Future<void> _googleLogin() async {
     setState(() {
-      _isLoading = true;
+      _isGoogleLoading = true;
     });
 
     try {
@@ -175,7 +176,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     } finally {
       if (mounted) {
         setState(() {
-          _isLoading = false;
+          _isGoogleLoading = false;
         });
       }
     }
@@ -651,13 +652,21 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           ),
         ),
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  const SizedBox(height: 40),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(24.0),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight - 48,
+                  ),
+                  child: IntrinsicHeight(
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(height: 20),
                   
                   // Back Button
                   SlideTransition(
@@ -826,11 +835,11 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                             const SizedBox(height: 24),
                             
                             _buildActionButton(
-                              text: _isLoading ? 'Giriş Yapılıyor...' : 'Giriş Yap',
-                              onPressed: _isLoading ? () {} : _login,
+                              text: _isEmailLoading ? 'Giriş Yapılıyor...' : 'Giriş Yap',
+                              onPressed: _isEmailLoading ? () {} : _login,
                               backgroundColor: const Color(0xFF667eea),
                               icon: Icons.login,
-                              isLoading: _isLoading,
+                              isLoading: _isEmailLoading,
                             ),
                             
                             const SizedBox(height: 20),
@@ -865,11 +874,11 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                             const SizedBox(height: 20),
                             
                             _buildActionButton(
-                              text: _isLoading ? 'Giriş Yapılıyor...' : 'Google ile Giriş Yap',
-                              onPressed: _isLoading ? () {} : _googleLogin,
+                              text: _isGoogleLoading ? 'Giriş Yapılıyor...' : 'Google ile Giriş Yap',
+                              onPressed: _isGoogleLoading ? () {} : _googleLogin,
                               backgroundColor: const Color(0xFFff6b6b),
                               icon: Icons.g_mobiledata,
-                              isLoading: _isLoading,
+                              isLoading: _isGoogleLoading,
                             ),
                           ],
                         ),
@@ -911,9 +920,13 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   ),
                   
                   const SizedBox(height: 40),
-                ],
-              ),
-            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),

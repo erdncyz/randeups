@@ -171,10 +171,14 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [
-                              isDark ? Colors.white.withOpacity(0.12) : Colors.white.withOpacity(0.98),
-                              isDark ? Colors.white.withOpacity(0.08) : Colors.white.withOpacity(0.95),
-                              isDark ? Colors.white.withOpacity(0.05) : Colors.white.withOpacity(0.92),
+                            colors: isDark ? [
+                              const Color(0xFF1a1a2e).withOpacity(0.98),
+                              const Color(0xFF16213e).withOpacity(0.95),
+                              const Color(0xFF0f3460).withOpacity(0.92),
+                            ] : [
+                              Colors.white.withOpacity(0.98),
+                              Colors.white.withOpacity(0.95),
+                              Colors.white.withOpacity(0.92),
                             ],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -186,13 +190,13 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: isDark ? Colors.black.withOpacity(0.4) : Colors.black.withOpacity(0.15),
+                              color: isDark ? Colors.black.withOpacity(0.6) : Colors.black.withOpacity(0.15),
                               blurRadius: 30,
                               offset: const Offset(0, 15),
                               spreadRadius: 2,
                             ),
                             BoxShadow(
-                              color: isDark ? Colors.white.withOpacity(0.08) : Colors.white.withOpacity(0.9),
+                              color: isDark ? Colors.white.withOpacity(0.05) : Colors.white.withOpacity(0.9),
                               blurRadius: 2,
                               offset: const Offset(0, -2),
                             ),
@@ -232,6 +236,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
                                     color: isDark ? Colors.white : Colors.black87,
+                                    decoration: TextDecoration.none,
                                   ),
                                 ),
                               ],
@@ -246,6 +251,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                               subtitle: isDark ? 'Açık temaya geç' : 'Koyu temaya geç',
                               onTap: () {
                                 themeProvider.toggleTheme();
+                                _togglePanel(); // Close panel after theme change
                               },
                               isDark: isDark,
                               isActive: true,
@@ -260,6 +266,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                               subtitle: currentLanguage == 'tr' ? 'Switch to English' : 'Türkçeye geç',
                               onTap: () async {
                                 await languageProvider.toggleLanguage();
+                                _togglePanel(); // Close panel after language change
                               },
                               isDark: isDark,
                               isActive: true,
@@ -356,6 +363,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.white : Colors.black87,
+                      decoration: TextDecoration.none,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -365,6 +373,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                       fontSize: 13,
                       color: isDark ? Colors.white70 : Colors.black54,
                       fontWeight: FontWeight.w400,
+                      decoration: TextDecoration.none,
                     ),
                   ),
                 ],

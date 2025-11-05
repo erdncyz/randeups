@@ -759,6 +759,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.white : Colors.black,
+                      decoration: TextDecoration.none,
                     ),
                   ),
                   
@@ -769,6 +770,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: GoogleFonts.poppins(
                       fontSize: 13,
                       color: isDark ? Colors.white70 : Colors.black54,
+                      decoration: TextDecoration.none,
                     ),
                   ),
                 ],

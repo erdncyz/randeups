@@ -85,42 +85,55 @@ class MyApp extends StatelessWidget {
               ),
               '/login': (context) => const PageWithFloatingSettings(
                 child: LoginScreen(),
+                showFloatingSettings: false,
               ),
               '/register': (context) => const PageWithFloatingSettings(
                 child: RegisterScreen(),
+                showFloatingSettings: false,
               ),
               '/settings': (context) => const PageWithFloatingSettings(
                 child: SettingsScreen(),
+                showFloatingSettings: false,
               ),
               '/profile': (context) => const PageWithFloatingSettings(
                 child: ProfileScreen(),
+                showFloatingSettings: false,
               ),
               '/edit-profile': (context) => const PageWithFloatingSettings(
                 child: EditProfileScreen(),
+                showFloatingSettings: false,
               ),
               '/discover': (context) => const PageWithFloatingSettings(
                 child: DiscoverScreen(),
+                showFloatingSettings: false,
               ),
               '/dashboard': (context) => const PageWithFloatingSettings(
                 child: DashboardScreen(),
+                showFloatingSettings: false,
               ),
               '/create-appointment': (context) => const PageWithFloatingSettings(
                 child: CreateAppointmentScreen(),
+                showFloatingSettings: false,
               ),
               '/appointments': (context) => const PageWithFloatingSettings(
                 child: AppointmentsScreen(),
+                showFloatingSettings: false,
               ),
               '/messages': (context) => const PageWithFloatingSettings(
                 child: MessagesScreen(),
+                showFloatingSettings: false,
               ),
               '/notifications': (context) => const PageWithFloatingSettings(
                 child: NotificationsScreen(),
+                showFloatingSettings: false,
               ),
               '/calendar': (context) => const PageWithFloatingSettings(
                 child: CalendarScreen(),
+                showFloatingSettings: false,
               ),
               '/appointment-settings': (context) => const PageWithFloatingSettings(
                 child: AppointmentSettingsScreen(),
+                showFloatingSettings: false,
               ),
             },
             onGenerateRoute: (settings) {
@@ -139,6 +152,7 @@ class MyApp extends StatelessWidget {
                 final userId = settings.arguments as String;
                 return MaterialPageRoute(
                   builder: (context) => PageWithFloatingSettings(
+                    showFloatingSettings: false,
                     child: ProfileScreen(userId: userId),
                   ),
                   settings: settings,
@@ -152,6 +166,7 @@ class MyApp extends StatelessWidget {
                 final userName = args['userName'] as String;
                 return MaterialPageRoute(
                   builder: (context) => PageWithFloatingSettings(
+                    showFloatingSettings: false,
                     child: ChatScreen(userId: userId, userName: userName),
                   ),
                   settings: settings,

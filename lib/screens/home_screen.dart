@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../widgets/custom_button.dart';
 import '../providers/language_provider.dart';
+import '../providers/theme_provider.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -59,17 +60,23 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<LanguageProvider>(
-      builder: (context, languageProvider, child) {
+    return Consumer2<LanguageProvider, ThemeProvider>(
+      builder: (context, languageProvider, themeProvider, child) {
         final isTurkish = languageProvider.currentLanguage == 'tr';
-        
+        final isDark = themeProvider.isDarkMode;
+
         return Scaffold(
           body: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
+                colors: isDark ? [
+                  const Color(0xFF1a1a2e),
+                  const Color(0xFF16213e),
+                  const Color(0xFF0f3460),
+                  const Color(0xFF533483),
+                ] : [
                   const Color(0xFF667eea),
                   const Color(0xFF764ba2),
                   const Color(0xFFf093fb),
@@ -532,19 +539,28 @@ class _HomeScreenState extends State<HomeScreen>
           Text(
             title,
             style: GoogleFonts.poppins(
-              fontSize: 12,
+              fontSize: 10,
               fontWeight: FontWeight.w600,
               color: Colors.white,
+              height: 1.1,
+              letterSpacing: -0.3,
             ),
             textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
+          const SizedBox(height: 2),
           Text(
             subtitle,
             style: GoogleFonts.poppins(
-              fontSize: 10,
+              fontSize: 8.5,
               color: Colors.white.withOpacity(0.8),
+              height: 1.1,
+              letterSpacing: -0.2,
             ),
             textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),

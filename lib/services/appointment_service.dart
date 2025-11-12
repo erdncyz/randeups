@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
 import '../models/appointment_model.dart';
-import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 
@@ -48,6 +47,9 @@ class AppointmentService {
           .doc(appointmentId)
           .set(appointment.toMap());
 
+      print('✅ Randevu Firebase\'e kaydedildi: $appointmentId');
+      print('📤 Gönderen: $currentUser, Alıcı: $receiverId');
+
       // Send notification to receiver
       try {
         final currentUser = await _getCurrentUserId();
@@ -81,10 +83,7 @@ class AppointmentService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
-      await _firestore
-          .collection('appointments')
-          .doc(appointmentId)
-          .update({
+      await _firestore.collection('appointments').doc(appointmentId).update({
         'status': AppointmentStatus.accepted.toString().split('.').last,
         'acceptedAt': Timestamp.fromDate(DateTime.now()),
       });
@@ -123,10 +122,7 @@ class AppointmentService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
-      await _firestore
-          .collection('appointments')
-          .doc(appointmentId)
-          .update({
+      await _firestore.collection('appointments').doc(appointmentId).update({
         'status': AppointmentStatus.rejected.toString().split('.').last,
         'rejectedAt': Timestamp.fromDate(DateTime.now()),
       });
@@ -165,10 +161,7 @@ class AppointmentService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
-      await _firestore
-          .collection('appointments')
-          .doc(appointmentId)
-          .update({
+      await _firestore.collection('appointments').doc(appointmentId).update({
         'status': AppointmentStatus.cancelled.toString().split('.').last,
       });
 
@@ -180,8 +173,8 @@ class AppointmentService {
           if (currentUserData != null) {
             final appointment = await getAppointmentById(appointmentId);
             if (appointment != null) {
-              final otherUserId = appointment.senderId == currentUser 
-                  ? appointment.receiverId 
+              final otherUserId = appointment.senderId == currentUser
+                  ? appointment.receiverId
                   : appointment.senderId;
               await _notificationService.createAppointmentCancelledNotification(
                 otherUserId: otherUserId,
@@ -209,10 +202,7 @@ class AppointmentService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
-      await _firestore
-          .collection('appointments')
-          .doc(appointmentId)
-          .update({
+      await _firestore.collection('appointments').doc(appointmentId).update({
         'status': AppointmentStatus.completed.toString().split('.').last,
       });
     } catch (e) {
@@ -231,12 +221,16 @@ class AppointmentService {
       final querySnapshot = await _firestore
           .collection('appointments')
           .where('senderId', isEqualTo: currentUser)
-          .orderBy('createdAt', descending: true)
           .get();
 
-      return querySnapshot.docs
+      final appointments = querySnapshot.docs
           .map((doc) => AppointmentModel.fromMap(doc.data()))
           .toList();
+
+      // Sort in memory
+      appointments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+      return appointments;
     } catch (e) {
       throw Exception('Gönderilen randevular yüklenemedi: $e');
     }
@@ -253,12 +247,16 @@ class AppointmentService {
       final querySnapshot = await _firestore
           .collection('appointments')
           .where('receiverId', isEqualTo: currentUser)
-          .orderBy('createdAt', descending: true)
           .get();
 
-      return querySnapshot.docs
+      final appointments = querySnapshot.docs
           .map((doc) => AppointmentModel.fromMap(doc.data()))
           .toList();
+
+      // Sort in memory
+      appointments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+      return appointments;
     } catch (e) {
       throw Exception('Alınan randevular yüklenemedi: $e');
     }
@@ -272,27 +270,38 @@ class AppointmentService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
+      print('🔍 Randevular sorgulanıyor - Kullanıcı: $currentUser');
+
+      // Get sent appointments without orderBy to avoid index requirement
       final querySnapshot = await _firestore
           .collection('appointments')
           .where('senderId', isEqualTo: currentUser)
-          .orderBy('createdAt', descending: true)
           .get();
 
+      print('📤 Gönderilen randevular: ${querySnapshot.docs.length} adet');
+
+      // Get received appointments without orderBy to avoid index requirement
       final receivedQuerySnapshot = await _firestore
           .collection('appointments')
           .where('receiverId', isEqualTo: currentUser)
-          .orderBy('createdAt', descending: true)
           .get();
 
+      print('📥 Alınan randevular: ${receivedQuerySnapshot.docs.length} adet');
+
       final allAppointments = <AppointmentModel>[];
-      allAppointments.addAll(querySnapshot.docs.map((doc) => AppointmentModel.fromMap(doc.data())));
-      allAppointments.addAll(receivedQuerySnapshot.docs.map((doc) => AppointmentModel.fromMap(doc.data())));
-      
-      // Sort by createdAt descending
+      allAppointments.addAll(querySnapshot.docs
+          .map((doc) => AppointmentModel.fromMap(doc.data())));
+      allAppointments.addAll(receivedQuerySnapshot.docs
+          .map((doc) => AppointmentModel.fromMap(doc.data())));
+
+      // Sort by createdAt descending in memory
       allAppointments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      
+
+      print('📊 Toplam randevu: ${allAppointments.length} adet');
+
       return allAppointments;
     } catch (e) {
+      print('❌ Randevular yüklenirken hata: $e');
       throw Exception('Randevular yüklenemedi: $e');
     }
   }
@@ -308,13 +317,18 @@ class AppointmentService {
       final querySnapshot = await _firestore
           .collection('appointments')
           .where('receiverId', isEqualTo: currentUser)
-          .where('status', isEqualTo: AppointmentStatus.pending.toString().split('.').last)
-          .orderBy('createdAt', descending: true)
+          .where('status',
+              isEqualTo: AppointmentStatus.pending.toString().split('.').last)
           .get();
 
-      return querySnapshot.docs
+      final appointments = querySnapshot.docs
           .map((doc) => AppointmentModel.fromMap(doc.data()))
           .toList();
+
+      // Sort in memory
+      appointments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+      return appointments;
     } catch (e) {
       throw Exception('Bekleyen randevular yüklenemedi: $e');
     }
@@ -331,38 +345,24 @@ class AppointmentService {
       final startOfDay = DateTime(date.year, date.month, date.day);
       final endOfDay = startOfDay.add(const Duration(days: 1));
 
-      final sentQuerySnapshot = await _firestore
-          .collection('appointments')
-          .where('senderId', isEqualTo: currentUser)
-          .where('dateTime', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
-          .where('dateTime', isLessThan: Timestamp.fromDate(endOfDay))
-          .where('status', whereIn: [
-            AppointmentStatus.accepted.toString().split('.').last,
-            AppointmentStatus.completed.toString().split('.').last,
-          ])
-          .orderBy('dateTime')
-          .get();
+      // Get all appointments and filter in memory to avoid complex index requirements
+      final allAppointments = await getAllAppointments();
 
-      final receivedQuerySnapshot = await _firestore
-          .collection('appointments')
-          .where('receiverId', isEqualTo: currentUser)
-          .where('dateTime', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
-          .where('dateTime', isLessThan: Timestamp.fromDate(endOfDay))
-          .where('status', whereIn: [
-            AppointmentStatus.accepted.toString().split('.').last,
-            AppointmentStatus.completed.toString().split('.').last,
-          ])
-          .orderBy('dateTime')
-          .get();
+      // Filter by date and status
+      final filteredAppointments = allAppointments.where((appointment) {
+        final isInDateRange = appointment.dateTime
+                .isAfter(startOfDay.subtract(const Duration(seconds: 1))) &&
+            appointment.dateTime.isBefore(endOfDay);
+        final isAcceptedOrCompleted =
+            appointment.status == AppointmentStatus.accepted ||
+                appointment.status == AppointmentStatus.completed;
+        return isInDateRange && isAcceptedOrCompleted;
+      }).toList();
 
-      final allAppointments = <AppointmentModel>[];
-      allAppointments.addAll(sentQuerySnapshot.docs.map((doc) => AppointmentModel.fromMap(doc.data())));
-      allAppointments.addAll(receivedQuerySnapshot.docs.map((doc) => AppointmentModel.fromMap(doc.data())));
-      
       // Sort by dateTime
-      allAppointments.sort((a, b) => a.dateTime.compareTo(b.dateTime));
-      
-      return allAppointments;
+      filteredAppointments.sort((a, b) => a.dateTime.compareTo(b.dateTime));
+
+      return filteredAppointments;
     } catch (e) {
       throw Exception('Tarih randevuları yüklenemedi: $e');
     }
@@ -378,35 +378,18 @@ class AppointmentService {
 
       final now = DateTime.now();
 
-      final sentQuerySnapshot = await _firestore
-          .collection('appointments')
-          .where('senderId', isEqualTo: currentUser)
-          .where('dateTime', isGreaterThan: Timestamp.fromDate(now))
-          .where('status', whereIn: [
-            AppointmentStatus.accepted.toString().split('.').last,
-          ])
-          .orderBy('dateTime')
-          .limit(10)
-          .get();
+      // Get all appointments and filter in memory
+      final allAppointments = await getAllAppointments();
 
-      final receivedQuerySnapshot = await _firestore
-          .collection('appointments')
-          .where('receiverId', isEqualTo: currentUser)
-          .where('dateTime', isGreaterThan: Timestamp.fromDate(now))
-          .where('status', whereIn: [
-            AppointmentStatus.accepted.toString().split('.').last,
-          ])
-          .orderBy('dateTime')
-          .limit(10)
-          .get();
+      // Filter upcoming accepted appointments
+      final upcomingAppointments = allAppointments.where((appointment) {
+        return appointment.dateTime.isAfter(now) &&
+            appointment.status == AppointmentStatus.accepted;
+      }).toList();
 
-      final allAppointments = <AppointmentModel>[];
-      allAppointments.addAll(sentQuerySnapshot.docs.map((doc) => AppointmentModel.fromMap(doc.data())));
-      allAppointments.addAll(receivedQuerySnapshot.docs.map((doc) => AppointmentModel.fromMap(doc.data())));
-      
       // Sort by dateTime and limit to 10
-      allAppointments.sort((a, b) => a.dateTime.compareTo(b.dateTime));
-      return allAppointments.take(10).toList();
+      upcomingAppointments.sort((a, b) => a.dateTime.compareTo(b.dateTime));
+      return upcomingAppointments.take(10).toList();
     } catch (e) {
       throw Exception('Yaklaşan randevular yüklenemedi: $e');
     }
@@ -415,10 +398,8 @@ class AppointmentService {
   // Get appointment by ID
   Future<AppointmentModel?> getAppointmentById(String appointmentId) async {
     try {
-      final doc = await _firestore
-          .collection('appointments')
-          .doc(appointmentId)
-          .get();
+      final doc =
+          await _firestore.collection('appointments').doc(appointmentId).get();
 
       if (doc.exists) {
         return AppointmentModel.fromMap(doc.data()!);
@@ -442,15 +423,16 @@ class AppointmentService {
 
       // Get receiver's appointment settings
       final receiver = await _authService.getUserProfile(receiverId);
-      
+
       // Check if receiver is private profile
       if (receiver.isPrivateProfile) {
         // Check if sender is following receiver
         final isFollowing = await _authService.isFollowingUser(receiverId);
         if (!isFollowing) {
           return {
-            'canCreate': false, 
-            'reason': 'Bu kullanıcıya randevu talebinde bulunmak için takip etmeniz gerekiyor',
+            'canCreate': false,
+            'reason':
+                'Bu kullanıcıya randevu talebinde bulunmak için takip etmeniz gerekiyor',
             'requiresFollow': true
           };
         }
@@ -467,21 +449,21 @@ class AppointmentService {
       // Check available days
       final dayOfWeek = dateTime.weekday;
       if (!receiver.availableDays.contains(dayOfWeek)) {
-        return {
-          'canCreate': false,
-          'reason': 'Bu gün randevu alınmıyor'
-        };
+        return {'canCreate': false, 'reason': 'Bu gün randevu alınmıyor'};
       }
 
       // Check available hours
-      final timeString = '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+      final timeString =
+          '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
       final startTime = receiver.availableHours['start'] ?? '09:00';
       final endTime = receiver.availableHours['end'] ?? '18:00';
-      
-      if (timeString.compareTo(startTime) < 0 || timeString.compareTo(endTime) > 0) {
+
+      if (timeString.compareTo(startTime) < 0 ||
+          timeString.compareTo(endTime) > 0) {
         return {
           'canCreate': false,
-          'reason': 'Bu saat aralığında randevu alınmıyor ($startTime - $endTime)'
+          'reason':
+              'Bu saat aralığında randevu alınmıyor ($startTime - $endTime)'
         };
       }
 
@@ -490,12 +472,14 @@ class AppointmentService {
       if (hoursUntilAppointment < receiver.minNoticeHours) {
         return {
           'canCreate': false,
-          'reason': 'En az ${receiver.minNoticeHours} saat önceden randevu alınmalı'
+          'reason':
+              'En az ${receiver.minNoticeHours} saat önceden randevu alınmalı'
         };
       }
 
       // Check if receiver has too many appointments on that day
-      final appointmentsOnDay = await getAppointmentsForDateWithUserId(receiverId, dateTime);
+      final appointmentsOnDay =
+          await getAppointmentsForDateWithUserId(receiverId, dateTime);
       if (appointmentsOnDay.length >= receiver.maxAppointmentsPerDay) {
         return {
           'canCreate': false,
@@ -514,30 +498,39 @@ class AppointmentService {
 
       return {'canCreate': true};
     } catch (e) {
-      return {'canCreate': false, 'reason': 'Kontrol sırasında hata oluştu: $e'};
+      return {
+        'canCreate': false,
+        'reason': 'Kontrol sırasında hata oluştu: $e'
+      };
     }
   }
 
   // Get appointments for a specific date (new method with userId parameter)
-  Future<List<AppointmentModel>> getAppointmentsForDateWithUserId(String userId, DateTime date) async {
+  Future<List<AppointmentModel>> getAppointmentsForDateWithUserId(
+      String userId, DateTime date) async {
     try {
       final startOfDay = DateTime(date.year, date.month, date.day);
       final endOfDay = startOfDay.add(const Duration(days: 1));
 
+      // Get all appointments for this user and filter in memory
       final querySnapshot = await _firestore
           .collection('appointments')
           .where('receiverId', isEqualTo: userId)
-          .where('dateTime', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
-          .where('dateTime', isLessThan: Timestamp.fromDate(endOfDay))
-          .where('status', whereIn: [
-            AppointmentStatus.pending.toString().split('.').last,
-            AppointmentStatus.accepted.toString().split('.').last,
-          ])
           .get();
 
-      return querySnapshot.docs
+      final appointments = querySnapshot.docs
           .map((doc) => AppointmentModel.fromMap(doc.data()))
-          .toList();
+          .where((appointment) {
+        final isInDateRange = appointment.dateTime
+                .isAfter(startOfDay.subtract(const Duration(seconds: 1))) &&
+            appointment.dateTime.isBefore(endOfDay);
+        final isPendingOrAccepted =
+            appointment.status == AppointmentStatus.pending ||
+                appointment.status == AppointmentStatus.accepted;
+        return isInDateRange && isPendingOrAccepted;
+      }).toList();
+
+      return appointments;
     } catch (e) {
       throw Exception('Randevular yüklenemedi: $e');
     }
@@ -553,7 +546,8 @@ class AppointmentService {
           .collection('appointments')
           .where('senderId', isEqualTo: currentUser)
           .where('receiverId', isEqualTo: targetUserId)
-          .where('status', isEqualTo: AppointmentStatus.pending.toString().split('.').last)
+          .where('status',
+              isEqualTo: AppointmentStatus.pending.toString().split('.').last)
           .get();
 
       return querySnapshot.docs.isEmpty;
@@ -572,14 +566,18 @@ class AppointmentService {
       final user = await _authService.getUserProfile(userId);
       final availability = <String, Map<String, dynamic>>{};
 
-      for (DateTime date = startDate; date.isBefore(endDate.add(const Duration(days: 1))); date = date.add(const Duration(days: 1))) {
+      for (DateTime date = startDate;
+          date.isBefore(endDate.add(const Duration(days: 1)));
+          date = date.add(const Duration(days: 1))) {
         final dayOfWeek = date.weekday;
         final isAvailableDay = user.availableDays.contains(dayOfWeek);
-        
+
         if (isAvailableDay) {
-          final appointmentsOnDay = await getAppointmentsForDateWithUserId(userId, date);
-          final availableSlots = user.maxAppointmentsPerDay - appointmentsOnDay.length;
-          
+          final appointmentsOnDay =
+              await getAppointmentsForDateWithUserId(userId, date);
+          final availableSlots =
+              user.maxAppointmentsPerDay - appointmentsOnDay.length;
+
           availability[date.toIso8601String().split('T')[0]] = {
             'isAvailable': true,
             'availableSlots': availableSlots,
@@ -610,12 +608,20 @@ class AppointmentService {
       }
 
       final allAppointments = await getAllAppointments();
-      
+
       int total = allAppointments.length;
-      int pending = allAppointments.where((a) => a.status == AppointmentStatus.pending).length;
-      int accepted = allAppointments.where((a) => a.status == AppointmentStatus.accepted).length;
-      int completed = allAppointments.where((a) => a.status == AppointmentStatus.completed).length;
-      int cancelled = allAppointments.where((a) => a.status == AppointmentStatus.cancelled).length;
+      int pending = allAppointments
+          .where((a) => a.status == AppointmentStatus.pending)
+          .length;
+      int accepted = allAppointments
+          .where((a) => a.status == AppointmentStatus.accepted)
+          .length;
+      int completed = allAppointments
+          .where((a) => a.status == AppointmentStatus.completed)
+          .length;
+      int cancelled = allAppointments
+          .where((a) => a.status == AppointmentStatus.cancelled)
+          .length;
 
       return {
         'total': total,

@@ -19,12 +19,13 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateMixin {
+class _ProfileScreenState extends State<ProfileScreen>
+    with TickerProviderStateMixin {
   late AnimationController _fadeController;
   late AnimationController _slideController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
-  
+
   final AuthService _authService = AuthService();
   UserModel? _user;
   Stream<UserModel?>? _userStream;
@@ -40,17 +41,17 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
   void initState() {
     super.initState();
     _isOwnProfile = widget.userId == null;
-    
+
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
     );
-    
+
     _slideController = AnimationController(
       duration: const Duration(milliseconds: 600),
       vsync: this,
     );
-    
+
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
@@ -58,7 +59,7 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
       parent: _fadeController,
       curve: Curves.easeInOut,
     ));
-    
+
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.3),
       end: Offset.zero,
@@ -66,7 +67,7 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
       parent: _slideController,
       curve: Curves.easeOutCubic,
     ));
-    
+
     _loadUserProfile();
   }
 
@@ -81,10 +82,13 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
   Future<void> _loadUserProfile() async {
     try {
       final userId = widget.userId ?? _authService.currentUser?.uid;
+      print('Loading profile for userId: $userId');
       if (userId != null) {
         _userStream = _authService.streamUser(userId);
         _userSubscription = _userStream!.listen((user) {
           if (!mounted) return;
+          print(
+              'User loaded: ${user?.displayName}, ID: ${user?.id}, Email: ${user?.email}');
           setState(() {
             _user = user;
             _isLoading = false;
@@ -99,6 +103,7 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
         });
       }
     } catch (e) {
+      print('Error loading profile: $e');
       setState(() {
         _isLoading = false;
       });
@@ -115,9 +120,11 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
       final currentUser = _authService.currentUser;
       if (currentUser != null) {
         final isFollowing = await _authService.isFollowingUser(_user!.id);
-        final hasFollowRequestSent = await _authService.hasFollowRequestSent(_user!.id);
-        final hasFollowRequestReceived = await _authService.hasFollowRequestFrom(_user!.id);
-        
+        final hasFollowRequestSent =
+            await _authService.hasFollowRequestSent(_user!.id);
+        final hasFollowRequestReceived =
+            await _authService.hasFollowRequestFrom(_user!.id);
+
         setState(() {
           _isFollowing = isFollowing;
           _hasFollowRequestSent = hasFollowRequestSent;
@@ -129,7 +136,7 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
 
   Future<void> _toggleFollow() async {
     if (_user == null) return;
-    
+
     try {
       if (_isFollowing) {
         await _authService.unfollowUser(_user!.id);
@@ -145,8 +152,9 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
         await _authService.followUser(_user!.id);
         // Check if it was a direct follow or follow request
         final isFollowing = await _authService.isFollowingUser(_user!.id);
-        final hasFollowRequestSent = await _authService.hasFollowRequestSent(_user!.id);
-        
+        final hasFollowRequestSent =
+            await _authService.hasFollowRequestSent(_user!.id);
+
         setState(() {
           _isFollowing = isFollowing;
           _hasFollowRequestSent = hasFollowRequestSent;
@@ -164,7 +172,7 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
 
   Future<void> _handleFollowRequest() async {
     if (_user == null) return;
-    
+
     try {
       if (_hasFollowRequestReceived) {
         // Show dialog to accept/reject
@@ -172,7 +180,8 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
           context: context,
           builder: (context) => AlertDialog(
             title: Text('Takip İsteği'),
-            content: Text('${_user!.displayName} sizi takip etmek istiyor. Kabul ediyor musunuz?'),
+            content: Text(
+                '${_user!.displayName} sizi takip etmek istiyor. Kabul ediyor musunuz?'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
@@ -232,7 +241,7 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
     final themeProvider = Provider.of<ThemeProvider>(context);
     final languageProvider = Provider.of<LanguageProvider>(context);
     final isDark = themeProvider.isDarkMode;
-    
+
     if (_isLoading) {
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
@@ -289,7 +298,9 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                       children: [
                         Container(
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                            color: isDark
+                                ? Colors.white.withOpacity(0.1)
+                                : Colors.grey.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: IconButton(
@@ -305,7 +316,9 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                         if (_isOwnProfile)
                           Container(
                             decoration: BoxDecoration(
-                              color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                              color: isDark
+                                  ? Colors.white.withOpacity(0.1)
+                                  : Colors.grey.withOpacity(0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: IconButton(
@@ -337,49 +350,100 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                         // Profile Photo
                         GestureDetector(
                           onTap: _isOwnProfile ? _pickImage : null,
-                          child: Container(
-                            width: 120,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: [const Color(0xFF667eea), const Color(0xFF764ba2)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: isDark ? Colors.black.withOpacity(0.3) : Colors.black.withOpacity(0.1),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 10),
+                          child: Stack(
+                            children: [
+                              Container(
+                                width: 120,
+                                height: 120,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      const Color(0xFF667eea),
+                                      const Color(0xFF764ba2)
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: isDark
+                                          ? Colors.black.withOpacity(0.3)
+                                          : Colors.black.withOpacity(0.1),
+                                      blurRadius: 20,
+                                      offset: const Offset(0, 10),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                            child: ClipOval(
-                              child: _user!.photoURL != null && _user!.photoURL!.isNotEmpty
-                                  ? CachedNetworkImage(
-                                      imageUrl: _user!.photoURL!,
-                                      fit: BoxFit.cover,
-                                      placeholder: (context, url) => Container(
-                                        color: Colors.grey.withOpacity(0.3),
-                                        child: Icon(
+                                child: ClipOval(
+                                  child: _user!.photoURL != null &&
+                                          _user!.photoURL!.isNotEmpty
+                                      ? CachedNetworkImage(
+                                          imageUrl: _user!.photoURL!,
+                                          fit: BoxFit.cover,
+                                          placeholder: (context, url) =>
+                                              Container(
+                                            color: Colors.grey.withOpacity(0.3),
+                                            child: Icon(
+                                              Icons.person,
+                                              size: 60,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          errorWidget: (context, url, error) =>
+                                              Icon(
+                                            Icons.person,
+                                            size: 60,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : Icon(
                                           Icons.person,
                                           size: 60,
                                           color: Colors.white,
                                         ),
+                                ),
+                              ),
+                              if (_isOwnProfile)
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          const Color(0xFF4ecdc4),
+                                          const Color(0xFF44a08d)
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
                                       ),
-                                      errorWidget: (context, url, error) => Icon(
-                                        Icons.person,
-                                        size: 60,
-                                        color: Colors.white,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: isDark
+                                            ? const Color(0xFF121212)
+                                            : Colors.white,
+                                        width: 3,
                                       ),
-                                    )
-                                  : Icon(
-                                      Icons.person,
-                                      size: 60,
-                                      color: Colors.white,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF4ecdc4)
+                                              .withOpacity(0.4),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
                                     ),
-                            ),
+                                    child: Icon(
+                                      Icons.add,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
 
@@ -428,8 +492,7 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                         const SizedBox(height: 24),
 
                         // Follow/Unfollow Button
-                        if (!_isOwnProfile)
-                          _buildFollowButton(isDark),
+                        if (!_isOwnProfile) _buildFollowButton(isDark),
 
                         const SizedBox(height: 24),
 
@@ -437,10 +500,14 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                         Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+                            color: isDark
+                                ? Colors.white.withOpacity(0.05)
+                                : Colors.grey.withOpacity(0.05),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                              color: isDark
+                                  ? Colors.white.withOpacity(0.1)
+                                  : Colors.grey.withOpacity(0.2),
                             ),
                           ),
                           child: Row(
@@ -485,10 +552,14 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                       margin: const EdgeInsets.symmetric(horizontal: 24),
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+                        color: isDark
+                            ? Colors.white.withOpacity(0.05)
+                            : Colors.grey.withOpacity(0.05),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                          color: isDark
+                              ? Colors.white.withOpacity(0.1)
+                              : Colors.grey.withOpacity(0.2),
                         ),
                       ),
                       child: Column(
@@ -539,10 +610,14 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                       margin: const EdgeInsets.symmetric(horizontal: 24),
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+                        color: isDark
+                            ? Colors.white.withOpacity(0.05)
+                            : Colors.grey.withOpacity(0.05),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                          color: isDark
+                              ? Colors.white.withOpacity(0.1)
+                              : Colors.grey.withOpacity(0.2),
                         ),
                       ),
                       child: Column(
@@ -572,12 +647,15 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                             runSpacing: 8,
                             children: _user!.interests.map((interest) {
                               return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 6),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF667eea).withOpacity(0.1),
+                                  color:
+                                      const Color(0xFF667eea).withOpacity(0.1),
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
-                                    color: const Color(0xFF667eea).withOpacity(0.3),
+                                    color: const Color(0xFF667eea)
+                                        .withOpacity(0.3),
                                   ),
                                 ),
                                 child: Text(
@@ -609,10 +687,14 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                       margin: const EdgeInsets.symmetric(horizontal: 24),
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+                        color: isDark
+                            ? Colors.white.withOpacity(0.05)
+                            : Colors.grey.withOpacity(0.05),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                          color: isDark
+                              ? Colors.white.withOpacity(0.1)
+                              : Colors.grey.withOpacity(0.2),
                         ),
                       ),
                       child: Column(
@@ -644,7 +726,9 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
                                 children: [
                                   Icon(
                                     Icons.link,
-                                    color: isDark ? Colors.white70 : Colors.black54,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : Colors.black54,
                                     size: 16,
                                   ),
                                   const SizedBox(width: 8),
@@ -676,7 +760,8 @@ class _ProfileScreenState extends State<ProfileScreen> with TickerProviderStateM
     );
   }
 
-  Widget _buildStatItem(String label, String value, IconData icon, bool isDark) {
+  Widget _buildStatItem(
+      String label, String value, IconData icon, bool isDark) {
     return Column(
       children: [
         Container(

@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
 import '../models/notification_model.dart';
-import '../models/user_model.dart';
 // import '../services/auth_service.dart'; // Circular dependency removed
 
 class NotificationService {
@@ -56,11 +55,17 @@ class NotificationService {
     return _firestore
         .collection('notifications')
         .where('userId', isEqualTo: currentUser)
-        .orderBy('timestamp', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => NotificationModel.fromMap(doc.data()))
-            .toList());
+        .map((snapshot) {
+      final notifications = snapshot.docs
+          .map((doc) => NotificationModel.fromMap(doc.data()))
+          .toList();
+
+      // Sort by timestamp descending in memory
+      notifications.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+      return notifications;
+    });
   }
 
   // Get unread notifications count
@@ -118,10 +123,7 @@ class NotificationService {
   // Delete notification
   Future<void> deleteNotification(String notificationId) async {
     try {
-      await _firestore
-          .collection('notifications')
-          .doc(notificationId)
-          .delete();
+      await _firestore.collection('notifications').doc(notificationId).delete();
     } catch (e) {
       throw Exception('Bildirim silinemedi: $e');
     }
@@ -160,7 +162,8 @@ class NotificationService {
     await createNotification(
       userId: receiverId,
       title: 'Yeni Randevu Talebi',
-      message: '$senderName size "$appointmentTitle" randevusu için talep gönderdi.',
+      message:
+          '$senderName size "$appointmentTitle" randevusu için talep gönderdi.',
       type: NotificationType.appointmentRequest,
       senderId: FirebaseAuth.instance.currentUser?.uid,
       appointmentId: appointmentId,
@@ -228,7 +231,8 @@ class NotificationService {
     await createNotification(
       userId: userId,
       title: 'Randevu Hatırlatıcısı',
-      message: '"$appointmentTitle" randevunuz ${appointmentTime.hour}:${appointmentTime.minute.toString().padLeft(2, '0')} saatinde.',
+      message:
+          '"$appointmentTitle" randevunuz ${appointmentTime.hour}:${appointmentTime.minute.toString().padLeft(2, '0')} saatinde.',
       type: NotificationType.appointmentReminder,
       appointmentId: appointmentId,
     );
@@ -264,7 +268,8 @@ class NotificationService {
   }
 
   // Get notifications by type
-  Future<List<NotificationModel>> getNotificationsByType(NotificationType type) async {
+  Future<List<NotificationModel>> getNotificationsByType(
+      NotificationType type) async {
     try {
       final currentUser = await _getCurrentUserId();
       if (currentUser == null) {
@@ -275,12 +280,16 @@ class NotificationService {
           .collection('notifications')
           .where('userId', isEqualTo: currentUser)
           .where('type', isEqualTo: type.toString().split('.').last)
-          .orderBy('timestamp', descending: true)
           .get();
 
-      return querySnapshot.docs
+      final notifications = querySnapshot.docs
           .map((doc) => NotificationModel.fromMap(doc.data()))
           .toList();
+
+      // Sort by timestamp descending in memory
+      notifications.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+      return notifications;
     } catch (e) {
       throw Exception('Bildirimler yüklenemedi: $e');
     }

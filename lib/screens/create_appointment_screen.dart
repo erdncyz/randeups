@@ -14,24 +14,26 @@ class CreateAppointmentScreen extends StatefulWidget {
   const CreateAppointmentScreen({super.key, this.receiverId});
 
   @override
-  State<CreateAppointmentScreen> createState() => _CreateAppointmentScreenState();
+  State<CreateAppointmentScreen> createState() =>
+      _CreateAppointmentScreenState();
 }
 
-class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with TickerProviderStateMixin {
+class _CreateAppointmentScreenState extends State<CreateAppointmentScreen>
+    with TickerProviderStateMixin {
   late AnimationController _fadeController;
   late AnimationController _slideController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
-  
+
   final AuthService _authService = AuthService();
   final AppointmentService _appointmentService = AppointmentService();
   final _formKey = GlobalKey<FormState>();
-  
+
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _locationController = TextEditingController();
   final _messageController = TextEditingController();
-  
+
   List<UserModel> _users = [];
   UserModel? _selectedUser;
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
@@ -44,17 +46,17 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
   @override
   void initState() {
     super.initState();
-    
+
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
     );
-    
+
     _slideController = AnimationController(
       duration: const Duration(milliseconds: 600),
       vsync: this,
     );
-    
+
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
@@ -62,7 +64,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
       parent: _fadeController,
       curve: Curves.easeInOut,
     ));
-    
+
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.3),
       end: Offset.zero,
@@ -70,7 +72,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
       parent: _slideController,
       curve: Curves.easeOutCubic,
     ));
-    
+
     _loadUsers();
   }
 
@@ -92,7 +94,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
         _users = users;
         _isLoading = false;
       });
-      
+
       // If receiverId is provided, find and select that user
       if (widget.receiverId != null) {
         _selectedUser = users.firstWhere(
@@ -105,7 +107,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
         _isLoading = false;
       });
     }
-    
+
     _fadeController.forward();
     Future.delayed(const Duration(milliseconds: 200), () {
       _slideController.forward();
@@ -122,8 +124,8 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: const Color(0xFF667eea),
-            ),
+                  primary: const Color(0xFF667eea),
+                ),
           ),
           child: child!,
         );
@@ -144,8 +146,8 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: const Color(0xFF667eea),
-            ),
+                  primary: const Color(0xFF667eea),
+                ),
           ),
           child: child!,
         );
@@ -161,15 +163,16 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
   Future<void> _selectReminderTime() async {
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: _reminderTime ?? _selectedDate.subtract(const Duration(hours: 1)),
+      initialDate:
+          _reminderTime ?? _selectedDate.subtract(const Duration(hours: 1)),
       firstDate: DateTime.now(),
       lastDate: _selectedDate,
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: const Color(0xFF667eea),
-            ),
+                  primary: const Color(0xFF667eea),
+                ),
           ),
           child: child!,
         );
@@ -178,13 +181,14 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
     if (picked != null) {
       final TimeOfDay? timePicked = await showTimePicker(
         context: context,
-        initialTime: TimeOfDay.fromDateTime(_reminderTime ?? _selectedDate.subtract(const Duration(hours: 1))),
+        initialTime: TimeOfDay.fromDateTime(
+            _reminderTime ?? _selectedDate.subtract(const Duration(hours: 1))),
         builder: (context, child) {
           return Theme(
             data: Theme.of(context).copyWith(
               colorScheme: Theme.of(context).colorScheme.copyWith(
-                primary: const Color(0xFF667eea),
-              ),
+                    primary: const Color(0xFF667eea),
+                  ),
             ),
             child: child!,
           );
@@ -235,7 +239,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
         description: _descriptionController.text.trim(),
         dateTime: dateTime,
         location: _locationController.text.trim(),
-        message: _messageController.text.trim().isEmpty ? null : _messageController.text.trim(),
+        message: _messageController.text.trim().isEmpty
+            ? null
+            : _messageController.text.trim(),
         isReminderSet: _isReminderSet,
         reminderTime: _reminderTime,
       );
@@ -251,7 +257,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
             ),
           ),
         );
-        Navigator.pop(context);
+        Navigator.pop(context, true); // true döndürerek yenileme sinyali gönder
       }
     } catch (e) {
       if (mounted) {
@@ -280,7 +286,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
     final themeProvider = Provider.of<ThemeProvider>(context);
     final languageProvider = Provider.of<LanguageProvider>(context);
     final isDark = themeProvider.isDarkMode;
-    
+
     if (_isLoading) {
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
@@ -312,7 +318,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                       children: [
                         Container(
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                            color: isDark
+                                ? Colors.white.withOpacity(0.1)
+                                : Colors.grey.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: IconButton(
@@ -336,7 +344,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                         const Spacer(),
                         Container(
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                            color: isDark
+                                ? Colors.white.withOpacity(0.1)
+                                : Colors.grey.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: IconButton(
@@ -394,8 +404,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                 itemCount: _users.length,
                                 itemBuilder: (context, index) {
                                   final user = _users[index];
-                                  final isSelected = _selectedUser?.id == user.id;
-                                  
+                                  final isSelected =
+                                      _selectedUser?.id == user.id;
+
                                   return GestureDetector(
                                     onTap: () {
                                       setState(() {
@@ -408,13 +419,20 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
                                         color: isSelected
-                                            ? const Color(0xFF667eea).withOpacity(0.1)
-                                            : isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+                                            ? const Color(0xFF667eea)
+                                                .withOpacity(0.1)
+                                            : isDark
+                                                ? Colors.white.withOpacity(0.05)
+                                                : Colors.grey.withOpacity(0.05),
                                         borderRadius: BorderRadius.circular(16),
                                         border: Border.all(
                                           color: isSelected
                                               ? const Color(0xFF667eea)
-                                              : isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                                              : isDark
+                                                  ? Colors.white
+                                                      .withOpacity(0.1)
+                                                  : Colors.grey
+                                                      .withOpacity(0.2),
                                         ),
                                       ),
                                       child: Column(
@@ -425,20 +443,28 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
                                               gradient: LinearGradient(
-                                                colors: [const Color(0xFF667eea), const Color(0xFF764ba2)],
+                                                colors: [
+                                                  const Color(0xFF667eea),
+                                                  const Color(0xFF764ba2)
+                                                ],
                                               ),
                                             ),
                                             child: ClipOval(
-                                              child: user.photoURL != null && user.photoURL!.isNotEmpty
+                                              child: user.photoURL != null &&
+                                                      user.photoURL!.isNotEmpty
                                                   ? CachedNetworkImage(
                                                       imageUrl: user.photoURL!,
                                                       fit: BoxFit.cover,
-                                                      placeholder: (context, url) => Icon(
+                                                      placeholder:
+                                                          (context, url) =>
+                                                              Icon(
                                                         Icons.person,
                                                         size: 20,
                                                         color: Colors.white,
                                                       ),
-                                                      errorWidget: (context, url, error) => Icon(
+                                                      errorWidget: (context,
+                                                              url, error) =>
+                                                          Icon(
                                                         Icons.person,
                                                         size: 20,
                                                         color: Colors.white,
@@ -457,7 +483,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                             style: GoogleFonts.poppins(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w500,
-                                              color: isDark ? Colors.white : Colors.black,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : Colors.black,
                                             ),
                                             textAlign: TextAlign.center,
                                             overflow: TextOverflow.ellipsis,
@@ -535,7 +563,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                       style: GoogleFonts.poppins(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
-                                        color: isDark ? Colors.white : Colors.black,
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black,
                                       ),
                                     ),
                                     const SizedBox(height: 8),
@@ -544,10 +574,15 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                       child: Container(
                                         padding: const EdgeInsets.all(16),
                                         decoration: BoxDecoration(
-                                          color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
-                                          borderRadius: BorderRadius.circular(16),
+                                          color: isDark
+                                              ? Colors.white.withOpacity(0.05)
+                                              : Colors.grey.withOpacity(0.05),
+                                          borderRadius:
+                                              BorderRadius.circular(16),
                                           border: Border.all(
-                                            color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                                            color: isDark
+                                                ? Colors.white.withOpacity(0.1)
+                                                : Colors.grey.withOpacity(0.2),
                                           ),
                                         ),
                                         child: Row(
@@ -562,7 +597,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                               '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
                                               style: GoogleFonts.poppins(
                                                 fontSize: 14,
-                                                color: isDark ? Colors.white : Colors.black,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : Colors.black,
                                               ),
                                             ),
                                           ],
@@ -582,7 +619,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                       style: GoogleFonts.poppins(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
-                                        color: isDark ? Colors.white : Colors.black,
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black,
                                       ),
                                     ),
                                     const SizedBox(height: 8),
@@ -591,10 +630,15 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                       child: Container(
                                         padding: const EdgeInsets.all(16),
                                         decoration: BoxDecoration(
-                                          color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
-                                          borderRadius: BorderRadius.circular(16),
+                                          color: isDark
+                                              ? Colors.white.withOpacity(0.05)
+                                              : Colors.grey.withOpacity(0.05),
+                                          borderRadius:
+                                              BorderRadius.circular(16),
                                           border: Border.all(
-                                            color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                                            color: isDark
+                                                ? Colors.white.withOpacity(0.1)
+                                                : Colors.grey.withOpacity(0.2),
                                           ),
                                         ),
                                         child: Row(
@@ -609,7 +653,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                               _selectedTime.format(context),
                                               style: GoogleFonts.poppins(
                                                 fontSize: 14,
-                                                color: isDark ? Colors.white : Colors.black,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : Colors.black,
                                               ),
                                             ),
                                           ],
@@ -673,10 +719,14 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+                              color: isDark
+                                  ? Colors.white.withOpacity(0.05)
+                                  : Colors.grey.withOpacity(0.05),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                                color: isDark
+                                    ? Colors.white.withOpacity(0.1)
+                                    : Colors.grey.withOpacity(0.2),
                               ),
                             ),
                             child: Column(
@@ -695,7 +745,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                         style: GoogleFonts.poppins(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white : Colors.black,
+                                          color: isDark
+                                              ? Colors.white
+                                              : Colors.black,
                                         ),
                                       ),
                                     ),
@@ -720,10 +772,14 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                     child: Container(
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
-                                        color: isDark ? Colors.white.withOpacity(0.05) : Colors.white,
+                                        color: isDark
+                                            ? Colors.white.withOpacity(0.05)
+                                            : Colors.white,
                                         borderRadius: BorderRadius.circular(12),
                                         border: Border.all(
-                                          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                                          color: isDark
+                                              ? Colors.white.withOpacity(0.1)
+                                              : Colors.grey.withOpacity(0.2),
                                         ),
                                       ),
                                       child: Row(
@@ -740,7 +796,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
                                                 : 'Hatırlatıcı zamanı seçin',
                                             style: GoogleFonts.poppins(
                                               fontSize: 14,
-                                              color: isDark ? Colors.white : Colors.black,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : Colors.black,
                                             ),
                                           ),
                                         ],
@@ -776,10 +834,14 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> with 
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+        color: isDark
+            ? Colors.white.withOpacity(0.05)
+            : Colors.grey.withOpacity(0.05),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+          color: isDark
+              ? Colors.white.withOpacity(0.1)
+              : Colors.grey.withOpacity(0.2),
         ),
       ),
       child: TextFormField(

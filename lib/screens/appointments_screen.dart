@@ -16,17 +16,18 @@ class AppointmentsScreen extends StatefulWidget {
   State<AppointmentsScreen> createState() => _AppointmentsScreenState();
 }
 
-class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProviderStateMixin {
+class _AppointmentsScreenState extends State<AppointmentsScreen>
+    with TickerProviderStateMixin {
   late AnimationController _fadeController;
   late AnimationController _slideController;
   late AnimationController _scaleController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
   late Animation<double> _scaleAnimation;
-  
+
   final AuthService _authService = AuthService();
   final AppointmentService _appointmentService = AppointmentService();
-  
+
   List<AppointmentModel> _appointments = [];
   List<UserModel> _users = [];
   bool _isLoading = true;
@@ -36,22 +37,22 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
   @override
   void initState() {
     super.initState();
-    
+
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 1200),
       vsync: this,
     );
-    
+
     _slideController = AnimationController(
       duration: const Duration(milliseconds: 1000),
       vsync: this,
     );
-    
+
     _scaleController = AnimationController(
       duration: const Duration(milliseconds: 1500),
       vsync: this,
     );
-    
+
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
@@ -59,7 +60,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
       parent: _fadeController,
       curve: Curves.easeInOut,
     ));
-    
+
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.3),
       end: Offset.zero,
@@ -67,7 +68,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
       parent: _slideController,
       curve: Curves.easeOutCubic,
     ));
-    
+
     _scaleAnimation = Tween<double>(
       begin: 0.8,
       end: 1.0,
@@ -75,7 +76,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
       parent: _scaleController,
       curve: Curves.elasticOut,
     ));
-    
+
     _loadData();
   }
 
@@ -91,25 +92,49 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
     try {
       final appointments = await _appointmentService.getAllAppointments();
       final users = await _authService.getAllUsers();
-      
-      setState(() {
-        _appointments = appointments;
-        _users = users;
-        _isLoading = false;
-      });
+
+      print('📅 Randevular yüklendi: ${appointments.length} adet');
+      print('👥 Kullanıcılar yüklendi: ${users.length} adet');
+
+      if (mounted) {
+        setState(() {
+          _appointments = appointments;
+          _users = users;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
+      print('❌ Randevular yüklenirken hata: $e');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
-    
+
     _fadeController.forward();
     Future.delayed(const Duration(milliseconds: 200), () {
-      _slideController.forward();
+      if (mounted) _slideController.forward();
     });
     Future.delayed(const Duration(milliseconds: 400), () {
-      _scaleController.forward();
+      if (mounted) _scaleController.forward();
     });
+  }
+
+  Future<void> _refreshData() async {
+    try {
+      final appointments = await _appointmentService.getAllAppointments();
+      final users = await _authService.getAllUsers();
+
+      if (mounted) {
+        setState(() {
+          _appointments = appointments;
+          _users = users;
+        });
+      }
+    } catch (e) {
+      // Hata durumunda sessizce devam et
+    }
   }
 
   Future<void> _acceptAppointment(String appointmentId) async {
@@ -186,23 +211,31 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
 
   List<AppointmentModel> get _filteredAppointments {
     List<AppointmentModel> filtered = [];
-    
+
     switch (_selectedTabIndex) {
       case 0: // Tümü
         filtered = _appointments;
         break;
       case 1: // Gönderilen
-        filtered = _appointments.where((appointment) => appointment.senderId == _authService.currentUser?.uid).toList();
+        filtered = _appointments
+            .where((appointment) =>
+                appointment.senderId == _authService.currentUser?.uid)
+            .toList();
         break;
       case 2: // Alınan
-        filtered = _appointments.where((appointment) => appointment.receiverId == _authService.currentUser?.uid).toList();
+        filtered = _appointments
+            .where((appointment) =>
+                appointment.receiverId == _authService.currentUser?.uid)
+            .toList();
         break;
     }
-    
+
     if (_selectedStatus != null) {
-      filtered = filtered.where((appointment) => appointment.status == _selectedStatus).toList();
+      filtered = filtered
+          .where((appointment) => appointment.status == _selectedStatus)
+          .toList();
     }
-    
+
     return filtered;
   }
 
@@ -251,36 +284,42 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
   Widget _buildAppointmentCard(AppointmentModel appointment, bool isDark) {
     final sender = _getUserById(appointment.senderId);
     final receiver = _getUserById(appointment.receiverId);
-    final isCurrentUserSender = appointment.senderId == _authService.currentUser?.uid;
+    final isCurrentUserSender =
+        appointment.senderId == _authService.currentUser?.uid;
     final otherUser = isCurrentUserSender ? receiver : sender;
-    
+
     return ScaleTransition(
       scale: _scaleAnimation,
       child: Container(
         margin: const EdgeInsets.only(bottom: 20),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: isDark 
-                ? [Colors.white.withOpacity(0.1), Colors.white.withOpacity(0.05)]
+            colors: isDark
+                ? [
+                    Colors.white.withOpacity(0.1),
+                    Colors.white.withOpacity(0.05)
+                  ]
                 : [Colors.white, Colors.white.withOpacity(0.9)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: isDark ? Colors.white.withOpacity(0.15) : Colors.grey.withOpacity(0.2),
+            color: isDark
+                ? Colors.white.withOpacity(0.15)
+                : Colors.grey.withOpacity(0.2),
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: isDark 
+              color: isDark
                   ? Colors.black.withOpacity(0.2)
                   : Colors.black.withOpacity(0.08),
               blurRadius: 15,
               offset: const Offset(0, 8),
             ),
             BoxShadow(
-              color: isDark 
+              color: isDark
                   ? Colors.white.withOpacity(0.05)
                   : Colors.white.withOpacity(0.9),
               blurRadius: 1,
@@ -316,7 +355,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: LinearGradient(
-                        colors: [const Color(0xFF667eea), const Color(0xFF764ba2)],
+                        colors: [
+                          const Color(0xFF667eea),
+                          const Color(0xFF764ba2)
+                        ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -335,7 +377,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                         color: isDark ? Colors.black : Colors.white,
                       ),
                       child: ClipOval(
-                        child: otherUser?.photoURL != null && otherUser!.photoURL!.isNotEmpty
+                        child: otherUser?.photoURL != null &&
+                                otherUser!.photoURL!.isNotEmpty
                             ? CachedNetworkImage(
                                 imageUrl: otherUser!.photoURL!,
                                 fit: BoxFit.cover,
@@ -344,26 +387,29 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                                   child: Icon(
                                     Icons.person,
                                     size: 25,
-                                    color: Colors.white,
+                                    color: isDark
+                                        ? Colors.white
+                                        : Colors.grey[700],
                                   ),
                                 ),
                                 errorWidget: (context, url, error) => Icon(
                                   Icons.person,
                                   size: 25,
-                                  color: Colors.white,
+                                  color:
+                                      isDark ? Colors.white : Colors.grey[700],
                                 ),
                               )
                             : Icon(
                                 Icons.person,
                                 size: 25,
-                                color: Colors.white,
+                                color: isDark ? Colors.white : Colors.grey[700],
                               ),
                       ),
                     ),
                   ),
-                  
+
                   const SizedBox(width: 16),
-                  
+
                   // User Info
                   Expanded(
                     child: Column(
@@ -387,20 +433,25 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                       ],
                     ),
                   ),
-                  
+
                   // Status Badge
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [_getStatusColor(appointment.status), _getStatusColor(appointment.status).withOpacity(0.8)],
+                        colors: [
+                          _getStatusColor(appointment.status),
+                          _getStatusColor(appointment.status).withOpacity(0.8)
+                        ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: _getStatusColor(appointment.status).withOpacity(0.3),
+                          color: _getStatusColor(appointment.status)
+                              .withOpacity(0.3),
                           blurRadius: 8,
                           offset: const Offset(0, 4),
                         ),
@@ -418,7 +469,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                 ],
               ),
             ),
-            
+
             // Content
             Padding(
               padding: const EdgeInsets.all(20),
@@ -434,9 +485,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                       color: isDark ? Colors.white : Colors.black,
                     ),
                   ),
-                  
+
                   const SizedBox(height: 8),
-                  
+
                   // Description
                   if (appointment.description.isNotEmpty)
                     Text(
@@ -446,9 +497,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                         color: isDark ? Colors.white70 : Colors.black54,
                       ),
                     ),
-                  
+
                   const SizedBox(height: 16),
-                  
+
                   // Details
                   Row(
                     children: [
@@ -469,16 +520,16 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                       ),
                     ],
                   ),
-                  
+
                   const SizedBox(height: 12),
-                  
+
                   // Location
                   _buildDetailItem(
                     Icons.location_on,
                     appointment.location,
                     isDark,
                   ),
-                  
+
                   // Actions
                   if (appointment.status == AppointmentStatus.pending)
                     Padding(
@@ -519,7 +570,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                         ],
                       ),
                     ),
-                  
+
                   if (appointment.status == AppointmentStatus.accepted)
                     Padding(
                       padding: const EdgeInsets.only(top: 20),
@@ -586,7 +637,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
     );
   }
 
-  Widget _buildActionButton(String text, IconData icon, Color color, VoidCallback onTap, bool isDark) {
+  Widget _buildActionButton(String text, IconData icon, Color color,
+      VoidCallback onTap, bool isDark) {
     return Container(
       height: 48,
       decoration: BoxDecoration(
@@ -650,17 +702,25 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                   end: Alignment.bottomRight,
                 )
               : LinearGradient(
-                  colors: isDark 
-                      ? [Colors.white.withOpacity(0.1), Colors.white.withOpacity(0.05)]
-                      : [Colors.grey.withOpacity(0.1), Colors.grey.withOpacity(0.05)],
+                  colors: isDark
+                      ? [
+                          Colors.white.withOpacity(0.1),
+                          Colors.white.withOpacity(0.05)
+                        ]
+                      : [
+                          Colors.grey.withOpacity(0.1),
+                          Colors.grey.withOpacity(0.05)
+                        ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected 
+            color: isSelected
                 ? Colors.transparent
-                : (isDark ? Colors.white.withOpacity(0.15) : Colors.grey.withOpacity(0.2)),
+                : (isDark
+                    ? Colors.white.withOpacity(0.15)
+                    : Colors.grey.withOpacity(0.2)),
             width: 1.5,
           ),
           boxShadow: isSelected
@@ -688,7 +748,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: isSelected 
+                  color: isSelected
                       ? Colors.white
                       : (isDark ? Colors.white : Colors.black),
                 ),
@@ -705,10 +765,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
     final themeProvider = Provider.of<ThemeProvider>(context);
     final languageProvider = Provider.of<LanguageProvider>(context);
     final isDark = themeProvider.isDarkMode;
-    
+
     if (_isLoading) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
+        backgroundColor:
+            isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
         body: Center(
           child: Container(
             padding: const EdgeInsets.all(24),
@@ -737,11 +798,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
+      backgroundColor:
+          isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: isDark 
+            colors: isDark
                 ? [
                     const Color(0xFF0A0A0A),
                     const Color(0xFF1A1A1A),
@@ -771,16 +833,22 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                         Container(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: isDark 
-                                  ? [Colors.white.withOpacity(0.15), Colors.white.withOpacity(0.05)]
-                                  : [Colors.grey.withOpacity(0.1), Colors.grey.withOpacity(0.05)],
+                              colors: isDark
+                                  ? [
+                                      Colors.white.withOpacity(0.15),
+                                      Colors.white.withOpacity(0.05)
+                                    ]
+                                  : [
+                                      Colors.grey.withOpacity(0.1),
+                                      Colors.grey.withOpacity(0.05)
+                                    ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: isDark 
+                                color: isDark
                                     ? Colors.black.withOpacity(0.1)
                                     : Colors.black.withOpacity(0.05),
                                 blurRadius: 8,
@@ -851,14 +919,18 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                                   padding: const EdgeInsets.all(24),
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
-                                      colors: [const Color(0xFF667eea), const Color(0xFF764ba2)],
+                                      colors: [
+                                        const Color(0xFF667eea),
+                                        const Color(0xFF764ba2)
+                                      ],
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
                                     ),
                                     borderRadius: BorderRadius.circular(20),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF667eea).withOpacity(0.3),
+                                        color: const Color(0xFF667eea)
+                                            .withOpacity(0.3),
                                         blurRadius: 20,
                                         offset: const Offset(0, 10),
                                       ),
@@ -884,7 +956,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                                   'Yeni randevu oluşturmak için\nana sayfadaki butonu kullanın',
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
-                                    color: isDark ? Colors.white70 : Colors.black54,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : Colors.black54,
                                   ),
                                   textAlign: TextAlign.center,
                                 ),
@@ -895,7 +969,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> with TickerProv
                             padding: const EdgeInsets.symmetric(horizontal: 24),
                             itemCount: _filteredAppointments.length,
                             itemBuilder: (context, index) {
-                              return _buildAppointmentCard(_filteredAppointments[index], isDark);
+                              return _buildAppointmentCard(
+                                  _filteredAppointments[index], isDark);
                             },
                           ),
                   ),

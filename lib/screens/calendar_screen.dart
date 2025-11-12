@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:intl/intl.dart';
 import '../models/appointment_model.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
@@ -17,19 +18,20 @@ class CalendarScreen extends StatefulWidget {
   State<CalendarScreen> createState() => _CalendarScreenState();
 }
 
-class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStateMixin {
+class _CalendarScreenState extends State<CalendarScreen>
+    with TickerProviderStateMixin {
   late AnimationController _fadeController;
   late AnimationController _slideController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
-  
+
   final AuthService _authService = AuthService();
   final AppointmentService _appointmentService = AppointmentService();
-  
+
   List<AppointmentModel> _appointments = [];
   List<UserModel> _users = [];
   bool _isLoading = true;
-  
+
   CalendarFormat _calendarFormat = CalendarFormat.month;
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
@@ -38,17 +40,17 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
   @override
   void initState() {
     super.initState();
-    
+
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
     );
-    
+
     _slideController = AnimationController(
       duration: const Duration(milliseconds: 600),
       vsync: this,
     );
-    
+
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
@@ -56,7 +58,7 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
       parent: _fadeController,
       curve: Curves.easeInOut,
     ));
-    
+
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.3),
       end: Offset.zero,
@@ -64,7 +66,7 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
       parent: _slideController,
       curve: Curves.easeOutCubic,
     ));
-    
+
     _selectedDay = _focusedDay;
     _loadData();
   }
@@ -80,20 +82,20 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
     try {
       final appointments = await _appointmentService.getAllAppointments();
       final users = await _authService.getAllUsers();
-      
+
       setState(() {
         _appointments = appointments;
         _users = users;
         _isLoading = false;
       });
-      
+
       _processEvents();
     } catch (e) {
       setState(() {
         _isLoading = false;
       });
     }
-    
+
     _fadeController.forward();
     Future.delayed(const Duration(milliseconds: 200), () {
       _slideController.forward();
@@ -102,27 +104,46 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
 
   void _processEvents() {
     _events.clear();
-    
+
+    print('📅 Takvim için randevular işleniyor...');
+    print('📊 Toplam randevu sayısı: ${_appointments.length}');
+
     for (final appointment in _appointments) {
+      print(
+          '🔍 Randevu: ${appointment.title}, Durum: ${appointment.status}, Tarih: ${appointment.dateTime}');
+
       // Only show accepted and completed appointments on calendar
-      if (appointment.status == AppointmentStatus.accepted || 
+      if (appointment.status == AppointmentStatus.accepted ||
           appointment.status == AppointmentStatus.completed) {
         final date = DateTime(
           appointment.dateTime.year,
           appointment.dateTime.month,
           appointment.dateTime.day,
         );
-        
+
+        print('✅ Takvime ekleniyor: $date');
+
         if (_events[date] == null) {
           _events[date] = [];
         }
         _events[date]!.add(appointment);
+      } else {
+        print('❌ Durum uygun değil, takvime eklenmiyor');
       }
     }
+
+    print('📊 Takvimde toplam ${_events.length} farklı günde randevu var');
+    _events.forEach((date, appointments) {
+      print('📅 $date: ${appointments.length} randevu');
+    });
   }
 
   List<AppointmentModel> _getEventsForDay(DateTime day) {
-    return _events[day] ?? [];
+    final normalizedDay = DateTime(day.year, day.month, day.day);
+    print('🔍 Randevu aranıyor: $normalizedDay');
+    final events = _events[normalizedDay] ?? [];
+    print('📊 Bulunan randevu sayısı: ${events.length}');
+    return events;
   }
 
   UserModel? _getUserById(String userId) {
@@ -160,7 +181,7 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
     final themeProvider = Provider.of<ThemeProvider>(context);
     final languageProvider = Provider.of<LanguageProvider>(context);
     final isDark = themeProvider.isDarkMode;
-    
+
     if (_isLoading) {
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
@@ -190,7 +211,9 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
                     children: [
                       Container(
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                          color: isDark
+                              ? Colors.white.withOpacity(0.1)
+                              : Colors.grey.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: IconButton(
@@ -214,7 +237,9 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
                       const Spacer(),
                       Container(
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                          color: isDark
+                              ? Colors.white.withOpacity(0.1)
+                              : Colors.grey.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: IconButton(
@@ -242,13 +267,17 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 20),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withOpacity(0.05) : Colors.white,
+                    color:
+                        isDark ? Colors.white.withOpacity(0.05) : Colors.white,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                      color: isDark
+                          ? Colors.white.withOpacity(0.1)
+                          : Colors.grey.withOpacity(0.2),
                     ),
                   ),
                   child: TableCalendar<AppointmentModel>(
+                    locale: 'tr_TR',
                     firstDay: DateTime.utc(2020, 1, 1),
                     lastDay: DateTime.utc(2030, 12, 31),
                     focusedDay: _focusedDay,
@@ -389,12 +418,14 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
                             ),
                           ],
                         ),
-                        
+
                         const SizedBox(height: 16),
-                        
+
                         // Events List
                         Expanded(
-                          child: _getEventsForDay(_selectedDay ?? DateTime.now()).isEmpty
+                          child: _getEventsForDay(
+                                      _selectedDay ?? DateTime.now())
+                                  .isEmpty
                               ? Center(
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -402,14 +433,18 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
                                       Icon(
                                         Icons.event_busy,
                                         size: 64,
-                                        color: isDark ? Colors.white70 : Colors.black54,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : Colors.black54,
                                       ),
                                       const SizedBox(height: 16),
                                       Text(
                                         'Bu tarihte randevu yok',
                                         style: GoogleFonts.poppins(
                                           fontSize: 18,
-                                          color: isDark ? Colors.white70 : Colors.black54,
+                                          color: isDark
+                                              ? Colors.white70
+                                              : Colors.black54,
                                         ),
                                       ),
                                       const SizedBox(height: 8),
@@ -417,7 +452,9 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
                                         'Yeni randevu oluşturmak için + butonuna tıklayın',
                                         style: GoogleFonts.poppins(
                                           fontSize: 14,
-                                          color: isDark ? Colors.white60 : Colors.black45,
+                                          color: isDark
+                                              ? Colors.white60
+                                              : Colors.black45,
                                         ),
                                         textAlign: TextAlign.center,
                                       ),
@@ -425,21 +462,32 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
                                   ),
                                 )
                               : ListView.builder(
-                                  itemCount: _getEventsForDay(_selectedDay ?? DateTime.now()).length,
+                                  itemCount: _getEventsForDay(
+                                          _selectedDay ?? DateTime.now())
+                                      .length,
                                   itemBuilder: (context, index) {
-                                    final appointment = _getEventsForDay(_selectedDay ?? DateTime.now())[index];
-                                    final currentUserId = _authService.currentUser?.uid;
-                                    final isSender = appointment.senderId == currentUserId;
-                                    final otherUser = _getUserById(isSender ? appointment.receiverId : appointment.senderId);
-                                    
+                                    final appointment = _getEventsForDay(
+                                        _selectedDay ?? DateTime.now())[index];
+                                    final currentUserId =
+                                        _authService.currentUser?.uid;
+                                    final isSender =
+                                        appointment.senderId == currentUserId;
+                                    final otherUser = _getUserById(isSender
+                                        ? appointment.receiverId
+                                        : appointment.senderId);
+
                                     return Container(
                                       margin: const EdgeInsets.only(bottom: 12),
                                       padding: const EdgeInsets.all(16),
                                       decoration: BoxDecoration(
-                                        color: isDark ? Colors.white.withOpacity(0.05) : Colors.white,
+                                        color: isDark
+                                            ? Colors.white.withOpacity(0.05)
+                                            : Colors.white,
                                         borderRadius: BorderRadius.circular(16),
                                         border: Border.all(
-                                          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                                          color: isDark
+                                              ? Colors.white.withOpacity(0.1)
+                                              : Colors.grey.withOpacity(0.2),
                                         ),
                                       ),
                                       child: Row(
@@ -448,8 +496,11 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
                                           Container(
                                             padding: const EdgeInsets.all(12),
                                             decoration: BoxDecoration(
-                                              color: _getStatusColor(appointment.status).withOpacity(0.1),
-                                              borderRadius: BorderRadius.circular(12),
+                                              color: _getStatusColor(
+                                                      appointment.status)
+                                                  .withOpacity(0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
                                             ),
                                             child: Column(
                                               children: [
@@ -458,81 +509,109 @@ class _CalendarScreenState extends State<CalendarScreen> with TickerProviderStat
                                                   style: GoogleFonts.poppins(
                                                     fontSize: 16,
                                                     fontWeight: FontWeight.w600,
-                                                    color: _getStatusColor(appointment.status),
+                                                    color: _getStatusColor(
+                                                        appointment.status),
                                                   ),
                                                 ),
                                                 Text(
                                                   '${appointment.dateTime.day}/${appointment.dateTime.month}',
                                                   style: GoogleFonts.poppins(
                                                     fontSize: 12,
-                                                    color: isDark ? Colors.white70 : Colors.black54,
+                                                    color: isDark
+                                                        ? Colors.white70
+                                                        : Colors.black54,
                                                   ),
                                                 ),
                                               ],
                                             ),
                                           ),
-                                          
+
                                           const SizedBox(width: 16),
-                                          
+
                                           // Appointment Details
                                           Expanded(
                                             child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
                                                 Text(
                                                   appointment.title,
                                                   style: GoogleFonts.poppins(
                                                     fontSize: 16,
                                                     fontWeight: FontWeight.w600,
-                                                    color: isDark ? Colors.white : Colors.black,
+                                                    color: isDark
+                                                        ? Colors.white
+                                                        : Colors.black,
                                                   ),
                                                 ),
-                                                
                                                 const SizedBox(height: 4),
-                                                
                                                 Text(
                                                   appointment.description,
                                                   style: GoogleFonts.poppins(
                                                     fontSize: 14,
-                                                    color: isDark ? Colors.white70 : Colors.black54,
+                                                    color: isDark
+                                                        ? Colors.white70
+                                                        : Colors.black54,
                                                   ),
                                                   maxLines: 2,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
-                                                
                                                 const SizedBox(height: 8),
-                                                
                                                 Row(
                                                   children: [
                                                     Icon(
                                                       Icons.person,
                                                       size: 16,
-                                                      color: isDark ? Colors.white70 : Colors.black54,
+                                                      color: isDark
+                                                          ? Colors.white70
+                                                          : Colors.black54,
                                                     ),
                                                     const SizedBox(width: 4),
                                                     Text(
-                                                      otherUser?.displayName ?? 'Bilinmeyen Kullanıcı',
-                                                      style: GoogleFonts.poppins(
+                                                      otherUser?.displayName ??
+                                                          'Bilinmeyen Kullanıcı',
+                                                      style:
+                                                          GoogleFonts.poppins(
                                                         fontSize: 12,
-                                                        color: isDark ? Colors.white70 : Colors.black54,
+                                                        color: isDark
+                                                            ? Colors.white70
+                                                            : Colors.black54,
                                                       ),
                                                     ),
                                                     const Spacer(),
                                                     Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 4),
                                                       decoration: BoxDecoration(
-                                                        color: _getStatusColor(appointment.status).withOpacity(0.1),
-                                                        borderRadius: BorderRadius.circular(12),
+                                                        color: _getStatusColor(
+                                                                appointment
+                                                                    .status)
+                                                            .withOpacity(0.1),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(12),
                                                         border: Border.all(
-                                                          color: _getStatusColor(appointment.status).withOpacity(0.3),
+                                                          color: _getStatusColor(
+                                                                  appointment
+                                                                      .status)
+                                                              .withOpacity(0.3),
                                                         ),
                                                       ),
                                                       child: Text(
-                                                        _getStatusText(appointment.status),
-                                                        style: GoogleFonts.poppins(
+                                                        _getStatusText(
+                                                            appointment.status),
+                                                        style:
+                                                            GoogleFonts.poppins(
                                                           fontSize: 10,
-                                                          fontWeight: FontWeight.w500,
-                                                          color: _getStatusColor(appointment.status),
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                          color:
+                                                              _getStatusColor(
+                                                                  appointment
+                                                                      .status),
                                                         ),
                                                       ),
                                                     ),

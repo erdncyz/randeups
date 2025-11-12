@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'config/firebase_config.dart';
 import 'providers/theme_provider.dart';
 import 'providers/language_provider.dart';
@@ -21,6 +23,7 @@ import 'screens/chat_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/appointment_settings_screen.dart';
+import 'screens/followers_following_screen.dart';
 import 'services/auth_service.dart';
 import 'widgets/auth_wrapper.dart';
 import 'widgets/page_with_floating_settings.dart';
@@ -28,6 +31,7 @@ import 'widgets/page_with_floating_settings.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await FirebaseConfig.initializeFirebase();
+  await initializeDateFormatting('tr_TR', null);
   runApp(const MyApp());
 }
 
@@ -47,6 +51,16 @@ class MyApp extends StatelessWidget {
           return MaterialApp(
             title: 'Randeups',
             debugShowCheckedModeBanner: false,
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [
+              Locale('tr', 'TR'), // Türkçe
+              Locale('en', 'US'), // İngilizce
+            ],
+            locale: const Locale('tr', 'TR'), // Varsayılan dil Türkçe
             theme: themeProvider.lightTheme.copyWith(
               pageTransitionsTheme: const PageTransitionsTheme(
                 builders: {
@@ -69,72 +83,69 @@ class MyApp extends StatelessWidget {
                 },
               ),
             ),
-            themeMode: themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+            themeMode:
+                themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
             home: const AuthWrapper(),
             routes: {
               '/onboarding': (context) => const PageWithFloatingSettings(
-                child: OnboardingScreen(),
-                showFloatingSettings: false, // Don't show on onboarding
-              ),
+                    child: OnboardingScreen(),
+                    showFloatingSettings: false, // Don't show on onboarding
+                  ),
               '/preferences': (context) => const PageWithFloatingSettings(
-                child: PreferenceSetupScreen(),
-                showFloatingSettings: false,
-              ),
+                    child: PreferenceSetupScreen(),
+                    showFloatingSettings: false,
+                  ),
               '/home': (context) => const PageWithFloatingSettings(
-                child: HomeScreen(),
-              ),
+                    child: HomeScreen(),
+                  ),
               '/login': (context) => const PageWithFloatingSettings(
-                child: LoginScreen(),
-                showFloatingSettings: false,
-              ),
+                    child: LoginScreen(),
+                    showFloatingSettings: false,
+                  ),
               '/register': (context) => const PageWithFloatingSettings(
-                child: RegisterScreen(),
-                showFloatingSettings: false,
-              ),
+                    child: RegisterScreen(),
+                    showFloatingSettings: false,
+                  ),
               '/settings': (context) => const PageWithFloatingSettings(
-                child: SettingsScreen(),
-                showFloatingSettings: false,
-              ),
-              '/profile': (context) => const PageWithFloatingSettings(
-                child: ProfileScreen(),
-                showFloatingSettings: false,
-              ),
+                    child: SettingsScreen(),
+                    showFloatingSettings: false,
+                  ),
+              // '/profile' route removed - handled in onGenerateRoute to support userId parameter
               '/edit-profile': (context) => const PageWithFloatingSettings(
-                child: EditProfileScreen(),
-                showFloatingSettings: false,
-              ),
+                    child: EditProfileScreen(),
+                    showFloatingSettings: false,
+                  ),
               '/discover': (context) => const PageWithFloatingSettings(
-                child: DiscoverScreen(),
-                showFloatingSettings: false,
-              ),
+                    child: DiscoverScreen(),
+                    showFloatingSettings: false,
+                  ),
               '/dashboard': (context) => const PageWithFloatingSettings(
-                child: DashboardScreen(),
-                showFloatingSettings: false,
-              ),
-              '/create-appointment': (context) => const PageWithFloatingSettings(
-                child: CreateAppointmentScreen(),
-                showFloatingSettings: false,
-              ),
-              '/appointments': (context) => const PageWithFloatingSettings(
-                child: AppointmentsScreen(),
-                showFloatingSettings: false,
-              ),
+                    child: DashboardScreen(),
+                    showFloatingSettings: false,
+                  ),
+              '/create-appointment': (context) =>
+                  const PageWithFloatingSettings(
+                    child: CreateAppointmentScreen(),
+                    showFloatingSettings: false,
+                  ),
+              // '/appointments' route removed - handled in onGenerateRoute to ensure refresh
               '/messages': (context) => const PageWithFloatingSettings(
-                child: MessagesScreen(),
-                showFloatingSettings: false,
-              ),
+                    child: MessagesScreen(),
+                    showFloatingSettings: false,
+                  ),
               '/notifications': (context) => const PageWithFloatingSettings(
-                child: NotificationsScreen(),
-                showFloatingSettings: false,
-              ),
+                    child: NotificationsScreen(),
+                    showFloatingSettings: false,
+                  ),
               '/calendar': (context) => const PageWithFloatingSettings(
-                child: CalendarScreen(),
-                showFloatingSettings: false,
-              ),
-              '/appointment-settings': (context) => const PageWithFloatingSettings(
-                child: AppointmentSettingsScreen(),
-                showFloatingSettings: false,
-              ),
+                    child: CalendarScreen(),
+                    showFloatingSettings: false,
+                  ),
+              '/appointment-settings': (context) =>
+                  const PageWithFloatingSettings(
+                    child: AppointmentSettingsScreen(),
+                    showFloatingSettings: false,
+                  ),
             },
             onGenerateRoute: (settings) {
               // Backward compatibility: map legacy '/main' to '/home'
@@ -146,10 +157,13 @@ class MyApp extends StatelessWidget {
                   settings: const RouteSettings(name: '/home'),
                 );
               }
-              
+
               // Handle profile route with user ID
-              if (settings.name == '/profile' && settings.arguments != null) {
-                final userId = settings.arguments as String;
+              if (settings.name == '/profile') {
+                print(
+                    'Profile route called with arguments: ${settings.arguments}');
+                final String? userId = settings.arguments as String?;
+                print('Navigating to profile with userId: $userId');
                 return MaterialPageRoute(
                   builder: (context) => PageWithFloatingSettings(
                     showFloatingSettings: false,
@@ -172,7 +186,36 @@ class MyApp extends StatelessWidget {
                   settings: settings,
                 );
               }
-              
+
+              // Handle followers/following route with arguments
+              if (settings.name == '/followers-following' &&
+                  settings.arguments != null) {
+                final args = settings.arguments as Map<String, dynamic>;
+                final userId = args['userId'] as String;
+                final initialTab = args['initialTab'] as int? ?? 0;
+                return MaterialPageRoute(
+                  builder: (context) => PageWithFloatingSettings(
+                    showFloatingSettings: false,
+                    child: FollowersFollowingScreen(
+                      userId: userId,
+                      initialTab: initialTab,
+                    ),
+                  ),
+                  settings: settings,
+                );
+              }
+
+              // Handle appointments route - always create new instance to ensure refresh
+              if (settings.name == '/appointments') {
+                return MaterialPageRoute(
+                  builder: (context) => const PageWithFloatingSettings(
+                    showFloatingSettings: false,
+                    child: AppointmentsScreen(),
+                  ),
+                  settings: settings,
+                );
+              }
+
               return null;
             },
             onUnknownRoute: (settings) => MaterialPageRoute(

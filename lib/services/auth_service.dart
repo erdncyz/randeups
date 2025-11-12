@@ -12,7 +12,7 @@ class AuthService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   // final NotificationService _notificationService = NotificationService(); // Circular dependency removed
   final GoogleSignIn _googleSignIn = GoogleSignIn(
-    clientId: kIsWeb 
+    clientId: kIsWeb
         ? '194399373985-mhptfmnk0vsilbfq4jetusg3jc5kqlgu.apps.googleusercontent.com' // Web client ID
         : null, // Mobile will use default configuration
     scopes: [
@@ -29,7 +29,7 @@ class AuthService {
 
   // Sign in with email and password
   Future<UserCredential> signInWithEmailAndPassword(
-    String email, 
+    String email,
     String password,
   ) async {
     try {
@@ -37,16 +37,16 @@ class AuthService {
         email: email,
         password: password,
       );
-      
+
       // Update last seen
       if (result.user != null) {
         await _updateLastSeen(result.user!.uid);
       }
-      
+
       return result;
     } catch (e) {
       String errorMessage = 'Giriş başarısız';
-      
+
       if (e.toString().contains('user-not-found')) {
         errorMessage = 'Bu email adresi ile kayıtlı kullanıcı bulunamadı.';
       } else if (e.toString().contains('wrong-password')) {
@@ -56,11 +56,13 @@ class AuthService {
       } else if (e.toString().contains('user-disabled')) {
         errorMessage = 'Bu hesap devre dışı bırakılmış.';
       } else if (e.toString().contains('too-many-requests')) {
-        errorMessage = 'Çok fazla başarısız deneme. Lütfen daha sonra tekrar deneyin.';
+        errorMessage =
+            'Çok fazla başarısız deneme. Lütfen daha sonra tekrar deneyin.';
       } else if (e.toString().contains('network')) {
-        errorMessage = 'İnternet bağlantısı sorunu. Lütfen bağlantınızı kontrol edin.';
+        errorMessage =
+            'İnternet bağlantısı sorunu. Lütfen bağlantınızı kontrol edin.';
       }
-      
+
       throw Exception(errorMessage);
     }
   }
@@ -103,7 +105,7 @@ class AuthService {
       return result;
     } catch (e) {
       String errorMessage = 'Kayıt başarısız';
-      
+
       if (e.toString().contains('email-already-in-use')) {
         errorMessage = 'Bu email adresi zaten kullanımda.';
       } else if (e.toString().contains('weak-password')) {
@@ -113,9 +115,10 @@ class AuthService {
       } else if (e.toString().contains('operation-not-allowed')) {
         errorMessage = 'Email/şifre ile kayıt etkinleştirilmemiş.';
       } else if (e.toString().contains('network')) {
-        errorMessage = 'İnternet bağlantısı sorunu. Lütfen bağlantınızı kontrol edin.';
+        errorMessage =
+            'İnternet bağlantısı sorunu. Lütfen bağlantınızı kontrol edin.';
       }
-      
+
       throw Exception(errorMessage);
     }
   }
@@ -125,16 +128,17 @@ class AuthService {
     try {
       // Sign out first to clear any existing session
       await _googleSignIn.signOut();
-      
+
       // Trigger the authentication flow
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-      
+
       if (googleUser == null) {
         throw Exception('Google girişi iptal edildi');
       }
 
       // Obtain the auth details from the request
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
 
       // Create a new credential
       final credential = GoogleAuthProvider.credential(
@@ -147,10 +151,8 @@ class AuthService {
 
       if (result.user != null) {
         // Check if user exists in Firestore
-        DocumentSnapshot userDoc = await _firestore
-            .collection('users')
-            .doc(result.user!.uid)
-            .get();
+        DocumentSnapshot userDoc =
+            await _firestore.collection('users').doc(result.user!.uid).get();
 
         if (!userDoc.exists) {
           // Create new user document for Google sign-in
@@ -177,25 +179,32 @@ class AuthService {
       return result;
     } catch (e) {
       String errorMessage = 'Google girişi başarısız';
-      
+
       if (e.toString().contains('invalid-credential')) {
-        errorMessage = 'Google hesap bilgileri geçersiz. Lütfen tekrar deneyin.';
+        errorMessage =
+            'Google hesap bilgileri geçersiz. Lütfen tekrar deneyin.';
       } else if (e.toString().contains('network')) {
-        errorMessage = 'İnternet bağlantısı sorunu. Lütfen bağlantınızı kontrol edin.';
+        errorMessage =
+            'İnternet bağlantısı sorunu. Lütfen bağlantınızı kontrol edin.';
       } else if (e.toString().contains('popup')) {
         errorMessage = 'Popup engellendi. Lütfen popup engelleyiciyi kapatın.';
-      } else if (e.toString().contains('403') || e.toString().contains('PERMISSION_DENIED')) {
-        errorMessage = 'Google API erişimi reddedildi. Lütfen daha sonra tekrar deneyin.';
+      } else if (e.toString().contains('403') ||
+          e.toString().contains('PERMISSION_DENIED')) {
+        errorMessage =
+            'Google API erişimi reddedildi. Lütfen daha sonra tekrar deneyin.';
       } else if (e.toString().contains('People API')) {
-        errorMessage = 'Google People API etkinleştirilmeli. Lütfen daha sonra tekrar deneyin.';
+        errorMessage =
+            'Google People API etkinleştirilmeli. Lütfen daha sonra tekrar deneyin.';
       } else if (e.toString().contains('OAuth')) {
-        errorMessage = 'Google OAuth yapılandırması eksik. Lütfen daha sonra tekrar deneyin.';
+        errorMessage =
+            'Google OAuth yapılandırması eksik. Lütfen daha sonra tekrar deneyin.';
       } else if (e.toString().contains('cancelled')) {
         errorMessage = 'Google girişi iptal edildi.';
       } else if (e.toString().contains('Future already completed')) {
-        errorMessage = 'Google girişi zaten tamamlandı. Lütfen sayfayı yenileyin.';
+        errorMessage =
+            'Google girişi zaten tamamlandı. Lütfen sayfayı yenileyin.';
       }
-      
+
       throw Exception(errorMessage);
     }
   }
@@ -227,7 +236,8 @@ class AuthService {
   }
 
   // Update email verification status in Firestore
-  Future<void> updateEmailVerificationStatus(String userId, bool isVerified) async {
+  Future<void> updateEmailVerificationStatus(
+      String userId, bool isVerified) async {
     try {
       await _firestore
           .collection('users')
@@ -262,10 +272,8 @@ class AuthService {
   // Get user data
   Future<UserModel?> getUserData(String userId) async {
     try {
-      DocumentSnapshot doc = await _firestore
-          .collection('users')
-          .doc(userId)
-          .get();
+      DocumentSnapshot doc =
+          await _firestore.collection('users').doc(userId).get();
 
       if (doc.exists) {
         return UserModel.fromMap({
@@ -278,8 +286,6 @@ class AuthService {
       throw Exception('Kullanıcı bilgileri alınamadı: $e');
     }
   }
-
-
 
   // Reset password
   Future<void> resetPassword(String email) async {
@@ -307,8 +313,9 @@ class AuthService {
       // Check if user was created more than 5 days ago
       final userData = await getUserData(userId);
       if (userData != null) {
-        final daysSinceCreation = DateTime.now().difference(userData.createdAt).inDays;
-        
+        final daysSinceCreation =
+            DateTime.now().difference(userData.createdAt).inDays;
+
         if (daysSinceCreation >= 5 && !userData.emailVerified) {
           // Disable user account
           await _firestore
@@ -333,18 +340,18 @@ class AuthService {
     try {
       // Wait a moment for Firebase to process the registration
       await Future.delayed(const Duration(seconds: 2));
-      
+
       // Sign in with the same credentials (bypass verification check for new users)
       UserCredential result = await _auth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
-      
+
       // Update last seen
       if (result.user != null) {
         await _updateLastSeen(result.user!.uid);
       }
-      
+
       return result;
     } catch (e) {
       throw Exception('Otomatik giriş başarısız: $e');
@@ -378,7 +385,9 @@ class AuthService {
     try {
       final doc = await _firestore.collection('users').doc(userId).get();
       if (doc.exists) {
-        return UserModel.fromMap(doc.data()!);
+        final data = doc.data()!;
+        data['id'] = doc.id; // Ensure document ID is included
+        return UserModel.fromMap(data);
       } else {
         throw Exception('Kullanıcı bulunamadı');
       }
@@ -398,13 +407,10 @@ class AuthService {
 
   // Stream user by id (real-time updates)
   Stream<UserModel?> streamUser(String userId) {
-    return _firestore
-        .collection('users')
-        .doc(userId)
-        .snapshots()
-        .map((doc) {
+    return _firestore.collection('users').doc(userId).snapshots().map((doc) {
       if (!doc.exists) return null;
       final data = doc.data() as Map<String, dynamic>;
+      data['id'] = doc.id; // Ensure document ID is included
       return UserModel.fromMap(data);
     });
   }
@@ -437,10 +443,7 @@ class AuthService {
       if (interests != null) data['interests'] = interests;
       if (socialMediaLinks != null) data['socialMediaLinks'] = socialMediaLinks;
 
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .update(data);
+      await _firestore.collection('users').doc(user.uid).update(data);
 
       // Update display name in Firebase Auth if provided
       if (displayName != null) {
@@ -491,7 +494,7 @@ class AuthService {
 
       // Get target user to check if profile is private
       final targetUser = await getUserProfile(targetUserId);
-      
+
       if (targetUser.isPrivateProfile) {
         // Send follow request instead of direct follow
         await _sendFollowRequest(targetUserId);
@@ -500,7 +503,9 @@ class AuthService {
         await _directFollow(targetUserId);
       }
     } catch (e) {
-      throw Exception('Takip işlemi başarısız: $e');
+      print('Follow user error: $e');
+      // Don't throw if the follow operation succeeded but notification failed
+      rethrow;
     }
   }
 
@@ -512,18 +517,12 @@ class AuthService {
     }
 
     // Add to current user's following list
-    await _firestore
-        .collection('users')
-        .doc(currentUser.uid)
-        .update({
+    await _firestore.collection('users').doc(currentUser.uid).update({
       'following': FieldValue.arrayUnion([targetUserId])
     });
 
     // Add to target user's followers list
-    await _firestore
-        .collection('users')
-        .doc(targetUserId)
-        .update({
+    await _firestore.collection('users').doc(targetUserId).update({
       'followers': FieldValue.arrayUnion([currentUser.uid])
     });
   }
@@ -536,18 +535,12 @@ class AuthService {
     }
 
     // Add to current user's sent follow requests
-    await _firestore
-        .collection('users')
-        .doc(currentUser.uid)
-        .update({
+    await _firestore.collection('users').doc(currentUser.uid).update({
       'sentFollowRequests': FieldValue.arrayUnion([targetUserId])
     });
 
     // Add to target user's follow requests
-    await _firestore
-        .collection('users')
-        .doc(targetUserId)
-        .update({
+    await _firestore.collection('users').doc(targetUserId).update({
       'followRequests': FieldValue.arrayUnion([currentUser.uid])
     });
   }
@@ -561,34 +554,22 @@ class AuthService {
       }
 
       // Remove from current user's follow requests
-      await _firestore
-          .collection('users')
-          .doc(currentUser.uid)
-          .update({
+      await _firestore.collection('users').doc(currentUser.uid).update({
         'followRequests': FieldValue.arrayRemove([requesterId])
       });
 
       // Remove from requester's sent follow requests
-      await _firestore
-          .collection('users')
-          .doc(requesterId)
-          .update({
+      await _firestore.collection('users').doc(requesterId).update({
         'sentFollowRequests': FieldValue.arrayRemove([currentUser.uid])
       });
 
       // Add to current user's followers
-      await _firestore
-          .collection('users')
-          .doc(currentUser.uid)
-          .update({
+      await _firestore.collection('users').doc(currentUser.uid).update({
         'followers': FieldValue.arrayUnion([requesterId])
       });
 
       // Add to requester's following
-      await _firestore
-          .collection('users')
-          .doc(requesterId)
-          .update({
+      await _firestore.collection('users').doc(requesterId).update({
         'following': FieldValue.arrayUnion([currentUser.uid])
       });
     } catch (e) {
@@ -605,18 +586,12 @@ class AuthService {
       }
 
       // Remove from current user's follow requests
-      await _firestore
-          .collection('users')
-          .doc(currentUser.uid)
-          .update({
+      await _firestore.collection('users').doc(currentUser.uid).update({
         'followRequests': FieldValue.arrayRemove([requesterId])
       });
 
       // Remove from requester's sent follow requests
-      await _firestore
-          .collection('users')
-          .doc(requesterId)
-          .update({
+      await _firestore.collection('users').doc(requesterId).update({
         'sentFollowRequests': FieldValue.arrayRemove([currentUser.uid])
       });
     } catch (e) {
@@ -633,18 +608,12 @@ class AuthService {
       }
 
       // Remove from current user's sent follow requests
-      await _firestore
-          .collection('users')
-          .doc(currentUser.uid)
-          .update({
+      await _firestore.collection('users').doc(currentUser.uid).update({
         'sentFollowRequests': FieldValue.arrayRemove([targetUserId])
       });
 
       // Remove from target user's follow requests
-      await _firestore
-          .collection('users')
-          .doc(targetUserId)
-          .update({
+      await _firestore.collection('users').doc(targetUserId).update({
         'followRequests': FieldValue.arrayRemove([currentUser.uid])
       });
     } catch (e) {
@@ -706,15 +675,22 @@ class AuthService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
-      final currentSettings = (await getUserData(user.uid))?.appointmentSettings ?? {};
+      final currentSettings =
+          (await getUserData(user.uid))?.appointmentSettings ?? {};
       final updatedSettings = Map<String, dynamic>.from(currentSettings);
 
-      if (isPrivateProfile != null) updatedSettings['isPrivateProfile'] = isPrivateProfile;
-      if (autoAcceptAppointments != null) updatedSettings['autoAcceptAppointments'] = autoAcceptAppointments;
-      if (availableDays != null) updatedSettings['availableDays'] = availableDays;
-      if (availableHours != null) updatedSettings['availableHours'] = availableHours;
-      if (maxAppointmentsPerDay != null) updatedSettings['maxAppointmentsPerDay'] = maxAppointmentsPerDay;
-      if (minNoticeHours != null) updatedSettings['minNoticeHours'] = minNoticeHours;
+      if (isPrivateProfile != null)
+        updatedSettings['isPrivateProfile'] = isPrivateProfile;
+      if (autoAcceptAppointments != null)
+        updatedSettings['autoAcceptAppointments'] = autoAcceptAppointments;
+      if (availableDays != null)
+        updatedSettings['availableDays'] = availableDays;
+      if (availableHours != null)
+        updatedSettings['availableHours'] = availableHours;
+      if (maxAppointmentsPerDay != null)
+        updatedSettings['maxAppointmentsPerDay'] = maxAppointmentsPerDay;
+      if (minNoticeHours != null)
+        updatedSettings['minNoticeHours'] = minNoticeHours;
 
       await _firestore
           .collection('users')
@@ -734,18 +710,12 @@ class AuthService {
       }
 
       // Remove from current user's following list
-      await _firestore
-          .collection('users')
-          .doc(currentUser.uid)
-          .update({
+      await _firestore.collection('users').doc(currentUser.uid).update({
         'following': FieldValue.arrayRemove([targetUserId])
       });
 
       // Remove from target user's followers list
-      await _firestore
-          .collection('users')
-          .doc(targetUserId)
-          .update({
+      await _firestore.collection('users').doc(targetUserId).update({
         'followers': FieldValue.arrayRemove([currentUser.uid])
       });
     } catch (e) {
@@ -774,16 +744,24 @@ class AuthService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
-      final querySnapshot = await _firestore
-          .collection('users')
-          .get();
+      final querySnapshot = await _firestore.collection('users').get();
 
-      final allUsers = querySnapshot.docs
-          .map((doc) => UserModel.fromMap(doc.data()))
-          .where((user) => user.id != currentUser.uid) // Filter out current user
-          .toList();
+      // Use a Map to remove duplicates by user ID
+      final Map<String, UserModel> uniqueUsers = {};
 
-      return allUsers;
+      for (var doc in querySnapshot.docs) {
+        // Ensure the document ID is included in the data
+        final data = doc.data();
+        data['id'] = doc.id; // Use document ID as the user ID
+
+        final user = UserModel.fromMap(data);
+        if (user.id != currentUser.uid) {
+          // Only add if not already in map (keeps first occurrence)
+          uniqueUsers.putIfAbsent(user.id, () => user);
+        }
+      }
+
+      return uniqueUsers.values.toList();
     } catch (e) {
       throw Exception('Kullanıcılar yüklenemedi: $e');
     }

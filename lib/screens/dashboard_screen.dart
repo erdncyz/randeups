@@ -15,14 +15,15 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> with TickerProviderStateMixin {
+class _DashboardScreenState extends State<DashboardScreen>
+    with TickerProviderStateMixin {
   late AnimationController _fadeController;
   late AnimationController _slideController;
   late AnimationController _scaleController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
   late Animation<double> _scaleAnimation;
-  
+
   final AuthService _authService = AuthService();
   UserModel? _user;
   bool _isLoading = true;
@@ -32,22 +33,22 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
   @override
   void initState() {
     super.initState();
-    
+
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 1200),
       vsync: this,
     );
-    
+
     _slideController = AnimationController(
       duration: const Duration(milliseconds: 1000),
       vsync: this,
     );
-    
+
     _scaleController = AnimationController(
       duration: const Duration(milliseconds: 1500),
       vsync: this,
     );
-    
+
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
@@ -55,7 +56,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
       parent: _fadeController,
       curve: Curves.easeInOut,
     ));
-    
+
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.3),
       end: Offset.zero,
@@ -63,7 +64,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
       parent: _slideController,
       curve: Curves.easeOutCubic,
     ));
-    
+
     _scaleAnimation = Tween<double>(
       begin: 0.8,
       end: 1.0,
@@ -71,7 +72,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
       parent: _scaleController,
       curve: Curves.elasticOut,
     ));
-    
+
     _loadUserProfile();
   }
 
@@ -116,7 +117,8 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     });
   }
 
-  Widget _buildQuickAction(String title, IconData icon, Color color, VoidCallback onTap, bool isDark) {
+  Widget _buildQuickAction(String title, IconData icon, Color color,
+      VoidCallback onTap, bool isDark) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -133,7 +135,9 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
           ),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: isDark ? Colors.white.withOpacity(0.2) : Colors.white.withOpacity(0.3),
+            color: isDark
+                ? Colors.white.withOpacity(0.2)
+                : Colors.white.withOpacity(0.3),
             width: 1.5,
           ),
           boxShadow: [
@@ -144,14 +148,14 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
               spreadRadius: 2,
             ),
             BoxShadow(
-              color: isDark 
+              color: isDark
                   ? Colors.black.withOpacity(0.3)
                   : Colors.black.withOpacity(0.1),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
             BoxShadow(
-              color: isDark 
+              color: isDark
                   ? Colors.white.withOpacity(0.1)
                   : Colors.white.withOpacity(0.8),
               blurRadius: 1,
@@ -261,119 +265,126 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     );
   }
 
-  Widget _buildStatsCard(String title, String value, IconData icon, Color color, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            color.withOpacity(0.15),
-            color.withOpacity(0.05),
-            Colors.transparent,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+  Widget _buildStatsCard(
+      String title, String value, IconData icon, Color color, bool isDark,
+      {VoidCallback? onTap}) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.1) : color.withOpacity(0.2),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: color.withOpacity(0.2),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-            spreadRadius: 1,
-          ),
-          BoxShadow(
-            color: isDark 
-                ? Colors.black.withOpacity(0.2)
-                : Colors.black.withOpacity(0.05),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-          BoxShadow(
-            color: isDark 
-                ? Colors.white.withOpacity(0.05)
-                : Colors.white.withOpacity(0.9),
-            blurRadius: 1,
-            offset: const Offset(0, -1),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          // Icon Container
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  color,
-                  color.withOpacity(0.8),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                color.withOpacity(0.15),
+                color.withOpacity(0.05),
+                Colors.transparent,
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withOpacity(0.1)
+                  : color.withOpacity(0.2),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: color.withOpacity(0.2),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+                spreadRadius: 1,
               ),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: color.withOpacity(0.4),
-                  blurRadius: 12,
-                  offset: const Offset(0, 6),
-                ),
-                BoxShadow(
-                  color: Colors.white.withOpacity(0.2),
-                  blurRadius: 1,
-                  offset: const Offset(0, -1),
-                ),
-              ],
-            ),
-            child: Icon(
-              icon,
-              color: Colors.white,
-              size: 24,
-            ),
+              BoxShadow(
+                color: isDark
+                    ? Colors.black.withOpacity(0.2)
+                    : Colors.black.withOpacity(0.05),
+                blurRadius: 15,
+                offset: const Offset(0, 5),
+              ),
+              BoxShadow(
+                color: isDark
+                    ? Colors.white.withOpacity(0.05)
+                    : Colors.white.withOpacity(0.9),
+                blurRadius: 1,
+                offset: const Offset(0, -1),
+              ),
+            ],
           ),
-          const SizedBox(width: 20),
-          // Text Content
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    color: isDark ? Colors.white70 : Colors.black54,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0.5,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Icon Container
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      color,
+                      color.withOpacity(0.8),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: color.withOpacity(0.4),
+                      blurRadius: 12,
+                      offset: const Offset(0, 6),
+                    ),
+                    BoxShadow(
+                      color: Colors.white.withOpacity(0.2),
+                      blurRadius: 1,
+                      offset: const Offset(0, -1),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  value,
-                  style: GoogleFonts.poppins(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : Colors.black,
-                    letterSpacing: -0.5,
-                  ),
+                child: Icon(
+                  icon,
+                  color: Colors.white,
+                  size: 22,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              // Text Content
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        color: isDark ? Colors.white70 : Colors.black54,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0,
+                        height: 1.2,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      value,
+                      style: GoogleFonts.poppins(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : Colors.black,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          // Decorative Element
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color.withOpacity(0.6),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -383,10 +394,11 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     final themeProvider = Provider.of<ThemeProvider>(context);
     final languageProvider = Provider.of<LanguageProvider>(context);
     final isDark = themeProvider.isDarkMode;
-    
+
     if (_isLoading) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
+        backgroundColor:
+            isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
         body: Center(
           child: Container(
             padding: const EdgeInsets.all(24),
@@ -416,7 +428,8 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
 
     if (_user == null) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
+        backgroundColor:
+            isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -441,11 +454,12 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
+      backgroundColor:
+          isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: isDark 
+            colors: isDark
                 ? [
                     const Color(0xFF0A0A0A),
                     const Color(0xFF1A1A1A),
@@ -486,7 +500,9 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                         ),
                         borderRadius: BorderRadius.circular(28),
                         border: Border.all(
-                          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                          color: isDark
+                              ? Colors.white.withOpacity(0.1)
+                              : Colors.grey.withOpacity(0.1),
                           width: 1.5,
                         ),
                         boxShadow: [
@@ -497,14 +513,14 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                             spreadRadius: 2,
                           ),
                           BoxShadow(
-                            color: isDark 
+                            color: isDark
                                 ? Colors.black.withOpacity(0.2)
                                 : Colors.black.withOpacity(0.05),
                             blurRadius: 20,
                             offset: const Offset(0, 8),
                           ),
                           BoxShadow(
-                            color: isDark 
+                            color: isDark
                                 ? Colors.white.withOpacity(0.05)
                                 : Colors.white.withOpacity(0.9),
                             blurRadius: 1,
@@ -535,7 +551,8 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF667eea).withOpacity(0.4),
+                                    color: const Color(0xFF667eea)
+                                        .withOpacity(0.4),
                                     blurRadius: 20,
                                     offset: const Offset(0, 10),
                                     spreadRadius: 2,
@@ -561,43 +578,53 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                   ],
                                 ),
                                 child: ClipOval(
-                                  child: _user?.photoURL != null && _user!.photoURL!.isNotEmpty
+                                  child: _user?.photoURL != null &&
+                                          _user!.photoURL!.isNotEmpty
                                       ? CachedNetworkImage(
                                           imageUrl: _user!.photoURL!,
                                           fit: BoxFit.cover,
-                                          placeholder: (context, url) => Container(
+                                          placeholder: (context, url) =>
+                                              Container(
                                             color: Colors.grey.withOpacity(0.3),
                                             child: Icon(
                                               Icons.person,
                                               size: 45,
-                                              color: Colors.white,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : Colors.grey[700],
                                             ),
                                           ),
-                                          errorWidget: (context, url, error) => Icon(
+                                          errorWidget: (context, url, error) =>
+                                              Icon(
                                             Icons.person,
                                             size: 45,
-                                            color: Colors.white,
+                                            color: isDark
+                                                ? Colors.white
+                                                : Colors.grey[700],
                                           ),
                                         )
                                       : Icon(
                                           Icons.person,
                                           size: 45,
-                                          color: Colors.white,
+                                          color: isDark
+                                              ? Colors.white
+                                              : Colors.grey[700],
                                         ),
                                 ),
                               ),
                             ),
                           ),
-                          
+
                           const SizedBox(width: 24),
-                          
+
                           // Welcome Text with Enhanced Typography
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 6),
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
                                       colors: [
@@ -617,7 +644,9 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                     'Hoş Geldiniz! 👋',
                                     style: GoogleFonts.poppins(
                                       fontSize: 13,
-                                      color: isDark ? Colors.white70 : Colors.black54,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : Colors.black54,
                                       fontWeight: FontWeight.w600,
                                       letterSpacing: 0.5,
                                     ),
@@ -638,14 +667,16 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                   'Bugün harika bir gün!',
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
-                                    color: isDark ? Colors.white60 : Colors.black45,
+                                    color: isDark
+                                        ? Colors.white60
+                                        : Colors.black45,
                                     fontWeight: FontWeight.w400,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          
+
                           // Settings Button
                           Container(
                             decoration: BoxDecoration(
@@ -671,7 +702,8 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                               ],
                             ),
                             child: IconButton(
-                              onPressed: () => Navigator.pushNamed(context, '/settings'),
+                              onPressed: () =>
+                                  Navigator.pushNamed(context, '/settings'),
                               icon: Icon(
                                 Icons.settings_rounded,
                                 color: isDark ? Colors.white : Colors.black,
@@ -713,6 +745,16 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                 Icons.people,
                                 const Color(0xFF667eea),
                                 isDark,
+                                onTap: () {
+                                  Navigator.pushNamed(
+                                    context,
+                                    '/followers-following',
+                                    arguments: {
+                                      'userId': _user!.id,
+                                      'initialTab': 0,
+                                    },
+                                  );
+                                },
                               ),
                             ),
                             const SizedBox(width: 16),
@@ -723,6 +765,16 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                 Icons.person_add,
                                 const Color(0xFF764ba2),
                                 isDark,
+                                onTap: () {
+                                  Navigator.pushNamed(
+                                    context,
+                                    '/followers-following',
+                                    arguments: {
+                                      'userId': _user!.id,
+                                      'initialTab': 1,
+                                    },
+                                  );
+                                },
                               ),
                             ),
                           ],
@@ -751,7 +803,7 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                           ),
                         ),
                         const SizedBox(height: 20),
-                        
+
                         // First Row - Main Actions
                         Row(
                           children: [
@@ -760,7 +812,8 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                 'Yeni\nRandevu',
                                 Icons.add_circle,
                                 const Color(0xFFfeca57),
-                                () => Navigator.pushNamed(context, '/create-appointment'),
+                                () => Navigator.pushNamed(
+                                    context, '/create-appointment'),
                                 isDark,
                               ),
                             ),
@@ -770,7 +823,10 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                 'Randevularım',
                                 Icons.calendar_today,
                                 const Color(0xFF4ecdc4),
-                                () => Navigator.pushNamed(context, '/appointments'),
+                                () async {
+                                  await Navigator.pushNamed(
+                                      context, '/appointments');
+                                },
                                 isDark,
                               ),
                             ),
@@ -824,7 +880,8 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                 'Randevu\nAyarları',
                                 Icons.settings,
                                 const Color(0xFFa8e6cf),
-                                () => Navigator.pushNamed(context, '/appointment-settings'),
+                                () => Navigator.pushNamed(
+                                    context, '/appointment-settings'),
                                 isDark,
                               ),
                             ),
@@ -841,7 +898,8 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
                                 'Bildirimler',
                                 Icons.notifications,
                                 const Color(0xFFff9a9e),
-                                () => Navigator.pushNamed(context, '/notifications'),
+                                () => Navigator.pushNamed(
+                                    context, '/notifications'),
                                 isDark,
                               ),
                             ),
@@ -871,4 +929,3 @@ class _DashboardScreenState extends State<DashboardScreen> with TickerProviderSt
     );
   }
 }
-

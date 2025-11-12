@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Users collection
+    match /users/{userId} {
+      // Anyone can read user profiles (for discovery)
+      allow read: if request.auth != null;
+      
+      // Users can write to their own profile
+      allow create, delete: if request.auth != null && request.auth.uid == userId;
+      
+      // Users can update their own profile OR update followers/following arrays
+      allow update: if request.auth != null && (
+        request.auth.uid == userId ||
+        // Allow updating followers array (when someone follows you)
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followers', 'followRequests'])) ||
+        // Allow updating following array (when you follow someone)
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['following', 'sentFollowRequests']))
+      );
+    }
+    
+    // Appointments collection
+    match /appointments/{appointmentId} {
+      // Users can read appointments they're involved in
+      allow read: if request.auth != null && (
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid
+      );
+      
+      // Users can create appointments
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.senderId;
+      
+      // Users can update appointments they're involved in
+      allow update: if request.auth != null && (
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid
+      );
+      
+      // Users can delete their own appointments
+      allow delete: if request.auth != null && resource.data.senderId == request.auth.uid;
+    }
+    
+    // Notifications collection
+    match /notifications/{notificationId} {
+      // Users can only read their own notifications
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      
+      // System can create notifications
+      allow create: if request.auth != null;
+      
+      // Users can update their own notifications (mark as read)
+      allow update: if request.auth != null && resource.data.userId == request.auth.uid;
+      
+      // Users can delete their own notifications
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+    
+    // Messages collection
+    match /messages/{messageId} {
+      // Users can read messages they're involved in
+      allow read: if request.auth != null && (
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid
+      );
+      
+      // Users can create messages
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.senderId;
+      
+      // Users can update messages they sent
+      allow update: if request.auth != null && resource.data.senderId == request.auth.uid;
+      
+      // Users can delete messages they sent
+      allow delete: if request.auth != null && resource.data.senderId == request.auth.uid;
+    }
+  }
+}

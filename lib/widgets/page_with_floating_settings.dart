@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'floating_settings_panel.dart';
 
 class PageWithFloatingSettings extends StatelessWidget {
   final Widget child;
@@ -13,11 +12,6 @@ class PageWithFloatingSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        child,
-        if (showFloatingSettings) const FloatingSettingsPanel(),
-      ],
-    );
+    return child;
   }
 }

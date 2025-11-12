@@ -16,32 +16,33 @@ class NotificationsScreen extends StatefulWidget {
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> with TickerProviderStateMixin {
+class _NotificationsScreenState extends State<NotificationsScreen>
+    with TickerProviderStateMixin {
   late AnimationController _fadeController;
   late AnimationController _slideController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
-  
+
   final AuthService _authService = AuthService();
   final NotificationService _notificationService = NotificationService();
-  
+
   List<UserModel> _users = [];
   NotificationType? _selectedType;
 
   @override
   void initState() {
     super.initState();
-    
+
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
     );
-    
+
     _slideController = AnimationController(
       duration: const Duration(milliseconds: 600),
       vsync: this,
     );
-    
+
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
@@ -49,7 +50,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
       parent: _fadeController,
       curve: Curves.easeInOut,
     ));
-    
+
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.3),
       end: Offset.zero,
@@ -57,7 +58,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
       parent: _slideController,
       curve: Curves.easeOutCubic,
     ));
-    
+
     _loadUsers();
   }
 
@@ -77,7 +78,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
     } catch (e) {
       // Handle error silently
     }
-    
+
     _fadeController.forward();
     Future.delayed(const Duration(milliseconds: 200), () {
       _slideController.forward();
@@ -95,7 +96,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
   String _formatTimestamp(DateTime timestamp) {
     final now = DateTime.now();
     final difference = now.difference(timestamp);
-    
+
     if (difference.inDays > 0) {
       return '${difference.inDays}g önce';
     } else if (difference.inHours > 0) {
@@ -212,7 +213,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                     children: [
                       Container(
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                          color: isDark
+                              ? Colors.white.withOpacity(0.1)
+                              : Colors.grey.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: IconButton(
@@ -264,9 +267,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                             value: 'delete_all',
                             child: Row(
                               children: [
-                                Icon(Icons.delete_sweep, size: 20, color: Colors.red),
+                                Icon(Icons.delete_sweep,
+                                    size: 20, color: Colors.red),
                                 const SizedBox(width: 8),
-                                Text('Tümünü Sil', style: TextStyle(color: Colors.red)),
+                                Text('Tümünü Sil',
+                                    style: TextStyle(color: Colors.red)),
                               ],
                             ),
                           ),
@@ -291,13 +296,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                     children: [
                       _buildFilterButton('Tümü', null, isDark),
                       const SizedBox(width: 8),
-                      _buildFilterButton('Randevular', NotificationType.appointmentRequest, isDark),
+                      _buildFilterButton('Randevular',
+                          NotificationType.appointmentRequest, isDark),
                       const SizedBox(width: 8),
-                      _buildFilterButton('Takipçiler', NotificationType.newFollower, isDark),
+                      _buildFilterButton(
+                          'Takipçiler', NotificationType.newFollower, isDark),
                       const SizedBox(width: 8),
-                      _buildFilterButton('Mesajlar', NotificationType.newMessage, isDark),
+                      _buildFilterButton(
+                          'Mesajlar', NotificationType.newMessage, isDark),
                       const SizedBox(width: 8),
-                      _buildFilterButton('Sistem', NotificationType.system, isDark),
+                      _buildFilterButton(
+                          'Sistem', NotificationType.system, isDark),
                     ],
                   ),
                 ),
@@ -334,7 +343,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
 
                   final notifications = snapshot.data!;
                   final filteredNotifications = _selectedType != null
-                      ? notifications.where((n) => n.type == _selectedType).toList()
+                      ? notifications.where((n) {
+                          // Randevular filtresi için tüm randevu tiplerini göster
+                          if (_selectedType ==
+                              NotificationType.appointmentRequest) {
+                            return n.type ==
+                                    NotificationType.appointmentRequest ||
+                                n.type ==
+                                    NotificationType.appointmentAccepted ||
+                                n.type ==
+                                    NotificationType.appointmentRejected ||
+                                n.type ==
+                                    NotificationType.appointmentCancelled ||
+                                n.type == NotificationType.appointmentReminder;
+                          }
+                          return n.type == _selectedType;
+                        }).toList()
                       : notifications;
 
                   return filteredNotifications.isEmpty
@@ -352,7 +376,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                                 'Henüz bildiriminiz yok',
                                 style: GoogleFonts.poppins(
                                   fontSize: 18,
-                                  color: isDark ? Colors.white70 : Colors.black54,
+                                  color:
+                                      isDark ? Colors.white70 : Colors.black54,
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -360,7 +385,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                                 'Yeni aktiviteler burada görünecek',
                                 style: GoogleFonts.poppins(
                                   fontSize: 14,
-                                  color: isDark ? Colors.white60 : Colors.black45,
+                                  color:
+                                      isDark ? Colors.white60 : Colors.black45,
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -375,26 +401,47 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                             final sender = notification.senderId != null
                                 ? _getUserById(notification.senderId!)
                                 : null;
-                            
+
                             return Container(
                               margin: const EdgeInsets.only(bottom: 12),
                               child: Material(
                                 color: Colors.transparent,
                                 child: InkWell(
-                                  onTap: () => _handleNotificationTap(notification),
+                                  onTap: () =>
+                                      _handleNotificationTap(notification),
                                   borderRadius: BorderRadius.circular(16),
                                   child: Container(
                                     padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
                                       color: notification.isRead
-                                          ? (isDark ? Colors.white.withOpacity(0.02) : Colors.grey.withOpacity(0.02))
-                                          : (isDark ? Colors.white.withOpacity(0.05) : Colors.white),
+                                          ? (isDark
+                                              ? Colors.white.withOpacity(0.05)
+                                              : Colors.grey.withOpacity(0.05))
+                                          : (isDark
+                                              ? Colors.white.withOpacity(0.1)
+                                              : Colors.white),
                                       borderRadius: BorderRadius.circular(16),
                                       border: Border.all(
                                         color: notification.isRead
-                                            ? (isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.1))
-                                            : _getNotificationColor(notification.type).withOpacity(0.3),
+                                            ? (isDark
+                                                ? Colors.white.withOpacity(0.1)
+                                                : Colors.grey.withOpacity(0.2))
+                                            : _getNotificationColor(
+                                                    notification.type)
+                                                .withOpacity(0.5),
+                                        width: notification.isRead ? 1 : 2,
                                       ),
+                                      boxShadow: notification.isRead
+                                          ? null
+                                          : [
+                                              BoxShadow(
+                                                color: _getNotificationColor(
+                                                        notification.type)
+                                                    .withOpacity(0.2),
+                                                blurRadius: 8,
+                                                offset: const Offset(0, 2),
+                                              ),
+                                            ],
                                     ),
                                     child: Row(
                                       children: [
@@ -403,52 +450,67 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                                           width: 50,
                                           height: 50,
                                           decoration: BoxDecoration(
-                                            color: _getNotificationColor(notification.type).withOpacity(0.1),
-                                            borderRadius: BorderRadius.circular(12),
+                                            color: _getNotificationColor(
+                                                    notification.type)
+                                                .withOpacity(0.1),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
                                           ),
                                           child: Icon(
-                                            _getNotificationIcon(notification.type),
-                                            color: _getNotificationColor(notification.type),
+                                            _getNotificationIcon(
+                                                notification.type),
+                                            color: _getNotificationColor(
+                                                notification.type),
                                             size: 24,
                                           ),
                                         ),
-                                        
+
                                         const SizedBox(width: 16),
-                                        
+
                                         // Notification Content
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Row(
                                                 children: [
                                                   Expanded(
                                                     child: Text(
                                                       notification.title,
-                                                      style: GoogleFonts.poppins(
+                                                      style:
+                                                          GoogleFonts.poppins(
                                                         fontSize: 16,
-                                                        fontWeight: notification.isRead ? FontWeight.w500 : FontWeight.w600,
-                                                        color: isDark ? Colors.white : Colors.black,
+                                                        fontWeight: notification
+                                                                .isRead
+                                                            ? FontWeight.w500
+                                                            : FontWeight.w700,
+                                                        color: isDark
+                                                            ? Colors.white
+                                                            : Colors.black,
                                                       ),
                                                     ),
                                                   ),
                                                   Text(
-                                                    _formatTimestamp(notification.timestamp),
+                                                    _formatTimestamp(
+                                                        notification.timestamp),
                                                     style: GoogleFonts.poppins(
                                                       fontSize: 12,
-                                                      color: isDark ? Colors.white60 : Colors.black45,
+                                                      color: isDark
+                                                          ? Colors.white60
+                                                          : Colors.black45,
                                                     ),
                                                   ),
                                                 ],
                                               ),
-                                              
                                               const SizedBox(height: 4),
-                                              
                                               Text(
                                                 notification.message,
                                                 style: GoogleFonts.poppins(
                                                   fontSize: 14,
-                                                  color: isDark ? Colors.white70 : Colors.black54,
+                                                  color: isDark
+                                                      ? Colors.white70
+                                                      : Colors.black54,
                                                 ),
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
@@ -456,7 +518,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                                             ],
                                           ),
                                         ),
-                                        
+
                                         // Action Buttons
                                         Column(
                                           children: [
@@ -465,7 +527,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                                                 width: 8,
                                                 height: 8,
                                                 decoration: BoxDecoration(
-                                                  color: _getNotificationColor(notification.type),
+                                                  color: _getNotificationColor(
+                                                      notification.type),
                                                   shape: BoxShape.circle,
                                                 ),
                                               ),
@@ -474,15 +537,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                                               icon: Icon(
                                                 Icons.more_vert,
                                                 size: 16,
-                                                color: isDark ? Colors.white60 : Colors.black45,
+                                                color: isDark
+                                                    ? Colors.white60
+                                                    : Colors.black45,
                                               ),
                                               onSelected: (value) async {
                                                 switch (value) {
                                                   case 'mark_read':
-                                                    await _notificationService.markAsRead(notification.id);
+                                                    await _notificationService
+                                                        .markAsRead(
+                                                            notification.id);
                                                     break;
                                                   case 'delete':
-                                                    await _notificationService.deleteNotification(notification.id);
+                                                    await _notificationService
+                                                        .deleteNotification(
+                                                            notification.id);
                                                     break;
                                                 }
                                               },
@@ -492,8 +561,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                                                     value: 'mark_read',
                                                     child: Row(
                                                       children: [
-                                                        Icon(Icons.mark_email_read, size: 16),
-                                                        const SizedBox(width: 8),
+                                                        Icon(
+                                                            Icons
+                                                                .mark_email_read,
+                                                            size: 16),
+                                                        const SizedBox(
+                                                            width: 8),
                                                         Text('Okundu İşaretle'),
                                                       ],
                                                     ),
@@ -502,9 +575,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
                                                   value: 'delete',
                                                   child: Row(
                                                     children: [
-                                                      Icon(Icons.delete, size: 16, color: Colors.red),
+                                                      Icon(Icons.delete,
+                                                          size: 16,
+                                                          color: Colors.red),
                                                       const SizedBox(width: 8),
-                                                      Text('Sil', style: TextStyle(color: Colors.red)),
+                                                      Text('Sil',
+                                                          style: TextStyle(
+                                                              color:
+                                                                  Colors.red)),
                                                     ],
                                                   ),
                                                 ),
@@ -531,33 +609,68 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
 
   Widget _buildFilterButton(String text, NotificationType? type, bool isDark) {
     final isSelected = _selectedType == type;
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedType = type;
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        gradient: isSelected
+            ? LinearGradient(
+                colors: [const Color(0xFF667eea), const Color(0xFF764ba2)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : LinearGradient(
+                colors: isDark
+                    ? [
+                        Colors.white.withOpacity(0.1),
+                        Colors.white.withOpacity(0.05)
+                      ]
+                    : [
+                        Colors.grey.withOpacity(0.1),
+                        Colors.grey.withOpacity(0.05)
+                      ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
           color: isSelected
-              ? const Color(0xFF667eea)
-              : isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0xFF667eea)
-                : isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
-          ),
+              ? Colors.transparent
+              : (isDark
+                  ? Colors.white.withOpacity(0.15)
+                  : Colors.grey.withOpacity(0.2)),
+          width: 1.5,
         ),
-        child: Text(
-          text,
-          style: GoogleFonts.poppins(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: isSelected
-                ? Colors.white
-                : isDark ? Colors.white : Colors.black,
+        boxShadow: isSelected
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF667eea).withOpacity(0.3),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            setState(() {
+              _selectedType = type;
+            });
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Center(
+            child: Text(
+              text,
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? Colors.white : Colors.black),
+              ),
+            ),
           ),
         ),
       ),
@@ -569,7 +682,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> with TickerPr
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Tüm Bildirimleri Sil'),
-        content: Text('Tüm bildirimlerinizi silmek istediğinizden emin misiniz?'),
+        content:
+            Text('Tüm bildirimlerinizi silmek istediğinizden emin misiniz?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

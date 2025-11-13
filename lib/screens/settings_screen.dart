@@ -450,14 +450,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     
                     const SizedBox(height: 20),
                     
+                    // System Theme Option
+                    _buildThemeOption(
+                      icon: Icons.brightness_auto_rounded,
+                      name: 'Sistem Teması',
+                      isSelected: themeProvider.useSystemTheme,
+                      onTap: () {
+                        themeProvider.setUseSystemTheme(true);
+                      },
+                      isDark: isDark,
+                      fullWidth: true,
+                    ),
+                    
+                    const SizedBox(height: 16),
+                    
                     Row(
                       children: [
                         Expanded(
                           child: _buildThemeOption(
                             icon: Icons.light_mode_rounded,
                             name: languageProvider.getText('light_mode'),
-                            isSelected: !isDark,
+                            isSelected: !themeProvider.useSystemTheme && !isDark,
                             onTap: () {
+                              themeProvider.setUseSystemTheme(false);
                               if (isDark) themeProvider.toggleTheme();
                             },
                             isDark: isDark,
@@ -468,8 +483,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: _buildThemeOption(
                             icon: Icons.dark_mode_rounded,
                             name: languageProvider.getText('dark_mode'),
-                            isSelected: isDark,
+                            isSelected: !themeProvider.useSystemTheme && isDark,
                             onTap: () {
+                              themeProvider.setUseSystemTheme(false);
                               if (!isDark) themeProvider.toggleTheme();
                             },
                             isDark: isDark,
@@ -665,6 +681,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required bool isSelected,
     required VoidCallback onTap,
     required bool isDark,
+    bool fullWidth = false,
   }) {
     return GestureDetector(
       onTap: onTap,
@@ -684,27 +701,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
             width: isSelected ? 2 : 1,
           ),
         ),
-        child: Column(
-          children: [
-            Icon(
-              icon,
-              size: 32,
-              color: isSelected 
-                  ? const Color(0xFF667eea)
-                  : isDark ? Colors.white70 : Colors.black54,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              name,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: isDark ? Colors.white : Colors.black,
+        child: fullWidth
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 24,
+                    color: isSelected 
+                        ? const Color(0xFF667eea)
+                        : isDark ? Colors.white70 : Colors.black54,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    name,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.white : Colors.black,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  Icon(
+                    icon,
+                    size: 32,
+                    color: isSelected 
+                        ? const Color(0xFF667eea)
+                        : isDark ? Colors.white70 : Colors.black54,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    name,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.white : Colors.black,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
       ),
     );
   }

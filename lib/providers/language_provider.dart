@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'dart:ui' as ui;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LanguageProvider extends ChangeNotifier {
   static const String _languageKey = 'language';
+  static const String _useSystemLanguageKey = 'use_system_language';
+  
   String _currentLanguage = 'tr';
+  bool _useSystemLanguage = true;
 
   String get currentLanguage => _currentLanguage;
+  bool get useSystemLanguage => _useSystemLanguage;
 
   LanguageProvider() {
     _loadLanguage();
@@ -13,22 +18,84 @@ class LanguageProvider extends ChangeNotifier {
 
   Future<void> _loadLanguage() async {
     final prefs = await SharedPreferences.getInstance();
-    _currentLanguage = prefs.getString(_languageKey) ?? 'tr';
+    
+    // Önce sistem dili kullanılıp kullanılmadığını kontrol et
+    _useSystemLanguage = prefs.getBool(_useSystemLanguageKey) ?? true;
+    
+    if (_useSystemLanguage) {
+      // Cihazın sistem dilini al
+      final systemLocale = ui.PlatformDispatcher.instance.locale;
+      _currentLanguage = _getLanguageFromLocale(systemLocale);
+    } else {
+      // Kullanıcının kaydettiği dili kullan
+      _currentLanguage = prefs.getString(_languageKey) ?? 'tr';
+    }
+    
     notifyListeners();
+  }
+
+  String _getLanguageFromLocale(Locale locale) {
+    // Desteklenen diller: tr, en
+    if (locale.languageCode == 'tr') {
+      return 'tr';
+    } else if (locale.languageCode == 'en') {
+      return 'en';
+    }
+    // Varsayılan olarak Türkçe
+    return 'tr';
   }
 
   Future<void> setLanguage(String language) async {
     _currentLanguage = language;
+    _useSystemLanguage = false; // Manuel değişiklik yapıldığında sistem dilini devre dışı bırak
+    
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_languageKey, language);
+    await prefs.setBool(_useSystemLanguageKey, false);
+    
+    notifyListeners();
+  }
+
+  Future<void> setUseSystemLanguage(bool value) async {
+    _useSystemLanguage = value;
+    
+    if (value) {
+      // Sistem dilini kullan
+      final systemLocale = ui.PlatformDispatcher.instance.locale;
+      _currentLanguage = _getLanguageFromLocale(systemLocale);
+    }
+    
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_useSystemLanguageKey, value);
+    
+    if (value) {
+      // Sistem dili kullanılıyorsa, manuel dil tercihini temizle
+      await prefs.remove(_languageKey);
+    } else {
+      // Manuel dil tercihini kaydet
+      await prefs.setString(_languageKey, _currentLanguage);
+    }
+    
     notifyListeners();
   }
 
   Future<void> toggleLanguage() async {
     _currentLanguage = _currentLanguage == 'tr' ? 'en' : 'tr';
+    _useSystemLanguage = false; // Manuel değişiklik yapıldığında sistem dilini devre dışı bırak
+    
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_languageKey, _currentLanguage);
+    await prefs.setBool(_useSystemLanguageKey, false);
+    
     notifyListeners();
+  }
+
+  // Sistem dili değiştiğinde çağrılacak metod
+  void updateSystemLanguage(Locale locale) {
+    if (_useSystemLanguage) {
+      _currentLanguage = _getLanguageFromLocale(locale);
+      notifyListeners();
+    }
   }
 
   String getText(String key) {

@@ -63,6 +63,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeLocales(List<Locale>? locales) {
+    // Sistem dili değiştiğinde LanguageProvider'ı güncelle
+    if (locales != null && locales.isNotEmpty) {
+      context.read<LanguageProvider>().updateSystemLanguage(locales.first);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [

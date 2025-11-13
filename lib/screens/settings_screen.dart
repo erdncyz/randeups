@@ -381,6 +381,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     
                     const SizedBox(height: 20),
                     
+                    // System Language Option
+                    _buildLanguageOption(
+                      language: 'system',
+                      flag: '🌐',
+                      name: 'Sistem Dili',
+                      isSelected: languageProvider.useSystemLanguage,
+                      onTap: () {
+                        languageProvider.setUseSystemLanguage(true);
+                      },
+                      isDark: isDark,
+                      fullWidth: true,
+                    ),
+                    
+                    const SizedBox(height: 16),
+                    
                     Row(
                       children: [
                         Expanded(
@@ -388,8 +403,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             language: 'tr',
                             flag: '🇹🇷',
                             name: languageProvider.getText('turkish'),
-                            isSelected: languageProvider.currentLanguage == 'tr',
-                            onTap: () => languageProvider.setLanguage('tr'),
+                            isSelected: !languageProvider.useSystemLanguage && languageProvider.currentLanguage == 'tr',
+                            onTap: () {
+                              languageProvider.setUseSystemLanguage(false);
+                              languageProvider.setLanguage('tr');
+                            },
                             isDark: isDark,
                           ),
                         ),
@@ -399,8 +417,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             language: 'en',
                             flag: '🇺🇸',
                             name: languageProvider.getText('english'),
-                            isSelected: languageProvider.currentLanguage == 'en',
-                            onTap: () => languageProvider.setLanguage('en'),
+                            isSelected: !languageProvider.useSystemLanguage && languageProvider.currentLanguage == 'en',
+                            onTap: () {
+                              languageProvider.setUseSystemLanguage(false);
+                              languageProvider.setLanguage('en');
+                            },
                             isDark: isDark,
                           ),
                         ),
@@ -634,6 +655,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required bool isSelected,
     required VoidCallback onTap,
     required bool isDark,
+    bool fullWidth = false,
   }) {
     return GestureDetector(
       onTap: onTap,
@@ -653,24 +675,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
             width: isSelected ? 2 : 1,
           ),
         ),
-        child: Column(
-          children: [
-            Text(
-              flag,
-              style: const TextStyle(fontSize: 32),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              name,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: isDark ? Colors.white : Colors.black,
+        child: fullWidth
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    flag,
+                    style: const TextStyle(fontSize: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    name,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.white : Colors.black,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  Text(
+                    flag,
+                    style: const TextStyle(fontSize: 32),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    name,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.white : Colors.black,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
       ),
     );
   }

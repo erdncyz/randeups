@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
 import '../widgets/custom_button.dart';
+import '../providers/language_provider.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -18,38 +20,40 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   late Animation<Offset> _slideAnimation;
   int _currentPage = 0;
 
-  final List<OnboardingItem> _onboardingItems = [
-    OnboardingItem(
-      icon: Icons.people_alt_rounded,
-      title: 'Sosyal Bağlantılar',
-      description: 'Kullanıcıları keşfedin, takip edin ve takip istekleri gönderin. Instagram benzeri özel/genel profil sistemi ile güvenli sosyal ağ deneyimi.',
-      gradient: [Color(0xFF667eea), Color(0xFF764ba2)],
-    ),
-    OnboardingItem(
-      icon: Icons.calendar_today_rounded,
-      title: 'Akıllı Randevu Sistemi',
-      description: 'Gelişmiş randevu yönetimi ile müsaitlik durumunuzu ayarlayın, otomatik kabul sistemi kullanın ve takvim entegrasyonu ile randevularınızı organize edin.',
-      gradient: [Color(0xFFf093fb), Color(0xFFf5576c)],
-    ),
-    OnboardingItem(
-      icon: Icons.chat_bubble_rounded,
-      title: 'Mesajlaşma Platformu',
-      description: 'Gerçek zamanlı mesajlaşma sistemi ile randevu öncesi iletişim kurun, dosya paylaşın ve anlık bildirimler alın.',
-      gradient: [Color(0xFF4facfe), Color(0xFF00f2fe)],
-    ),
-    OnboardingItem(
-      icon: Icons.notifications_active_rounded,
-      title: 'Bildirim Merkezi',
-      description: 'Takip istekleri, randevu talepleri, mesajlar ve önemli güncellemeler için kapsamlı bildirim sistemi.',
-      gradient: [Color(0xFF43e97b), Color(0xFF38f9d7)],
-    ),
-    OnboardingItem(
-      icon: Icons.security_rounded,
-      title: 'Güvenli Kimlik Doğrulama',
-      description: 'Google ile giriş, e-posta doğrulama ve 5 günlük doğrulama süresi ile güvenli hesap yönetimi.',
-      gradient: [Color(0xFFfa709a), Color(0xFFfee140)],
-    ),
-  ];
+  List<OnboardingItem> _getOnboardingItems(LanguageProvider languageProvider) {
+    return [
+      OnboardingItem(
+        icon: Icons.people_alt_rounded,
+        title: languageProvider.getText('onboarding_social_connections'),
+        description: languageProvider.getText('onboarding_social_connections_desc'),
+        gradient: [Color(0xFF667eea), Color(0xFF764ba2)],
+      ),
+      OnboardingItem(
+        icon: Icons.calendar_today_rounded,
+        title: languageProvider.getText('onboarding_smart_appointment'),
+        description: languageProvider.getText('onboarding_smart_appointment_desc'),
+        gradient: [Color(0xFFf093fb), Color(0xFFf5576c)],
+      ),
+      OnboardingItem(
+        icon: Icons.chat_bubble_rounded,
+        title: languageProvider.getText('onboarding_messaging'),
+        description: languageProvider.getText('onboarding_messaging_desc'),
+        gradient: [Color(0xFF4facfe), Color(0xFF00f2fe)],
+      ),
+      OnboardingItem(
+        icon: Icons.notifications_active_rounded,
+        title: languageProvider.getText('onboarding_notifications'),
+        description: languageProvider.getText('onboarding_notifications_desc'),
+        gradient: [Color(0xFF43e97b), Color(0xFF38f9d7)],
+      ),
+      OnboardingItem(
+        icon: Icons.security_rounded,
+        title: languageProvider.getText('onboarding_security'),
+        description: languageProvider.getText('onboarding_security_desc'),
+        gradient: [Color(0xFFfa709a), Color(0xFFfee140)],
+      ),
+    ];
+  }
 
   @override
   void initState() {
@@ -100,6 +104,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   @override
   Widget build(BuildContext context) {
+    final languageProvider = Provider.of<LanguageProvider>(context);
+    final onboardingItems = _getOnboardingItems(languageProvider);
+    
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
@@ -150,7 +157,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         ),
                       ),
                       child: Text(
-                        '${_currentPage + 1}/${_onboardingItems.length}',
+                        '${_currentPage + 1}/${onboardingItems.length}',
                         style: GoogleFonts.poppins(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -167,9 +174,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 child: PageView.builder(
                   controller: _pageController,
                   onPageChanged: _onPageChanged,
-                  itemCount: _onboardingItems.length,
+                  itemCount: onboardingItems.length,
                   itemBuilder: (context, index) {
-                    final item = _onboardingItems[index];
+                    final item = onboardingItems[index];
                     return FadeTransition(
                       opacity: _fadeAnimation,
                       child: SlideTransition(
@@ -283,7 +290,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(
-                        _onboardingItems.length,
+                        onboardingItems.length,
                         (index) => AnimatedContainer(
                           duration: const Duration(milliseconds: 300),
                           margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -312,11 +319,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
                     // Get Started Button
                     CustomButton(
-                      text: _currentPage == _onboardingItems.length - 1
-                          ? 'Başlayalım'
-                          : 'Devam Et',
+                      text: _currentPage == onboardingItems.length - 1
+                          ? languageProvider.getText('get_started')
+                          : languageProvider.getText('continue_button'),
                       onPressed: () {
-                        if (_currentPage == _onboardingItems.length - 1) {
+                        if (_currentPage == onboardingItems.length - 1) {
                           _completeOnboarding();
                         } else {
                           _pageController.nextPage(
@@ -327,7 +334,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       },
                       backgroundColor: Colors.white,
                       textColor: const Color(0xFF667eea),
-                      icon: _currentPage == _onboardingItems.length - 1
+                      icon: _currentPage == onboardingItems.length - 1
                           ? Icons.rocket_launch_rounded
                           : Icons.arrow_forward_rounded,
                     ),
@@ -335,11 +342,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     const SizedBox(height: 16),
 
                     // Skip Button
-                    if (_currentPage < _onboardingItems.length - 1)
+                    if (_currentPage < onboardingItems.length - 1)
                       TextButton(
                         onPressed: _completeOnboarding,
                         child: Text(
-                          'Atla',
+                          languageProvider.getText('skip'),
                           style: GoogleFonts.poppins(
                             fontSize: 16,
                             color: Colors.white.withOpacity(0.8),

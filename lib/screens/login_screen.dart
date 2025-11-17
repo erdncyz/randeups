@@ -750,7 +750,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                     child: FadeTransition(
                       opacity: _fadeAnimation,
                       child: Text(
-                        'Hoş Geldiniz! 👋',
+                        languageProvider.getText('welcome_title_with_emoji'),
                         style: GoogleFonts.poppins(
                           fontSize: 28,
                           fontWeight: FontWeight.w700,
@@ -767,7 +767,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                     child: FadeTransition(
                       opacity: _fadeAnimation,
                       child: Text(
-                        'Hesabınıza giriş yapın',
+                        languageProvider.getText('welcome_subtitle'),
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           color: isDark ? Colors.white70 : Colors.black54,
@@ -821,13 +821,13 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                           children: [
                             _buildInputField(
                               controller: _emailController,
-                              label: 'E-posta Adresi',
+                              label: languageProvider.getText('email_address'),
                               icon: Icons.email,
                             ),
                             
                             _buildInputField(
                               controller: _passwordController,
-                              label: 'Şifre',
+                              label: languageProvider.getText('password'),
                               icon: Icons.lock,
                               isPassword: true,
                             ),
@@ -835,7 +835,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                             const SizedBox(height: 24),
                             
                             _buildActionButton(
-                              text: _isEmailLoading ? 'Giriş Yapılıyor...' : 'Giriş Yap',
+                              text: _isEmailLoading ? languageProvider.getText('login_loading') : languageProvider.getText('login'),
                               onPressed: _isEmailLoading ? () {} : _login,
                               backgroundColor: const Color(0xFF667eea),
                               icon: Icons.login,
@@ -855,7 +855,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 16),
                                   child: Text(
-                                    'veya',
+                                    languageProvider.getText('or'),
                                     style: GoogleFonts.poppins(
                                       fontSize: 14,
                                       color: isDark ? Colors.white70 : Colors.black54,
@@ -874,7 +874,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                             const SizedBox(height: 20),
                             
                             _buildActionButton(
-                              text: _isGoogleLoading ? 'Giriş Yapılıyor...' : 'Google ile Giriş Yap',
+                              text: _isGoogleLoading ? languageProvider.getText('login_loading') : languageProvider.getText('google_login'),
                               onPressed: _isGoogleLoading ? () {} : _googleLogin,
                               backgroundColor: const Color(0xFFff6b6b),
                               icon: Icons.g_mobiledata,
@@ -897,7 +897,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            'Hesabınız yok mu? ',
+                            '${languageProvider.getText('dont_have_account')} ',
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               color: isDark ? Colors.white70 : Colors.black54,
@@ -906,7 +906,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                           GestureDetector(
                             onTap: () => Navigator.pushNamed(context, '/register'),
                             child: Text(
-                              'Kayıt Olun',
+                              languageProvider.getText('sign_up_link'),
                               style: GoogleFonts.poppins(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,

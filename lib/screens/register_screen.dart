@@ -617,7 +617,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                             child: FadeTransition(
                               opacity: _fadeAnimation,
                               child: Text(
-                                'Hesap Oluşturun! 🚀',
+                                languageProvider.getText('register_title_with_emoji'),
                                 style: GoogleFonts.poppins(
                                   fontSize: 28,
                                   fontWeight: FontWeight.w700,
@@ -634,7 +634,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                             child: FadeTransition(
                               opacity: _fadeAnimation,
                               child: Text(
-                                'Yeni hesabınızı oluşturun ve başlayın',
+                                languageProvider.getText('register_subtitle_create'),
                                 style: GoogleFonts.poppins(
                                   fontSize: 16,
                                   color:
@@ -691,29 +691,29 @@ class _RegisterScreenState extends State<RegisterScreen>
                                   children: [
                                     _buildInputField(
                                       controller: _nameController,
-                                      label: 'Ad Soyad',
+                                      label: languageProvider.getText('name'),
                                       icon: Icons.person,
                                     ),
                                     _buildInputField(
                                       controller: _emailController,
-                                      label: 'E-posta Adresi',
+                                      label: languageProvider.getText('email_address'),
                                       icon: Icons.email,
                                     ),
                                     _buildInputField(
                                       controller: _passwordController,
-                                      label: 'Şifre',
+                                      label: languageProvider.getText('password'),
                                       icon: Icons.lock,
                                       isPassword: true,
                                     ),
                                     _buildInputField(
                                       controller: _confirmPasswordController,
-                                      label: 'Şifre Tekrar',
+                                      label: languageProvider.getText('password_repeat'),
                                       icon: Icons.lock_outline,
                                       isPassword: true,
                                     ),
                                     const SizedBox(height: 24),
                                     _buildActionButton(
-                                      text: 'Kayıt Ol',
+                                      text: _isEmailLoading ? languageProvider.getText('register_loading') : languageProvider.getText('register'),
                                       onPressed:
                                           (_isEmailLoading || _isGoogleLoading)
                                               ? () {}
@@ -736,7 +736,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 16),
                                           child: Text(
-                                            'veya',
+                                            languageProvider.getText('or'),
                                             style: GoogleFonts.poppins(
                                               fontSize: 14,
                                               color: isDark
@@ -757,7 +757,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                                     ),
                                     const SizedBox(height: 20),
                                     _buildActionButton(
-                                      text: 'Google ile Kayıt Ol',
+                                      text: _isGoogleLoading ? languageProvider.getText('register_loading') : languageProvider.getText('google_register'),
                                       onPressed:
                                           (_isEmailLoading || _isGoogleLoading)
                                               ? () {}
@@ -783,7 +783,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    'Zaten hesabınız var mı? ',
+                                    '${languageProvider.getText('already_have_account')} ',
                                     style: GoogleFonts.poppins(
                                       fontSize: 14,
                                       color: isDark
@@ -795,7 +795,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                                     onTap: () =>
                                         Navigator.pushNamed(context, '/login'),
                                     child: Text(
-                                      'Giriş Yapın',
+                                      languageProvider.getText('sign_in_link'),
                                       style: GoogleFonts.poppins(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,

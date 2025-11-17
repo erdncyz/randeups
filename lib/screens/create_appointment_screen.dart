@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/user_model.dart';
+import '../models/appointment_model.dart';
 import '../services/auth_service.dart';
 import '../services/appointment_service.dart';
 import '../providers/theme_provider.dart';
@@ -36,7 +37,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen>
 
   List<UserModel> _users = [];
   UserModel? _selectedUser;
-  DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
+  DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
   bool _isLoading = true;
   bool _isCreating = false;
@@ -232,6 +233,250 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen>
         _selectedTime.hour,
         _selectedTime.minute,
       );
+
+      // Zaman çakışması kontrolü - Tüm randevuları al ve kontrol et
+      try {
+        print('🔍 Çakışma kontrolü başlıyor...');
+        print(
+            '📅 Seçilen kullanıcı: ${_selectedUser!.displayName} (${_selectedUser!.id})');
+        print('📅 Seçilen tarih ve saat: $dateTime');
+
+        // Tüm randevuları al (sadece o gün için değil, tüm randevular)
+        final allAppointments = await _appointmentService.getAllAppointments();
+        print('📊 Toplam randevu sayısı: ${allAppointments.length}');
+
+        // Seçilen kullanıcının randevularını filtrele
+        final userAppointments = allAppointments.where((appointment) {
+          // Kullanıcı hem gönderen hem alıcı olabilir
+          final isUserInvolved = appointment.senderId == _selectedUser!.id ||
+              appointment.receiverId == _selectedUser!.id;
+          // Sadece pending veya accepted durumundaki randevular
+          final isActiveStatus =
+              appointment.status == AppointmentStatus.pending ||
+                  appointment.status == AppointmentStatus.accepted;
+          return isUserInvolved && isActiveStatus;
+        }).toList();
+
+        print(
+            '📊 Kullanıcının aktif randevu sayısı: ${userAppointments.length}');
+
+        // Aynı saatte randevu var mı kontrol et (±30 dakika tolerans)
+        for (var appointment in userAppointments) {
+          final diff =
+              appointment.dateTime.difference(dateTime).inMinutes.abs();
+          print('⏰ Mevcut randevu: ${appointment.title}');
+          print('   Tarih: ${appointment.dateTime}');
+          print('   Durum: ${appointment.status}');
+          print('   Gönderen: ${appointment.senderId}');
+          print('   Alıcı: ${appointment.receiverId}');
+          print('   Fark: $diff dakika');
+
+          if (diff < 30) {
+            print('❌ ÇAKIŞMA TESPİT EDİLDİ! ($diff dakika fark)');
+            if (mounted) {
+              setState(() {
+                _isCreating = false;
+              });
+
+              // Güzel bir dialog göster
+              final themeProvider =
+                  Provider.of<ThemeProvider>(context, listen: false);
+              final isDark = themeProvider.isDarkMode;
+
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  backgroundColor:
+                      isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  title: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.orange,
+                              Colors.orange.withOpacity(0.7)
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.event_busy,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          'Zaman Çakışması',
+                          style: GoogleFonts.poppins(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : Colors.black,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Bu kullanıcının seçtiğiniz saatte zaten bir randevusu var.',
+                        style: GoogleFonts.poppins(
+                          fontSize: 15,
+                          color: isDark ? Colors.white70 : Colors.black87,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.orange.withOpacity(0.1),
+                              Colors.orange.withOpacity(0.05),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: Colors.orange.withOpacity(0.3),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.event,
+                                  color: Colors.orange,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    appointment.title,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color:
+                                          isDark ? Colors.white : Colors.black,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.access_time,
+                                  color: Colors.orange,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${appointment.dateTime.hour}:${appointment.dateTime.minute.toString().padLeft(2, '0')}',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : Colors.black87,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Icon(
+                                  Icons.calendar_today,
+                                  color: Colors.orange,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${appointment.dateTime.day}/${appointment.dateTime.month}/${appointment.dateTime.year}',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : Colors.black87,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Lütfen farklı bir tarih veya saat seçin.',
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          color: isDark ? Colors.white60 : Colors.black54,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    Container(
+                      width: double.infinity,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.orange,
+                            Colors.orange.withOpacity(0.8)
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => Navigator.pop(context),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Center(
+                            child: Text(
+                              'Anladım',
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return;
+          }
+        }
+
+        print('✅ Çakışma yok, randevu oluşturuluyor...');
+      } catch (e) {
+        print('⚠️ Çakışma kontrolü yapılamadı: $e');
+        // Çakışma kontrolü başarısız olsa bile randevu oluşturmaya devam et
+      }
 
       await _appointmentService.createAppointment(
         receiverId: _selectedUser!.id,

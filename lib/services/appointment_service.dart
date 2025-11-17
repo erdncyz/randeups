@@ -83,6 +83,59 @@ class AppointmentService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
+      // Kabul edilecek randevuyu al
+      final appointmentToAccept = await getAppointmentById(appointmentId);
+      if (appointmentToAccept == null) {
+        throw Exception('Randevu bulunamadı');
+      }
+
+      print('🔍 Randevu kabul ediliyor: ${appointmentToAccept.title}');
+      print('📅 Tarih: ${appointmentToAccept.dateTime}');
+      print('👤 Alıcı: ${appointmentToAccept.receiverId}');
+
+      // Çakışma kontrolü - Direkt Firebase'den kabul edilmiş randevuları sorgula
+      final acceptedAppointmentsQuery = await _firestore
+          .collection('appointments')
+          .where('receiverId', isEqualTo: currentUser)
+          .where('status',
+              isEqualTo: AppointmentStatus.accepted.toString().split('.').last)
+          .get();
+
+      print(
+          '📊 Kabul edilmiş randevu sayısı: ${acceptedAppointmentsQuery.docs.length}');
+
+      final conflictingAppointments = <AppointmentModel>[];
+
+      for (var doc in acceptedAppointmentsQuery.docs) {
+        final appointment = AppointmentModel.fromMap(doc.data());
+
+        // Kendisi hariç
+        if (appointment.id == appointmentId) continue;
+
+        // Zaman farkı 30 dakikadan az mı?
+        final diff = appointment.dateTime
+            .difference(appointmentToAccept.dateTime)
+            .inMinutes
+            .abs();
+
+        print('⏰ Kontrol edilen randevu: ${appointment.title}');
+        print('   Tarih: ${appointment.dateTime}');
+        print('   Fark: $diff dakika');
+
+        if (diff < 30) {
+          print('❌ ÇAKIŞMA TESPİT EDİLDİ!');
+          conflictingAppointments.add(appointment);
+        }
+      }
+
+      if (conflictingAppointments.isNotEmpty) {
+        final conflicting = conflictingAppointments.first;
+        throw Exception('Bu saatte zaten kabul edilmiş bir randevunuz var.\n'
+            'Çakışan randevu: ${conflicting.title} (${conflicting.dateTime.hour}:${conflicting.dateTime.minute.toString().padLeft(2, '0')})');
+      }
+
+      print('✅ Çakışma yok, randevu kabul ediliyor...');
+
       await _firestore.collection('appointments').doc(appointmentId).update({
         'status': AppointmentStatus.accepted.toString().split('.').last,
         'acceptedAt': Timestamp.fromDate(DateTime.now()),
@@ -207,6 +260,20 @@ class AppointmentService {
       });
     } catch (e) {
       throw Exception('Randevu tamamlanamadı: $e');
+    }
+  }
+
+  // Delete appointment
+  Future<void> deleteAppointment(String appointmentId) async {
+    try {
+      final currentUser = await _getCurrentUserId();
+      if (currentUser == null) {
+        throw Exception('Kullanıcı girişi yapılmamış');
+      }
+
+      await _firestore.collection('appointments').doc(appointmentId).delete();
+    } catch (e) {
+      throw Exception('Randevu silinemedi: $e');
     }
   }
 
@@ -512,13 +579,27 @@ class AppointmentService {
       final startOfDay = DateTime(date.year, date.month, date.day);
       final endOfDay = startOfDay.add(const Duration(days: 1));
 
-      // Get all appointments for this user and filter in memory
-      final querySnapshot = await _firestore
+      print('🔍 Kullanıcı randevuları sorgulanıyor: $userId, Tarih: $date');
+
+      // Get appointments where user is receiver
+      final receiverQuery = await _firestore
           .collection('appointments')
           .where('receiverId', isEqualTo: userId)
           .get();
 
-      final appointments = querySnapshot.docs
+      // Get appointments where user is sender
+      final senderQuery = await _firestore
+          .collection('appointments')
+          .where('senderId', isEqualTo: userId)
+          .get();
+
+      print(
+          '📊 Alıcı olarak: ${receiverQuery.docs.length}, Gönderen olarak: ${senderQuery.docs.length}');
+
+      // Combine both lists
+      final allDocs = [...receiverQuery.docs, ...senderQuery.docs];
+
+      final appointments = allDocs
           .map((doc) => AppointmentModel.fromMap(doc.data()))
           .where((appointment) {
         final isInDateRange = appointment.dateTime
@@ -527,12 +608,22 @@ class AppointmentService {
         final isPendingOrAccepted =
             appointment.status == AppointmentStatus.pending ||
                 appointment.status == AppointmentStatus.accepted;
+
+        if (isInDateRange && isPendingOrAccepted) {
+          print(
+              '✅ Randevu bulundu: ${appointment.title}, Saat: ${appointment.dateTime}, Durum: ${appointment.status}');
+        }
+
         return isInDateRange && isPendingOrAccepted;
       }).toList();
 
+      print('📊 Toplam filtrelenmiş randevu sayısı: ${appointments.length}');
+
       return appointments;
     } catch (e) {
-      throw Exception('Randevular yüklenemedi: $e');
+      print('❌ Randevular yüklenirken hata: $e');
+      // Hata durumunda boş liste döndür, exception fırlatma
+      return [];
     }
   }
 

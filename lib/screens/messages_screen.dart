@@ -237,8 +237,8 @@ class _MessagesScreenState extends State<MessagesScreen>
                               child: Material(
                                 color: Colors.transparent,
                                 child: InkWell(
-                                  onTap: () {
-                                    Navigator.pushNamed(
+                                  onTap: () async {
+                                    await Navigator.pushNamed(
                                       context,
                                       '/chat',
                                       arguments: {
@@ -247,6 +247,8 @@ class _MessagesScreenState extends State<MessagesScreen>
                                             'Bilinmeyen Kullanıcı',
                                       },
                                     );
+                                    // Refresh conversations when returning from chat
+                                    _loadData();
                                   },
                                   borderRadius: BorderRadius.circular(16),
                                   child: Container(
@@ -518,9 +520,21 @@ class _NewMessageSheetState extends State<_NewMessageSheet> {
   List<UserModel> get _filteredUsers {
     print(
         'Total users: ${widget.users.length}, Current user: ${widget.currentUserId}');
-    var filtered =
-        widget.users.where((user) => user.id != widget.currentUserId).toList();
-    print('After filtering current user: ${filtered.length}');
+
+    // Sadece takip ettiğiniz kullanıcıları göster
+    var filtered = widget.users.where((user) {
+      if (user.id == widget.currentUserId) return false;
+
+      // Mevcut kullanıcının takip listesini kontrol et
+      final authService = AuthService();
+      final currentUser = authService.currentUser;
+      if (currentUser == null) return false;
+
+      // Bu kullanıcıyı takip ediyor muyuz?
+      return user.followers.contains(currentUser.uid);
+    }).toList();
+
+    print('After filtering following users: ${filtered.length}');
 
     if (_searchQuery.isNotEmpty) {
       filtered = filtered.where((user) {
@@ -627,11 +641,37 @@ class _NewMessageSheetState extends State<_NewMessageSheet> {
           Expanded(
             child: _filteredUsers.isEmpty
                 ? Center(
-                    child: Text(
-                      'Kullanıcı bulunamadı',
-                      style: GoogleFonts.poppins(
-                        color: isDark ? Colors.white70 : Colors.black54,
-                      ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.people_outline,
+                          size: 64,
+                          color: isDark ? Colors.white30 : Colors.black26,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          _searchQuery.isEmpty
+                              ? 'Takip ettiğiniz kullanıcı yok'
+                              : 'Kullanıcı bulunamadı',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? Colors.white70 : Colors.black54,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _searchQuery.isEmpty
+                              ? 'Mesaj göndermek için önce kullanıcıları takip edin'
+                              : 'Farklı bir arama yapın',
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            color: isDark ? Colors.white60 : Colors.black45,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
                   )
                 : ListView.builder(
@@ -670,72 +710,9 @@ class _NewMessageSheetState extends State<_NewMessageSheet> {
                               )
                             : null,
                         onTap: () async {
-                          // Check if following
-                          final authService = AuthService();
-                          final currentUser =
-                              await authService.getCurrentUserProfile();
-
-                          if (!currentUser.following.contains(user.id)) {
-                            // Show warning dialog
-                            Navigator.pop(context);
-                            showDialog(
-                              context: context,
-                              builder: (context) => AlertDialog(
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                title: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: Colors.orange.withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Icon(
-                                        Icons.person_add_alt_1,
-                                        color: Colors.orange,
-                                        size: 24,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        'Takip Gerekli',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                content: Text(
-                                  'Mesaj göndermek için ${user.displayName} kullanıcısını takip etmelisiniz.',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(context),
-                                    child: Text(
-                                      'Tamam',
-                                      style: GoogleFonts.poppins(
-                                        color: const Color(0xFF667eea),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                            return;
-                          }
-
                           // Navigate to chat
                           Navigator.pop(context);
-                          Navigator.pushNamed(
+                          await Navigator.pushNamed(
                             context,
                             '/chat',
                             arguments: {

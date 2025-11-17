@@ -67,11 +67,19 @@ service cloud.firestore {
       // Users can create messages
       allow create: if request.auth != null && request.auth.uid == request.resource.data.senderId;
       
-      // Users can update messages they sent
-      allow update: if request.auth != null && resource.data.senderId == request.auth.uid;
+      // Users can update messages they sent OR
+      // Receivers can update isRead field only
+      allow update: if request.auth != null && (
+        resource.data.senderId == request.auth.uid ||
+        (resource.data.receiverId == request.auth.uid && 
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']))
+      );
       
-      // Users can delete messages they sent
-      allow delete: if request.auth != null && resource.data.senderId == request.auth.uid;
+      // Users can delete messages they're involved in (sender or receiver)
+      allow delete: if request.auth != null && (
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid
+      );
     }
   }
 }

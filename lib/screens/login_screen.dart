@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../providers/theme_provider.dart';
 import '../providers/language_provider.dart';
+import '../design_system/components/buttons/primary_button.dart';
+import '../design_system/components/buttons/secondary_button.dart';
+import '../design_system/components/inputs/text_field_widget.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_typography.dart';
+import '../design_system/tokens/app_spacing.dart';
+import '../design_system/tokens/app_animations.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -27,24 +33,23 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
 
   bool _isEmailLoading = false;
   bool _isGoogleLoading = false;
-  bool _obscurePassword = true;
 
   @override
   void initState() {
     super.initState();
     
     _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 1200),
+      duration: AppAnimations.slowest,
       vsync: this,
     );
     
     _slideController = AnimationController(
-      duration: const Duration(milliseconds: 1000),
+      duration: AppAnimations.screenScale,
       vsync: this,
     );
     
     _scaleController = AnimationController(
-      duration: const Duration(milliseconds: 1500),
+      duration: AppAnimations.slowest,
       vsync: this,
     );
     
@@ -73,10 +78,10 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     ));
     
     _fadeController.forward();
-    Future.delayed(const Duration(milliseconds: 200), () {
+    Future.delayed(AppAnimations.staggerDelay, () {
       _slideController.forward();
     });
-    Future.delayed(const Duration(milliseconds: 400), () {
+    Future.delayed(AppAnimations.fadeIn, () {
       _scaleController.forward();
     });
   }
@@ -183,16 +188,16 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   }
 
   void _showDisabledAccountDialog(String userId) {
-    final languageProvider = Provider.of<LanguageProvider>(context, listen: false);
     final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
     final isDark = themeProvider.isDarkMode;
+    final colors = AppColors(isDark: isDark);
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
         return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          backgroundColor: colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -200,17 +205,15 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
             children: [
               Icon(
                 Icons.block,
-                color: Colors.red,
+                color: colors.error,
                 size: 28,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   'Hesap Devre Dışı',
-                  style: GoogleFonts.poppins(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : Colors.black,
+                  style: AppTypography.headingLarge.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
               ),
@@ -222,35 +225,33 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
             children: [
               Text(
                 'E-posta adresinizi doğrulamadığınız için hesabınız devre dışı bırakılmıştır.',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  color: isDark ? Colors.white70 : Colors.black54,
+                style: AppTypography.bodyMedium.copyWith(
+                  color: colors.textSecondary,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: AppSpacing.paddingLG,
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.orange.withOpacity(0.1) : Colors.orange.withOpacity(0.05),
+                  color: colors.warning.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isDark ? Colors.orange.withOpacity(0.3) : Colors.orange.withOpacity(0.2),
+                    color: colors.warning.withOpacity(0.3),
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(
                       Icons.info_outline,
-                      color: Colors.orange,
+                      color: colors.warning,
                       size: 20,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Text(
                         'E-posta doğrulama bağlantısını tekrar göndermek için "Tekrar Gönder" butonuna tıklayın.',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          color: isDark ? Colors.white70 : Colors.black54,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: colors.textSecondary,
                         ),
                       ),
                     ),
@@ -264,9 +265,8 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
               onPressed: () => Navigator.of(context).pop(),
               child: Text(
                 'İptal',
-                style: GoogleFonts.poppins(
-                  color: isDark ? Colors.white70 : Colors.black54,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.labelLarge.copyWith(
+                  color: colors.textSecondary,
                 ),
               ),
             ),
@@ -278,7 +278,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('Doğrulama e-postası gönderildi!'),
-                      backgroundColor: Colors.green,
+                      backgroundColor: colors.success,
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -289,7 +289,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('Hata: ${e.toString()}'),
-                      backgroundColor: Colors.red,
+                      backgroundColor: colors.error,
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -299,15 +299,15 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                foregroundColor: Colors.white,
+                backgroundColor: colors.warning,
+                foregroundColor: isDark ? colors.textPrimary : Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
               child: Text(
                 'Tekrar Gönder',
-                style: GoogleFonts.poppins(
+                style: AppTypography.labelLarge.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -319,16 +319,16 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   }
 
   void _showVerificationRequiredDialog(String userId) {
-    final languageProvider = Provider.of<LanguageProvider>(context, listen: false);
     final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
     final isDark = themeProvider.isDarkMode;
+    final colors = AppColors(isDark: isDark);
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
         return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          backgroundColor: colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -336,17 +336,15 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
             children: [
               Icon(
                 Icons.warning,
-                color: Colors.orange,
+                color: colors.warning,
                 size: 28,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   'E-posta Doğrulama Gerekli',
-                  style: GoogleFonts.poppins(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : Colors.black,
+                  style: AppTypography.headingLarge.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
               ),
@@ -358,35 +356,33 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
             children: [
               Text(
                 'Giriş yapabilmek için e-posta adresinizi doğrulamanız gerekmektedir.',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  color: isDark ? Colors.white70 : Colors.black54,
+                style: AppTypography.bodyMedium.copyWith(
+                  color: colors.textSecondary,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: AppSpacing.paddingLG,
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.blue.withOpacity(0.1) : Colors.blue.withOpacity(0.05),
+                  color: colors.info.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isDark ? Colors.blue.withOpacity(0.3) : Colors.blue.withOpacity(0.2),
+                    color: colors.info.withOpacity(0.3),
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(
                       Icons.info_outline,
-                      color: Colors.blue,
+                      color: colors.info,
                       size: 20,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Text(
                         'E-posta kutunuzu kontrol edin ve doğrulama bağlantısına tıklayın.',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          color: isDark ? Colors.white70 : Colors.black54,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: colors.textSecondary,
                         ),
                       ),
                     ),
@@ -400,9 +396,8 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
               onPressed: () => Navigator.of(context).pop(),
               child: Text(
                 'Tamam',
-                style: GoogleFonts.poppins(
-                  color: isDark ? Colors.white70 : Colors.black54,
-                  fontWeight: FontWeight.w600,
+                style: AppTypography.labelLarge.copyWith(
+                  color: colors.textSecondary,
                 ),
               ),
             ),
@@ -414,7 +409,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('Doğrulama e-postası tekrar gönderildi!'),
-                      backgroundColor: Colors.green,
+                      backgroundColor: colors.success,
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -425,7 +420,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('Hata: ${e.toString()}'),
-                      backgroundColor: Colors.red,
+                      backgroundColor: colors.error,
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -435,15 +430,15 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
+                backgroundColor: colors.info,
+                foregroundColor: isDark ? colors.textPrimary : Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
               child: Text(
                 'Tekrar Gönder',
-                style: GoogleFonts.poppins(
+                style: AppTypography.labelLarge.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -454,198 +449,30 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     );
   }
 
-  Widget _buildInputField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    bool isPassword = false,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Colors.white.withOpacity(0.1),
-            Colors.white.withOpacity(0.05),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.2),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: Colors.white.withOpacity(0.1),
-            blurRadius: 1,
-            offset: const Offset(0, -1),
-          ),
-        ],
-      ),
-      child: TextFormField(
-        controller: controller,
-        obscureText: isPassword,
-        style: GoogleFonts.poppins(
-          fontSize: 16,
-          color: Colors.white,
-          fontWeight: FontWeight.w500,
-        ),
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.white.withOpacity(0.2),
-                  Colors.white.withOpacity(0.1),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Colors.white.withOpacity(0.2),
-                width: 1,
-              ),
-            ),
-            child: Icon(
-              icon,
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        ),
-      ),
-    );
-  }
 
-  Widget _buildActionButton({
-    required String text,
-    required VoidCallback onPressed,
-    required Color backgroundColor,
-    IconData? icon,
-    bool isLoading = false,
-  }) {
-    return Container(
-      width: double.infinity,
-      height: 56,
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            backgroundColor,
-            backgroundColor.withOpacity(0.8),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.2),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: backgroundColor.withOpacity(0.4),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-            spreadRadius: 2,
-          ),
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-          BoxShadow(
-            color: Colors.white.withOpacity(0.1),
-            blurRadius: 1,
-            offset: const Offset(0, -1),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: isLoading ? null : onPressed,
-          borderRadius: BorderRadius.circular(28),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (isLoading)
-                  Container(
-                    width: 20,
-                    height: 20,
-                    margin: const EdgeInsets.only(right: 12),
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                else if (icon != null)
-                  Container(
-                    margin: const EdgeInsets.only(right: 12),
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      icon,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                  ),
-                Text(
-                  text,
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final languageProvider = Provider.of<LanguageProvider>(context);
     final isDark = themeProvider.isDarkMode;
+    final colors = AppColors(isDark: isDark);
     
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
+      backgroundColor: colors.background,
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: isDark 
                 ? [
-                    const Color(0xFF0A0A0A),
-                    const Color(0xFF1A1A1A),
-                    const Color(0xFF0A0A0A),
+                    colors.background,
+                    colors.surface,
+                    colors.background,
                   ]
                 : [
-                    const Color(0xFFFAFAFA),
-                    Colors.white,
-                    const Color(0xFFFAFAFA),
+                    colors.background,
+                    colors.surface,
+                    colors.background,
                   ],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -655,7 +482,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           child: LayoutBuilder(
             builder: (context, constraints) {
               return SingleChildScrollView(
-                padding: const EdgeInsets.all(24.0),
+                padding: AppSpacing.screenPadding,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     minHeight: constraints.maxHeight - 48,
@@ -666,260 +493,215 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const SizedBox(height: 20),
+                          const SizedBox(height: AppSpacing.xl),
                   
-                  // Back Button
-                  SlideTransition(
-                    position: _slideAnimation,
-                    child: FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: isDark 
-                                  ? [Colors.white.withOpacity(0.15), Colors.white.withOpacity(0.05)]
-                                  : [Colors.grey.withOpacity(0.1), Colors.grey.withOpacity(0.05)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: isDark 
-                                    ? Colors.black.withOpacity(0.1)
-                                    : Colors.black.withOpacity(0.05),
-                                blurRadius: 8,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: IconButton(
-                            onPressed: () => Navigator.pop(context),
-                            icon: Icon(
-                              Icons.arrow_back_ios_rounded,
-                              color: isDark ? Colors.white : Colors.black,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  
-                  const SizedBox(height: 40),
-                  
-                  // App Logo
-                  ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: Container(
-                        width: 100,
-                        height: 100,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [const Color(0xFF667eea), const Color(0xFF764ba2)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(50),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF667eea).withOpacity(0.4),
-                              blurRadius: 20,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.calendar_today_rounded,
-                          size: 50,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                  
-                  const SizedBox(height: 24),
-                  
-                  // Title
-                  SlideTransition(
-                    position: _slideAnimation,
-                    child: FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: Text(
-                        languageProvider.getText('welcome_title_with_emoji'),
-                        style: GoogleFonts.poppins(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : Colors.black,
-                        ),
-                      ),
-                    ),
-                  ),
-                  
-                  const SizedBox(height: 8),
-                  
-                  SlideTransition(
-                    position: _slideAnimation,
-                    child: FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: Text(
-                        languageProvider.getText('welcome_subtitle'),
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          color: isDark ? Colors.white70 : Colors.black54,
-                        ),
-                      ),
-                    ),
-                  ),
-                  
-                  const SizedBox(height: 40),
-                  
-                  // Form
-                  SlideTransition(
-                    position: _slideAnimation,
-                    child: FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.white.withOpacity(0.15),
-                              Colors.white.withOpacity(0.08),
-                              Colors.white.withOpacity(0.05),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: isDark ? Colors.white.withOpacity(0.15) : Colors.grey.withOpacity(0.2),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: isDark 
-                                  ? Colors.black.withOpacity(0.2)
-                                  : Colors.black.withOpacity(0.08),
-                              blurRadius: 20,
-                              offset: const Offset(0, 10),
-                            ),
-                            BoxShadow(
-                              color: isDark 
-                                  ? Colors.white.withOpacity(0.05)
-                                  : Colors.white.withOpacity(0.9),
-                              blurRadius: 1,
-                              offset: const Offset(0, -1),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          children: [
-                            _buildInputField(
-                              controller: _emailController,
-                              label: languageProvider.getText('email_address'),
-                              icon: Icons.email,
-                            ),
-                            
-                            _buildInputField(
-                              controller: _passwordController,
-                              label: languageProvider.getText('password'),
-                              icon: Icons.lock,
-                              isPassword: true,
-                            ),
-                            
-                            const SizedBox(height: 24),
-                            
-                            _buildActionButton(
-                              text: _isEmailLoading ? languageProvider.getText('login_loading') : languageProvider.getText('login'),
-                              onPressed: _isEmailLoading ? () {} : _login,
-                              backgroundColor: const Color(0xFF667eea),
-                              icon: Icons.login,
-                              isLoading: _isEmailLoading,
-                            ),
-                            
-                            const SizedBox(height: 20),
-                            
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Container(
-                                    height: 1,
-                                    color: isDark ? Colors.white.withOpacity(0.2) : Colors.grey.withOpacity(0.3),
+                          // Back Button
+                          SlideTransition(
+                            position: _slideAnimation,
+                            child: FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceVariant,
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  child: Text(
-                                    languageProvider.getText('or'),
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 14,
-                                      color: isDark ? Colors.white70 : Colors.black54,
+                                  child: IconButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    icon: Icon(
+                                      Icons.arrow_back_ios_rounded,
+                                      color: colors.textPrimary,
+                                      size: 20,
                                     ),
                                   ),
                                 ),
-                                Expanded(
-                                  child: Container(
-                                    height: 1,
-                                    color: isDark ? Colors.white.withOpacity(0.2) : Colors.grey.withOpacity(0.3),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            
-                            const SizedBox(height: 20),
-                            
-                            _buildActionButton(
-                              text: _isGoogleLoading ? languageProvider.getText('login_loading') : languageProvider.getText('google_login'),
-                              onPressed: _isGoogleLoading ? () {} : _googleLogin,
-                              backgroundColor: const Color(0xFFff6b6b),
-                              icon: Icons.g_mobiledata,
-                              isLoading: _isGoogleLoading,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  
-                  const SizedBox(height: 24),
-                  
-                  // Register Link
-                  SlideTransition(
-                    position: _slideAnimation,
-                    child: FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '${languageProvider.getText('dont_have_account')} ',
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              color: isDark ? Colors.white70 : Colors.black54,
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () => Navigator.pushNamed(context, '/register'),
-                            child: Text(
-                              languageProvider.getText('sign_up_link'),
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF667eea),
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
                   
-                  const SizedBox(height: 40),
+                          const SizedBox(height: AppSpacing.huge),
+                  
+                          // App Logo
+                          ScaleTransition(
+                            scale: _scaleAnimation,
+                            child: FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: Container(
+                                width: 100,
+                                height: 100,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [colors.primary, colors.primaryDark],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(50),
+                                ),
+                                child: Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 50,
+                                  color: isDark ? colors.textPrimary : Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                  
+                          const SizedBox(height: AppSpacing.xxl),
+                  
+                          // Title
+                          SlideTransition(
+                            position: _slideAnimation,
+                            child: FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: Text(
+                                languageProvider.getText('welcome_title_with_emoji'),
+                                style: AppTypography.displayMedium.copyWith(
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                  
+                          const SizedBox(height: AppSpacing.sm),
+                  
+                          SlideTransition(
+                            position: _slideAnimation,
+                            child: FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: Text(
+                                languageProvider.getText('welcome_subtitle'),
+                                style: AppTypography.bodyLarge.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                  
+                          const SizedBox(height: AppSpacing.huge),
+                  
+                          // Form
+                          SlideTransition(
+                            position: _slideAnimation,
+                            child: FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: Column(
+                                children: [
+                                  TextFieldWidget(
+                                    controller: _emailController,
+                                    label: languageProvider.getText('email_address'),
+                                    hint: languageProvider.getText('email_address'),
+                                    keyboardType: TextInputType.emailAddress,
+                                    prefixIcon: Icon(
+                                      Icons.email_outlined,
+                                      color: colors.textTertiary,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  
+                                  const SizedBox(height: AppSpacing.lg),
+                                  
+                                  TextFieldWidget(
+                                    controller: _passwordController,
+                                    label: languageProvider.getText('password'),
+                                    hint: languageProvider.getText('password'),
+                                    obscureText: true,
+                                    showPasswordToggle: true,
+                                    prefixIcon: Icon(
+                                      Icons.lock_outlined,
+                                      color: colors.textTertiary,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  
+                                  const SizedBox(height: AppSpacing.xxl),
+                                  
+                                  PrimaryButton(
+                                    text: _isEmailLoading 
+                                        ? languageProvider.getText('login_loading') 
+                                        : languageProvider.getText('login'),
+                                    onPressed: _login,
+                                    isLoading: _isEmailLoading,
+                                    icon: Icons.login,
+                                    width: double.infinity,
+                                  ),
+                                  
+                                  const SizedBox(height: AppSpacing.xl),
+                                  
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          height: 1,
+                                          color: colors.border,
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: AppSpacing.horizontalLG,
+                                        child: Text(
+                                          languageProvider.getText('or'),
+                                          style: AppTypography.bodyMedium.copyWith(
+                                            color: colors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Container(
+                                          height: 1,
+                                          color: colors.border,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  
+                                  const SizedBox(height: AppSpacing.xl),
+                                  
+                                  SecondaryButton(
+                                    text: _isGoogleLoading 
+                                        ? languageProvider.getText('login_loading') 
+                                        : languageProvider.getText('google_login'),
+                                    onPressed: _googleLogin,
+                                    isLoading: _isGoogleLoading,
+                                    icon: Icons.g_mobiledata,
+                                    width: double.infinity,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                  
+                          const SizedBox(height: AppSpacing.xxl),
+                  
+                          // Register Link
+                          SlideTransition(
+                            position: _slideAnimation,
+                            child: FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    '${languageProvider.getText('dont_have_account')} ',
+                                    style: AppTypography.bodyMedium.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () => Navigator.pushNamed(context, '/register'),
+                                    child: Text(
+                                      languageProvider.getText('sign_up_link'),
+                                      style: AppTypography.bodyMedium.copyWith(
+                                        color: colors.primary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                  
+                          const SizedBox(height: AppSpacing.huge),
                         ],
                       ),
                     ),

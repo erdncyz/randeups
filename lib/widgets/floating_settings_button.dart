@@ -2,7 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/language_provider.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_animations.dart';
+import '../design_system/tokens/app_shadows.dart';
+import '../design_system/tokens/app_spacing.dart';
 
+/// Floating settings button with expandable menu
+/// Migrated to use design system tokens for consistency
 class FloatingSettingsButton extends StatefulWidget {
   const FloatingSettingsButton({super.key});
 
@@ -20,15 +26,15 @@ class _FloatingSettingsButtonState extends State<FloatingSettingsButton>
   void initState() {
     super.initState();
     _animationController = AnimationController(
-      duration: const Duration(milliseconds: 200),
+      duration: AppAnimations.fast,
       vsync: this,
     );
     _scaleAnimation = Tween<double>(
-      begin: 1.0,
-      end: 0.9,
+      begin: AppAnimations.scaleNormal,
+      end: AppAnimations.scalePressed,
     ).animate(CurvedAnimation(
       parent: _animationController,
-      curve: Curves.easeInOut,
+      curve: AppAnimations.easeInOut,
     ));
   }
 
@@ -52,9 +58,11 @@ class _FloatingSettingsButtonState extends State<FloatingSettingsButton>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colors = AppColors(isDark: isDark);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final languageProvider = Provider.of<LanguageProvider>(context);
-    final isDark = themeProvider.isDarkMode;
     
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -62,7 +70,11 @@ class _FloatingSettingsButtonState extends State<FloatingSettingsButton>
         if (_isExpanded) ...[
           // Language Toggle
           Container(
-            margin: const EdgeInsets.only(bottom: 16),
+            margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+            decoration: BoxDecoration(
+              boxShadow: AppShadows.getShadowMD(isDark),
+              shape: BoxShape.circle,
+            ),
             child: FloatingActionButton(
               heroTag: 'language',
               onPressed: () {
@@ -70,7 +82,7 @@ class _FloatingSettingsButtonState extends State<FloatingSettingsButton>
                   languageProvider.currentLanguage == 'tr' ? 'en' : 'tr',
                 );
               },
-              backgroundColor: const Color(0xFF667eea),
+              backgroundColor: colors.secondary,
               child: Text(
                 languageProvider.currentLanguage == 'tr' ? '🇹🇷' : '🇺🇸',
                 style: const TextStyle(fontSize: 20),
@@ -80,32 +92,40 @@ class _FloatingSettingsButtonState extends State<FloatingSettingsButton>
           
           // Theme Toggle
           Container(
-            margin: const EdgeInsets.only(bottom: 16),
+            margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+            decoration: BoxDecoration(
+              boxShadow: AppShadows.getShadowMD(isDark),
+              shape: BoxShape.circle,
+            ),
             child: FloatingActionButton(
               heroTag: 'theme',
               onPressed: () {
                 themeProvider.toggleTheme();
               },
-              backgroundColor: isDark ? Colors.white : Colors.black,
+              backgroundColor: isDark ? colors.surface : colors.surfaceVariant,
               child: Icon(
                 isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                color: isDark ? Colors.black : Colors.white,
+                color: isDark ? colors.textPrimary : colors.textPrimary,
               ),
             ),
           ),
           
           // Settings Button
           Container(
-            margin: const EdgeInsets.only(bottom: 16),
+            margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+            decoration: BoxDecoration(
+              boxShadow: AppShadows.getShadowMD(isDark),
+              shape: BoxShape.circle,
+            ),
             child: FloatingActionButton(
               heroTag: 'settings_page',
               onPressed: () {
                 Navigator.pushNamed(context, '/settings');
               },
-              backgroundColor: Colors.orange,
-              child: const Icon(
+              backgroundColor: colors.warning,
+              child: Icon(
                 Icons.settings_rounded,
-                color: Colors.white,
+                color: isDark ? colors.textPrimary : Colors.white,
               ),
             ),
           ),
@@ -117,13 +137,19 @@ class _FloatingSettingsButtonState extends State<FloatingSettingsButton>
           builder: (context, child) {
             return Transform.scale(
               scale: _scaleAnimation.value,
-              child: FloatingActionButton(
-                heroTag: 'settings',
-                onPressed: _toggleExpanded,
-                backgroundColor: const Color(0xFF667eea),
-                child: Icon(
-                  _isExpanded ? Icons.close_rounded : Icons.settings_rounded,
-                  color: Colors.white,
+              child: Container(
+                decoration: BoxDecoration(
+                  boxShadow: AppShadows.getShadowLG(isDark),
+                  shape: BoxShape.circle,
+                ),
+                child: FloatingActionButton(
+                  heroTag: 'settings',
+                  onPressed: _toggleExpanded,
+                  backgroundColor: colors.primary,
+                  child: Icon(
+                    _isExpanded ? Icons.close_rounded : Icons.settings_rounded,
+                    color: isDark ? colors.textPrimary : Colors.white,
+                  ),
                 ),
               ),
             );

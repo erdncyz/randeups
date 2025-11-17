@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/message_model.dart';
@@ -8,6 +7,12 @@ import '../services/auth_service.dart';
 import '../services/message_service.dart';
 import '../providers/theme_provider.dart';
 import '../providers/language_provider.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_typography.dart';
+import '../design_system/tokens/app_spacing.dart';
+import '../design_system/tokens/app_animations.dart';
+import '../design_system/components/buttons/icon_button_widget.dart';
+import '../design_system/components/feedback/empty_state.dart';
 
 class ChatScreen extends StatefulWidget {
   final String userId;
@@ -39,12 +44,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     super.initState();
 
     _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 800),
+      duration: AppAnimations.fadeIn,
       vsync: this,
     );
 
     _slideController = AnimationController(
-      duration: const Duration(milliseconds: 600),
+      duration: AppAnimations.slideIn,
       vsync: this,
     );
 
@@ -53,7 +58,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       end: 1.0,
     ).animate(CurvedAnimation(
       parent: _fadeController,
-      curve: Curves.easeInOut,
+      curve: AppAnimations.easeInOut,
     ));
 
     _slideAnimation = Tween<Offset>(
@@ -61,7 +66,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       end: Offset.zero,
     ).animate(CurvedAnimation(
       parent: _slideController,
-      curve: Curves.easeOutCubic,
+      curve: AppAnimations.easeOut,
     ));
 
     _loadData();
@@ -95,7 +100,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     }
 
     _fadeController.forward();
-    Future.delayed(const Duration(milliseconds: 200), () {
+    Future.delayed(AppAnimations.staggerDelay, () {
       _slideController.forward();
     });
   }
@@ -139,11 +144,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   Future<void> _showClearChatDialog() async {
     final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
     final isDark = themeProvider.isDarkMode;
+    final colors = AppColors(isDark: isDark);
 
     return showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        backgroundColor: colors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
@@ -151,17 +157,15 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           children: [
             Icon(
               Icons.delete_sweep,
-              color: Colors.red,
+              color: colors.error,
               size: 28,
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
                 'Sohbeti Temizle',
-                style: GoogleFonts.poppins(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : Colors.black,
+                style: AppTypography.headingLarge.copyWith(
+                  color: colors.textPrimary,
                 ),
               ),
             ),
@@ -169,9 +173,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         ),
         content: Text(
           'Bu sohbetteki tüm mesajları silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.',
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            color: isDark ? Colors.white70 : Colors.black54,
+          style: AppTypography.bodyMedium.copyWith(
+            color: colors.textSecondary,
           ),
         ),
         actions: [
@@ -179,8 +182,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             onPressed: () => Navigator.pop(context),
             child: Text(
               'İptal',
-              style: GoogleFonts.poppins(
-                color: isDark ? Colors.white70 : Colors.black54,
+              style: AppTypography.labelLarge.copyWith(
+                color: colors.textSecondary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -204,7 +207,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   child: Center(
                     child: CircularProgressIndicator(
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        const Color(0xFF667eea),
+                        colors.primary,
                       ),
                     ),
                   ),
@@ -277,7 +280,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: colors.error,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -285,8 +288,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             ),
             child: Text(
               'Temizle',
-              style: GoogleFonts.poppins(
+              style: AppTypography.labelLarge.copyWith(
                 fontWeight: FontWeight.w600,
+                color: Colors.white,
               ),
             ),
           ),
@@ -315,22 +319,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final languageProvider = Provider.of<LanguageProvider>(context);
     final isDark = themeProvider.isDarkMode;
+    final colors = AppColors(isDark: isDark);
 
     if (_isLoading) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
+        backgroundColor: colors.background,
         body: Center(
           child: CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(
-              const Color(0xFF667eea),
-            ),
+            valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
           ),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -340,38 +343,24 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               child: FadeTransition(
                 opacity: _fadeAnimation,
                 child: Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: AppSpacing.paddingXL,
                   decoration: BoxDecoration(
-                    color:
-                        isDark ? Colors.white.withOpacity(0.05) : Colors.white,
+                    color: colors.surface,
                     border: Border(
                       bottom: BorderSide(
-                        color: isDark
-                            ? Colors.white.withOpacity(0.1)
-                            : Colors.grey.withOpacity(0.2),
+                        color: colors.border,
                       ),
                     ),
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.1)
-                              : Colors.grey.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: Icon(
-                            Icons.arrow_back_ios_rounded,
-                            color: isDark ? Colors.white : Colors.black,
-                            size: 20,
-                          ),
-                        ),
+                      IconButtonWidget(
+                        icon: Icons.arrow_back_ios_rounded,
+                        onPressed: () => Navigator.pop(context),
+                        size: 44,
                       ),
 
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
 
                       // User Avatar
                       Container(
@@ -380,10 +369,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: LinearGradient(
-                            colors: [
-                              const Color(0xFF667eea),
-                              const Color(0xFF764ba2)
-                            ],
+                            colors: [colors.primary, colors.secondary],
                           ),
                         ),
                         child: ClipOval(
@@ -392,18 +378,18 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                               ? CachedNetworkImage(
                                   imageUrl: _otherUser!.photoURL!,
                                   fit: BoxFit.cover,
-                                  placeholder: (context, url) => Icon(
+                                  placeholder: (context, url) => const Icon(
                                     Icons.person,
                                     size: 20,
                                     color: Colors.white,
                                   ),
-                                  errorWidget: (context, url, error) => Icon(
+                                  errorWidget: (context, url, error) => const Icon(
                                     Icons.person,
                                     size: 20,
                                     color: Colors.white,
                                   ),
                                 )
-                              : Icon(
+                              : const Icon(
                                   Icons.person,
                                   size: 20,
                                   color: Colors.white,
@@ -411,7 +397,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                         ),
                       ),
 
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
 
                       // User Info
                       Expanded(
@@ -425,10 +411,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                           },
                           child: Text(
                             widget.userName,
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : Colors.black,
+                            style: AppTypography.headingSmall.copyWith(
+                              color: colors.textPrimary,
                             ),
                           ),
                         ),
@@ -436,19 +420,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
                       // More options
                       PopupMenuButton<String>(
-                        icon: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withOpacity(0.1)
-                                : Colors.grey.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.more_vert,
-                            color: isDark ? Colors.white : Colors.black,
-                            size: 20,
-                          ),
+                        icon: IconButtonWidget(
+                          icon: Icons.more_vert,
+                          onPressed: () {},
+                          size: 44,
                         ),
                         onSelected: (value) {
                           switch (value) {
@@ -469,9 +444,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                             value: 'profile',
                             child: Row(
                               children: [
-                                Icon(Icons.person, size: 20),
-                                const SizedBox(width: 12),
-                                Text('Profili Görüntüle'),
+                                const Icon(Icons.person, size: 20),
+                                const SizedBox(width: AppSpacing.md),
+                                Text(
+                                  'Profili Görüntüle',
+                                  style: AppTypography.bodyMedium,
+                                ),
                               ],
                             ),
                           ),
@@ -480,10 +458,14 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                             child: Row(
                               children: [
                                 Icon(Icons.delete_sweep,
-                                    size: 20, color: Colors.red),
-                                const SizedBox(width: 12),
-                                Text('Sohbeti Temizle',
-                                    style: TextStyle(color: Colors.red)),
+                                    size: 20, color: colors.error),
+                                const SizedBox(width: AppSpacing.md),
+                                Text(
+                                  'Sohbeti Temizle',
+                                  style: AppTypography.bodyMedium.copyWith(
+                                    color: colors.error,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -504,8 +486,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                     return Center(
                       child: Text(
                         'Mesajlar yüklenemedi',
-                        style: GoogleFonts.poppins(
-                          color: isDark ? Colors.white70 : Colors.black54,
+                        style: AppTypography.bodyMedium.copyWith(
+                          color: colors.textSecondary,
                         ),
                       ),
                     );
@@ -514,9 +496,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   if (!snapshot.hasData) {
                     return Center(
                       child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          const Color(0xFF667eea),
-                        ),
+                        valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
                       ),
                     );
                   }
@@ -544,54 +524,33 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                     if (_scrollController.hasClients && messages.isNotEmpty) {
                       _scrollController.animateTo(
                         _scrollController.position.maxScrollExtent,
-                        duration: const Duration(milliseconds: 300),
+                        duration: AppAnimations.normal,
                         curve: Curves.easeOut,
                       );
                     }
                   });
 
                   return messages.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.message_outlined,
-                                size: 64,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Henüz mesaj yok',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 18,
-                                  color:
-                                      isDark ? Colors.white70 : Colors.black54,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Mesajlaşmaya başlayın',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 14,
-                                  color:
-                                      isDark ? Colors.white60 : Colors.black45,
-                                ),
-                              ),
-                            ],
-                          ),
+                      ? const EmptyState(
+                          icon: Icons.message_outlined,
+                          title: 'Henüz mesaj yok',
+                          message: 'Mesajlaşmaya başlayın',
                         )
                       : ListView.builder(
                           controller: _scrollController,
-                          padding: const EdgeInsets.all(20),
+                          padding: AppSpacing.paddingXL,
                           itemCount: messages.length,
+                          // Add cache extent for better scrolling performance
+                          cacheExtent: 100,
+                          // Reverse the list for chat messages
+                          reverse: true,
                           itemBuilder: (context, index) {
                             final message = messages[index];
                             final isMe = message.senderId ==
                                 _authService.currentUser?.uid;
 
                             return Container(
-                              margin: const EdgeInsets.only(bottom: 16),
+                              margin: const EdgeInsets.only(bottom: AppSpacing.lg),
                               child: Row(
                                 mainAxisAlignment: isMe
                                     ? MainAxisAlignment.end
@@ -603,14 +562,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                     Container(
                                       width: 32,
                                       height: 32,
-                                      margin: const EdgeInsets.only(right: 8),
+                                      margin: const EdgeInsets.only(right: AppSpacing.sm),
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
                                         gradient: LinearGradient(
-                                          colors: [
-                                            const Color(0xFF667eea),
-                                            const Color(0xFF764ba2)
-                                          ],
+                                          colors: [colors.primary, colors.secondary],
                                         ),
                                       ),
                                       child: ClipOval(
@@ -620,20 +576,20 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                                 imageUrl: _otherUser!.photoURL!,
                                                 fit: BoxFit.cover,
                                                 placeholder: (context, url) =>
-                                                    Icon(
+                                                    const Icon(
                                                   Icons.person,
                                                   size: 16,
                                                   color: Colors.white,
                                                 ),
                                                 errorWidget:
                                                     (context, url, error) =>
-                                                        Icon(
+                                                        const Icon(
                                                   Icons.person,
                                                   size: 16,
                                                   color: Colors.white,
                                                 ),
                                               )
-                                            : Icon(
+                                            : const Icon(
                                                 Icons.person,
                                                 size: 16,
                                                 color: Colors.white,
@@ -651,13 +607,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                                 0.75,
                                       ),
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 16, vertical: 12),
+                                          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                                       decoration: BoxDecoration(
                                         color: isMe
-                                            ? const Color(0xFF667eea)
-                                            : isDark
-                                                ? Colors.white.withOpacity(0.1)
-                                                : Colors.grey.withOpacity(0.1),
+                                            ? colors.primary
+                                            : colors.surfaceVariant,
                                         borderRadius:
                                             BorderRadius.circular(20).copyWith(
                                           bottomLeft: isMe
@@ -674,41 +628,35 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                         children: [
                                           Text(
                                             message.content,
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 14,
+                                            style: AppTypography.bodyMedium.copyWith(
                                               color: isMe
                                                   ? Colors.white
-                                                  : (isDark
-                                                      ? Colors.white
-                                                      : Colors.black),
+                                                  : colors.textPrimary,
                                             ),
                                           ),
-                                          const SizedBox(height: 4),
+                                          const SizedBox(height: AppSpacing.xs),
                                           Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
                                                 _formatTimestamp(
                                                     message.timestamp),
-                                                style: GoogleFonts.poppins(
-                                                  fontSize: 10,
+                                                style: AppTypography.labelSmall.copyWith(
                                                   color: isMe
                                                       ? Colors.white
                                                           .withOpacity(0.7)
-                                                      : (isDark
-                                                          ? Colors.white60
-                                                          : Colors.black54),
+                                                      : colors.textTertiary,
                                                 ),
                                               ),
                                               if (isMe) ...[
-                                                const SizedBox(width: 4),
+                                                const SizedBox(width: AppSpacing.xs),
                                                 Icon(
                                                   message.isRead
                                                       ? Icons.done_all
                                                       : Icons.done,
                                                   size: 12,
                                                   color: message.isRead
-                                                      ? Colors.blue
+                                                      ? colors.info
                                                       : Colors.white
                                                           .withOpacity(0.7),
                                                 ),
@@ -734,72 +682,52 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               child: FadeTransition(
                 opacity: _fadeAnimation,
                 child: Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: AppSpacing.paddingXL,
                   decoration: BoxDecoration(
-                    color:
-                        isDark ? Colors.white.withOpacity(0.05) : Colors.white,
+                    color: colors.surface,
                     border: Border(
                       top: BorderSide(
-                        color: isDark
-                            ? Colors.white.withOpacity(0.1)
-                            : Colors.grey.withOpacity(0.2),
+                        color: colors.border,
                       ),
                     ),
                   ),
                   child: Row(
                     children: [
                       // Attachment button
-                      Container(
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.1)
-                              : Colors.grey.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: IconButton(
-                          onPressed: () {
-                            // TODO: Add attachment functionality
-                          },
-                          icon: Icon(
-                            Icons.attach_file,
-                            color: isDark ? Colors.white : Colors.black,
-                            size: 20,
-                          ),
-                        ),
+                      IconButtonWidget(
+                        icon: Icons.attach_file,
+                        onPressed: () {
+                          // TODO: Add attachment functionality
+                        },
+                        size: 44,
                       ),
 
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
 
                       // Message input field
                       Expanded(
                         child: Container(
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withOpacity(0.05)
-                                : Colors.grey.withOpacity(0.05),
+                            color: colors.surfaceVariant,
                             borderRadius: BorderRadius.circular(25),
                             border: Border.all(
-                              color: isDark
-                                  ? Colors.white.withOpacity(0.1)
-                                  : Colors.grey.withOpacity(0.2),
+                              color: colors.border,
                             ),
                           ),
                           child: TextField(
                             controller: _messageController,
-                            style: TextStyle(
-                              color: isDark ? Colors.white : Colors.black,
-                              fontSize: 16,
+                            style: AppTypography.bodyLarge.copyWith(
+                              color: colors.textPrimary,
                             ),
                             decoration: InputDecoration(
                               hintText: 'Mesajınızı yazın...',
-                              hintStyle: TextStyle(
-                                color: isDark ? Colors.white70 : Colors.black54,
-                                fontSize: 16,
+                              hintStyle: AppTypography.bodyLarge.copyWith(
+                                color: colors.textSecondary,
                               ),
                               border: InputBorder.none,
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 12,
+                                horizontal: AppSpacing.xl,
+                                vertical: AppSpacing.md,
                               ),
                             ),
                             maxLines: null,
@@ -811,16 +739,14 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                         ),
                       ),
 
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
 
                       // Send button
                       Container(
                         decoration: BoxDecoration(
                           color: _messageController.text.trim().isNotEmpty
-                              ? const Color(0xFF667eea)
-                              : isDark
-                                  ? Colors.white.withOpacity(0.1)
-                                  : Colors.grey.withOpacity(0.1),
+                              ? colors.primary
+                              : colors.surfaceVariant,
                           borderRadius: BorderRadius.circular(25),
                         ),
                         child: IconButton(
@@ -830,7 +756,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                   ? _sendMessage
                                   : null,
                           icon: _isSending
-                              ? SizedBox(
+                              ? const SizedBox(
                                   width: 20,
                                   height: 20,
                                   child: CircularProgressIndicator(
@@ -845,9 +771,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                   color:
                                       _messageController.text.trim().isNotEmpty
                                           ? Colors.white
-                                          : (isDark
-                                              ? Colors.white70
-                                              : Colors.black54),
+                                          : colors.textSecondary,
                                   size: 20,
                                 ),
                         ),

@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:async';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../providers/theme_provider.dart';
-import '../providers/language_provider.dart';
+import '../design_system/patterns/screen_wrapper.dart';
+import '../design_system/components/cards/base_card.dart';
+import '../design_system/components/cards/stats_card.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_typography.dart';
+import '../design_system/tokens/app_spacing.dart';
+import '../design_system/tokens/app_shadows.dart';
+import '../design_system/tokens/app_animations.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -19,10 +25,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     with TickerProviderStateMixin {
   late AnimationController _fadeController;
   late AnimationController _slideController;
-  late AnimationController _scaleController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
-  late Animation<double> _scaleAnimation;
 
   final AuthService _authService = AuthService();
   UserModel? _user;
@@ -35,17 +39,12 @@ class _DashboardScreenState extends State<DashboardScreen>
     super.initState();
 
     _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 1200),
+      duration: AppAnimations.slowest,
       vsync: this,
     );
 
     _slideController = AnimationController(
-      duration: const Duration(milliseconds: 1000),
-      vsync: this,
-    );
-
-    _scaleController = AnimationController(
-      duration: const Duration(milliseconds: 1500),
+      duration: AppAnimations.screenScale,
       vsync: this,
     );
 
@@ -65,14 +64,6 @@ class _DashboardScreenState extends State<DashboardScreen>
       curve: Curves.easeOutCubic,
     ));
 
-    _scaleAnimation = Tween<double>(
-      begin: 0.8,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _scaleController,
-      curve: Curves.elasticOut,
-    ));
-
     _loadUserProfile();
   }
 
@@ -81,7 +72,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     _userSubscription?.cancel();
     _fadeController.dispose();
     _slideController.dispose();
-    _scaleController.dispose();
     super.dispose();
   }
 
@@ -109,155 +99,57 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
 
     _fadeController.forward();
-    Future.delayed(const Duration(milliseconds: 200), () {
+    Future.delayed(AppAnimations.staggerDelay, () {
       _slideController.forward();
-    });
-    Future.delayed(const Duration(milliseconds: 400), () {
-      _scaleController.forward();
     });
   }
 
   Widget _buildQuickAction(String title, IconData icon, Color color,
       VoidCallback onTap, bool isDark) {
-    return GestureDetector(
+    return BaseCard(
       onTap: onTap,
-      child: Container(
-        height: 130, // Increased height to prevent overflow
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              color.withOpacity(0.9),
-              color.withOpacity(0.7),
-              color.withOpacity(0.5),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withOpacity(0.2)
-                : Colors.white.withOpacity(0.3),
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: color.withOpacity(0.4),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
-              spreadRadius: 2,
-            ),
-            BoxShadow(
-              color: isDark
-                  ? Colors.black.withOpacity(0.3)
-                  : Colors.black.withOpacity(0.1),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-            BoxShadow(
-              color: isDark
-                  ? Colors.white.withOpacity(0.1)
-                  : Colors.white.withOpacity(0.8),
-              blurRadius: 1,
-              offset: const Offset(0, -1),
-            ),
-          ],
-        ),
-        child: Stack(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: SizedBox(
+        height: 100,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Background Pattern
-            Positioned(
-              top: -20,
-              right: -20,
-              child: Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withOpacity(0.1),
+            // Icon Container
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    color,
+                    color.withValues(alpha: 0.8),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-              ),
-            ),
-            Positioned(
-              bottom: -15,
-              left: -15,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withOpacity(0.08),
-                ),
-              ),
-            ),
-            // Content
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Icon Container
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.white.withOpacity(0.3),
-                          Colors.white.withOpacity(0.1),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Colors.white.withOpacity(0.2),
-                        width: 1,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.1),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Icon(
-                      icon,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
-                  const Spacer(),
-                  // Title with smaller font size
-                  Text(
-                    title,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12, // Reduced font size
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                      height: 1.1, // Reduced line height
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
                   ),
                 ],
               ),
-            ),
-            // Hover Effect
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.white.withOpacity(0.1),
-                      Colors.transparent,
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
+              child: Icon(
+                icon,
+                color: Colors.white,
+                size: 20,
               ),
+            ),
+            const Spacer(),
+            // Title
+            Text(
+              title,
+              style: AppTypography.labelLarge.copyWith(
+                color: isDark ? DarkColors.textPrimary : LightColors.textPrimary,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -268,662 +160,353 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _buildStatsCard(
       String title, String value, IconData icon, Color color, bool isDark,
       {VoidCallback? onTap}) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                color.withOpacity(0.15),
-                color.withOpacity(0.05),
-                Colors.transparent,
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withOpacity(0.1)
-                  : color.withOpacity(0.2),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: color.withOpacity(0.2),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-                spreadRadius: 1,
-              ),
-              BoxShadow(
-                color: isDark
-                    ? Colors.black.withOpacity(0.2)
-                    : Colors.black.withOpacity(0.05),
-                blurRadius: 15,
-                offset: const Offset(0, 5),
-              ),
-              BoxShadow(
-                color: isDark
-                    ? Colors.white.withOpacity(0.05)
-                    : Colors.white.withOpacity(0.9),
-                blurRadius: 1,
-                offset: const Offset(0, -1),
-              ),
-            ],
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Icon Container
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      color,
-                      color.withOpacity(0.8),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withOpacity(0.4),
-                      blurRadius: 12,
-                      offset: const Offset(0, 6),
-                    ),
-                    BoxShadow(
-                      color: Colors.white.withOpacity(0.2),
-                      blurRadius: 1,
-                      offset: const Offset(0, -1),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  icon,
-                  color: Colors.white,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Text Content
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      title,
-                      style: GoogleFonts.poppins(
-                        fontSize: 10,
-                        color: isDark ? Colors.white70 : Colors.black54,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0,
-                        height: 1.2,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      value,
-                      style: GoogleFonts.poppins(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : Colors.black,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return StatsCard(
+      title: title,
+      value: value,
+      icon: icon,
+      iconColor: color,
+      onTap: onTap,
+      compact: true,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
-    final languageProvider = Provider.of<LanguageProvider>(context);
     final isDark = themeProvider.isDarkMode;
-
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor:
-            isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
-        body: Center(
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [const Color(0xFF667eea), const Color(0xFF764ba2)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF667eea).withOpacity(0.3),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-              strokeWidth: 3,
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (_user == null) {
-      return Scaffold(
-        backgroundColor:
-            isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.error_outline,
-                size: 64,
-                color: isDark ? Colors.white70 : Colors.black54,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Profil yüklenemedi',
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  color: isDark ? Colors.white70 : Colors.black54,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    final appColors = AppColors(isDark: isDark);
 
     return Scaffold(
-      backgroundColor:
-          isDark ? const Color(0xFF0A0A0A) : const Color(0xFFFAFAFA),
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: isDark
-                ? [
-                    const Color(0xFF0A0A0A),
-                    const Color(0xFF1A1A1A),
-                    const Color(0xFF0A0A0A),
-                  ]
-                : [
-                    const Color(0xFFFAFAFA),
-                    Colors.white,
-                    const Color(0xFFFAFAFA),
-                  ],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header Section
-                SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 32),
-                      padding: const EdgeInsets.all(28),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            const Color(0xFF667eea).withOpacity(0.1),
-                            const Color(0xFF764ba2).withOpacity(0.05),
-                            Colors.transparent,
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.1)
-                              : Colors.grey.withOpacity(0.1),
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF667eea).withOpacity(0.2),
-                            blurRadius: 25,
-                            offset: const Offset(0, 10),
-                            spreadRadius: 2,
-                          ),
-                          BoxShadow(
-                            color: isDark
-                                ? Colors.black.withOpacity(0.2)
-                                : Colors.black.withOpacity(0.05),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                          BoxShadow(
-                            color: isDark
-                                ? Colors.white.withOpacity(0.05)
-                                : Colors.white.withOpacity(0.9),
-                            blurRadius: 1,
-                            offset: const Offset(0, -1),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          // Profile Photo with Enhanced Design
-                          GestureDetector(
-                            onTap: () {
-                              Navigator.pushNamed(context, '/profile');
-                            },
-                            child: Container(
-                              width: 90,
-                              height: 90,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  colors: [
-                                    const Color(0xFF667eea),
-                                    const Color(0xFF764ba2),
-                                    const Color(0xFFf093fb),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF667eea)
-                                        .withOpacity(0.4),
-                                    blurRadius: 20,
-                                    offset: const Offset(0, 10),
-                                    spreadRadius: 2,
-                                  ),
-                                  BoxShadow(
-                                    color: Colors.white.withOpacity(0.2),
-                                    blurRadius: 1,
-                                    offset: const Offset(0, -1),
-                                  ),
-                                ],
-                              ),
-                              child: Container(
-                                margin: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isDark ? Colors.black : Colors.white,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.1),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: ClipOval(
-                                  child: _user?.photoURL != null &&
-                                          _user!.photoURL!.isNotEmpty
-                                      ? CachedNetworkImage(
-                                          imageUrl: _user!.photoURL!,
-                                          fit: BoxFit.cover,
-                                          placeholder: (context, url) =>
-                                              Container(
-                                            color: Colors.grey.withOpacity(0.3),
-                                            child: Icon(
-                                              Icons.person,
-                                              size: 45,
-                                              color: isDark
-                                                  ? Colors.white
-                                                  : Colors.grey[700],
-                                            ),
-                                          ),
-                                          errorWidget: (context, url, error) =>
-                                              Icon(
-                                            Icons.person,
-                                            size: 45,
-                                            color: isDark
-                                                ? Colors.white
-                                                : Colors.grey[700],
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.person,
-                                          size: 45,
-                                          color: isDark
-                                              ? Colors.white
-                                              : Colors.grey[700],
-                                        ),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(width: 24),
-
-                          // Welcome Text with Enhanced Typography
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        Colors.white.withOpacity(0.2),
-                                        Colors.white.withOpacity(0.1),
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: Colors.white.withOpacity(0.2),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Hoş Geldiniz! 👋',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13,
-                                      color: isDark
-                                          ? Colors.white70
-                                          : Colors.black54,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _user?.displayName ?? 'Kullanıcı',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark ? Colors.white : Colors.black,
-                                    letterSpacing: -0.5,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Bugün harika bir gün!',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    color: isDark
-                                        ? Colors.white60
-                                        : Colors.black45,
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                ),
+      body: ScreenWrapper(
+        isLoading: _isLoading,
+        loadingMessage: 'Profil yükleniyor...',
+        hasError: _user == null && !_isLoading,
+        errorMessage: 'Profil yüklenemedi',
+        onRetry: _loadUserProfile,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header Section
+            SlideTransition(
+              position: _slideAnimation,
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: BaseCard(
+                  padding: const EdgeInsets.all(AppSpacing.xxl),
+                  child: Row(
+                    children: [
+                      // Profile Photo
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.pushNamed(context, '/profile');
+                        },
+                        child: Container(
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [
+                                appColors.primary,
+                                appColors.secondary,
                               ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
+                            boxShadow: AppShadows.getShadowMD(isDark),
                           ),
-
-                          // Settings Button
-                          Container(
+                          child: Container(
+                            margin: const EdgeInsets.all(3),
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.white.withOpacity(0.2),
-                                  Colors.white.withOpacity(0.1),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: Colors.white.withOpacity(0.2),
-                                width: 1,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.1),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
+                              shape: BoxShape.circle,
+                              color: appColors.surface,
                             ),
-                            child: IconButton(
-                              onPressed: () =>
-                                  Navigator.pushNamed(context, '/settings'),
-                              icon: Icon(
-                                Icons.settings_rounded,
-                                color: isDark ? Colors.white : Colors.black,
-                                size: 24,
-                              ),
+                            child: ClipOval(
+                              child: _user?.photoURL != null &&
+                                      _user!.photoURL!.isNotEmpty
+                                  ? CachedNetworkImage(
+                                      imageUrl: _user!.photoURL!,
+                                      fit: BoxFit.cover,
+                                      placeholder: (context, url) =>
+                                          Container(
+                                        color: appColors.surfaceVariant,
+                                        child: Icon(
+                                          Icons.person,
+                                          size: 40,
+                                          color: appColors.textSecondary,
+                                        ),
+                                      ),
+                                      errorWidget: (context, url, error) =>
+                                          Icon(
+                                        Icons.person,
+                                        size: 40,
+                                        color: appColors.textSecondary,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.person,
+                                      size: 40,
+                                      color: appColors.textSecondary,
+                                    ),
                             ),
                           ),
-                        ],
+                        ),
+                      ),
+
+                      const SizedBox(width: AppSpacing.xl),
+
+                      // Welcome Text
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Hoş Geldiniz! 👋',
+                              style: AppTypography.labelMedium.copyWith(
+                                color: appColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              _user?.displayName ?? 'Kullanıcı',
+                              style: AppTypography.displaySmall.copyWith(
+                                color: appColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              'Bugün harika bir gün!',
+                              style: AppTypography.bodyMedium.copyWith(
+                                color: appColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Settings Button
+                      IconButton(
+                        onPressed: () =>
+                            Navigator.pushNamed(context, '/settings'),
+                        icon: Icon(
+                          Icons.settings_rounded,
+                          color: appColors.textPrimary,
+                          size: 24,
+                        ),
+                        style: IconButton.styleFrom(
+                          backgroundColor: appColors.surfaceVariant,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: AppSpacing.xxxl),
+
+            // Stats Section
+            SlideTransition(
+              position: _slideAnimation,
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'İstatistikler',
+                      style: AppTypography.headingLarge.copyWith(
+                        color: appColors.textPrimary,
                       ),
                     ),
-                  ),
-                ),
-
-                const SizedBox(height: 32),
-
-                // Stats Section
-                SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: AppSpacing.lg),
+                    Row(
                       children: [
-                        Text(
-                          'İstatistikler',
-                          style: GoogleFonts.poppins(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : Colors.black,
+                        Expanded(
+                          child: _buildStatsCard(
+                            'Takipçi',
+                            '${_user?.followers.length ?? 0}',
+                            Icons.people,
+                            appColors.primary,
+                            isDark,
+                            onTap: () {
+                              Navigator.pushNamed(
+                                context,
+                                '/followers-following',
+                                arguments: {
+                                  'userId': _user!.id,
+                                  'initialTab': 0,
+                                },
+                              );
+                            },
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildStatsCard(
-                                'Takipçi',
-                                '${_user?.followers.length ?? 0}',
-                                Icons.people,
-                                const Color(0xFF667eea),
-                                isDark,
-                                onTap: () {
-                                  Navigator.pushNamed(
-                                    context,
-                                    '/followers-following',
-                                    arguments: {
-                                      'userId': _user!.id,
-                                      'initialTab': 0,
-                                    },
-                                  );
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(
+                          child: _buildStatsCard(
+                            'Takip',
+                            '${_user?.following.length ?? 0}',
+                            Icons.person_add,
+                            appColors.secondary,
+                            isDark,
+                            onTap: () {
+                              Navigator.pushNamed(
+                                context,
+                                '/followers-following',
+                                arguments: {
+                                  'userId': _user!.id,
+                                  'initialTab': 1,
                                 },
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildStatsCard(
-                                'Takip',
-                                '${_user?.following.length ?? 0}',
-                                Icons.person_add,
-                                const Color(0xFF764ba2),
-                                isDark,
-                                onTap: () {
-                                  Navigator.pushNamed(
-                                    context,
-                                    '/followers-following',
-                                    arguments: {
-                                      'userId': _user!.id,
-                                      'initialTab': 1,
-                                    },
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
+                              );
+                            },
+                          ),
                         ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
-
-                const SizedBox(height: 32),
-
-                // Quick Actions
-                SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Hızlı Erişim',
-                          style: GoogleFonts.poppins(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // First Row - Main Actions
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildQuickAction(
-                                'Yeni\nRandevu',
-                                Icons.add_circle,
-                                const Color(0xFFfeca57),
-                                () => Navigator.pushNamed(
-                                    context, '/create-appointment'),
-                                isDark,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildQuickAction(
-                                'Randevularım',
-                                Icons.calendar_today,
-                                const Color(0xFF4ecdc4),
-                                () async {
-                                  await Navigator.pushNamed(
-                                      context, '/appointments');
-                                },
-                                isDark,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // Second Row - Discovery & Communication
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildQuickAction(
-                                'Kullanıcıları\nKeşfet',
-                                Icons.explore,
-                                const Color(0xFF667eea),
-                                () => Navigator.pushNamed(context, '/discover'),
-                                isDark,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildQuickAction(
-                                'Mesajlar',
-                                Icons.message,
-                                const Color(0xFFff6b6b),
-                                () => Navigator.pushNamed(context, '/messages'),
-                                isDark,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // Third Row - Calendar & Settings
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildQuickAction(
-                                'Takvim',
-                                Icons.calendar_month,
-                                const Color(0xFF45b7d1),
-                                () => Navigator.pushNamed(context, '/calendar'),
-                                isDark,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildQuickAction(
-                                'Randevu\nAyarları',
-                                Icons.settings,
-                                const Color(0xFFa8e6cf),
-                                () => Navigator.pushNamed(
-                                    context, '/appointment-settings'),
-                                isDark,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // Fourth Row - Notifications
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildQuickAction(
-                                'Bildirimler',
-                                Icons.notifications,
-                                const Color(0xFFff9a9e),
-                                () => Navigator.pushNamed(
-                                    context, '/notifications'),
-                                isDark,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _buildQuickAction(
-                                'Ayarlar',
-                                Icons.settings_applications,
-                                const Color(0xFFdda0dd),
-                                () => Navigator.pushNamed(context, '/settings'),
-                                isDark,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 32),
-              ],
+              ),
             ),
-          ),
+
+            const SizedBox(height: AppSpacing.xxxl),
+
+            // Quick Actions
+            SlideTransition(
+              position: _slideAnimation,
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hızlı Erişim',
+                      style: AppTypography.headingLarge.copyWith(
+                        color: appColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // First Row - Main Actions
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildQuickAction(
+                            'Yeni Randevu',
+                            Icons.add_circle_rounded,
+                            appColors.warning,
+                            () => Navigator.pushNamed(
+                                context, '/create-appointment'),
+                            isDark,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(
+                          child: _buildQuickAction(
+                            'Randevularım',
+                            Icons.calendar_today_rounded,
+                            appColors.info,
+                            () async {
+                              await Navigator.pushNamed(
+                                  context, '/appointments');
+                            },
+                            isDark,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // Second Row - Discovery & Communication
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildQuickAction(
+                            'Kullanıcıları Keşfet',
+                            Icons.explore_rounded,
+                            appColors.primary,
+                            () => Navigator.pushNamed(context, '/discover'),
+                            isDark,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(
+                          child: _buildQuickAction(
+                            'Mesajlar',
+                            Icons.message_rounded,
+                            appColors.error,
+                            () => Navigator.pushNamed(context, '/messages'),
+                            isDark,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // Third Row - Calendar & Settings
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildQuickAction(
+                            'Takvim',
+                            Icons.calendar_month_rounded,
+                            appColors.info,
+                            () => Navigator.pushNamed(context, '/calendar'),
+                            isDark,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(
+                          child: _buildQuickAction(
+                            'Randevu Ayarları',
+                            Icons.settings_rounded,
+                            appColors.success,
+                            () => Navigator.pushNamed(
+                                context, '/appointment-settings'),
+                            isDark,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // Fourth Row - Notifications
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildQuickAction(
+                            'Bildirimler',
+                            Icons.notifications_rounded,
+                            appColors.accent,
+                            () => Navigator.pushNamed(
+                                context, '/notifications'),
+                            isDark,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(
+                          child: _buildQuickAction(
+                            'Ayarlar',
+                            Icons.settings_applications_rounded,
+                            appColors.secondary,
+                            () => Navigator.pushNamed(context, '/settings'),
+                            isDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: AppSpacing.xxxl),
+          ],
         ),
       ),
     );

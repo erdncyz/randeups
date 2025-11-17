@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
-import '../providers/theme_provider.dart';
-import '../providers/language_provider.dart';
-import '../widgets/custom_button.dart';
+import '../design_system/patterns/screen_wrapper.dart';
+import '../design_system/components/buttons/primary_button.dart';
+import '../design_system/components/cards/base_card.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_typography.dart';
+import '../design_system/tokens/app_spacing.dart';
+import '../design_system/tokens/app_animations.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -49,12 +51,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> with TickerProvid
     _socialMediaController = TextEditingController();
     
     _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 800),
+      duration: AppAnimations.screenFade,
       vsync: this,
     );
     
     _slideController = AnimationController(
-      duration: const Duration(milliseconds: 600),
+      duration: AppAnimations.screenSlide,
       vsync: this,
     );
     
@@ -105,7 +107,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> with TickerProvid
     }
     
     _fadeController.forward();
-    Future.delayed(const Duration(milliseconds: 200), () {
+    Future.delayed(AppAnimations.staggerDelay, () {
       _slideController.forward();
     });
   }
@@ -200,28 +202,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> with TickerProvid
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context);
-    final languageProvider = Provider.of<LanguageProvider>(context);
-    final isDark = themeProvider.isDarkMode;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colors = AppColors(isDark: isDark);
     
     if (_isLoading) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
-        body: Center(
-          child: CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(
-              const Color(0xFF667eea),
-            ),
-          ),
+        body: ScreenWrapper(
+          isLoading: true,
+          loadingMessage: 'Loading profile...',
+          child: const SizedBox.shrink(),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
+      body: Form(
+        key: _formKey,
+        child: ScreenWrapper(
+          scrollable: true,
+          applyPadding: false,
           child: Column(
             children: [
               // Header
@@ -229,37 +229,35 @@ class _EditProfileScreenState extends State<EditProfileScreen> with TickerProvid
                 position: _slideAnimation,
                 child: FadeTransition(
                   opacity: _fadeAnimation,
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xxl),
                     child: Row(
                       children: [
                         Container(
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                            color: colors.surfaceVariant,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: IconButton(
                             onPressed: () => Navigator.pop(context),
                             icon: Icon(
                               Icons.arrow_back_ios_rounded,
-                              color: isDark ? Colors.white : Colors.black,
+                              color: colors.textPrimary,
                               size: 20,
                             ),
                           ),
                         ),
                         const Spacer(),
                         Text(
-                          'Profili Düzenle',
-                          style: GoogleFonts.poppins(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : Colors.black,
+                          'Edit Profile',
+                          style: AppTypography.headingLarge.copyWith(
+                            color: colors.textPrimary,
                           ),
                         ),
                         const Spacer(),
                         Container(
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                            color: colors.surfaceVariant,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: IconButton(
@@ -271,13 +269,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> with TickerProvid
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
                                       valueColor: AlwaysStoppedAnimation<Color>(
-                                        isDark ? Colors.white : Colors.black,
+                                        colors.textPrimary,
                                       ),
                                     ),
                                   )
                                 : Icon(
                                     Icons.check_rounded,
-                                    color: isDark ? Colors.white : Colors.black,
+                                    color: colors.textPrimary,
                                     size: 20,
                                   ),
                           ),
@@ -289,405 +287,298 @@ class _EditProfileScreenState extends State<EditProfileScreen> with TickerProvid
               ),
 
               // Content
-              Expanded(
-                child: SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Name Field
-                          Text(
-                            'Ad Soyad',
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : Colors.black,
+              SlideTransition(
+                position: _slideAnimation,
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Name Field
+                        Text(
+                          'Full Name',
+                          style: AppTypography.headingSmall.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        TextFormField(
+                          controller: _nameController,
+                          style: AppTypography.bodyLarge.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'Enter your full name',
+                            hintStyle: AppTypography.bodyLarge.copyWith(
+                              color: colors.textTertiary,
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildInputField(
-                            controller: _nameController,
-                            label: 'Adınızı ve soyadınızı girin',
-                            icon: Icons.person_outline,
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Ad soyad gereklidir';
-                              }
-                              if (value.length < 2) {
-                                return 'Ad soyad en az 2 karakter olmalıdır';
-                              }
-                              return null;
-                            },
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // Bio Field
-                          Text(
-                            'Hakkında',
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : Colors.black,
+                            prefixIcon: Icon(
+                              Icons.person_outline,
+                              color: colors.textSecondary,
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildInputField(
-                            controller: _bioController,
-                            label: 'Kendiniz hakkında kısa bir açıklama yazın...',
-                            icon: Icons.info_outline,
-                            maxLines: 4,
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // Interests Section
-                          Text(
-                            'İlgi Alanları (${_interests.length}/5)',
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : Colors.black,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+                            filled: true,
+                            fillColor: colors.surface,
+                            border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+                              borderSide: BorderSide(color: colors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(color: colors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(color: colors.primary, width: 1.5),
+                            ),
+                            errorBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(color: colors.error),
+                            ),
+                            contentPadding: const EdgeInsets.all(AppSpacing.lg),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Name is required';
+                            }
+                            if (value.length < 2) {
+                              return 'Name must be at least 2 characters';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: AppSpacing.xxl),
+
+                        // Bio Field
+                        Text(
+                          'About',
+                          style: AppTypography.headingSmall.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        TextFormField(
+                          controller: _bioController,
+                          maxLines: 4,
+                          style: AppTypography.bodyLarge.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'Write a short bio about yourself...',
+                            hintStyle: AppTypography.bodyLarge.copyWith(
+                              color: colors.textTertiary,
+                            ),
+                            prefixIcon: Padding(
+                              padding: const EdgeInsets.only(bottom: 60),
+                              child: Icon(
+                                Icons.info_outline,
+                                color: colors.textSecondary,
                               ),
                             ),
-                            child: Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: _availableInterests.map((interest) {
-                                final isSelected = _interests.contains(interest);
-                                return GestureDetector(
-                                  onTap: () => _toggleInterest(interest),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    decoration: BoxDecoration(
+                            filled: true,
+                            fillColor: colors.surface,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(color: colors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(color: colors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(color: colors.primary, width: 1.5),
+                            ),
+                            contentPadding: const EdgeInsets.all(AppSpacing.lg),
+                          ),
+                        ),
+
+                        const SizedBox(height: AppSpacing.xxl),
+
+                        // Interests Section
+                        Text(
+                          'Interests (${_interests.length}/5)',
+                          style: AppTypography.headingSmall.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        BaseCard(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.sm,
+                            children: _availableInterests.map((interest) {
+                              final isSelected = _interests.contains(interest);
+                              return GestureDetector(
+                                onTap: () => _toggleInterest(interest),
+                                child: AnimatedContainer(
+                                  duration: AppAnimations.fast,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? colors.primary
+                                        : colors.surfaceVariant,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
                                       color: isSelected
-                                          ? const Color(0xFF667eea)
-                                          : isDark
-                                              ? Colors.white.withOpacity(0.1)
-                                              : Colors.grey.withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: isSelected
-                                            ? const Color(0xFF667eea)
-                                            : isDark
-                                                ? Colors.white.withOpacity(0.2)
-                                                : Colors.grey.withOpacity(0.3),
-                                      ),
+                                          ? colors.primary
+                                          : colors.border,
                                     ),
-                                    child: Text(
-                                      interest,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 12,
-                                        color: isSelected
-                                            ? Colors.white
-                                            : isDark
-                                                ? Colors.white
-                                                : Colors.black,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                  ),
+                                  child: Text(
+                                    interest,
+                                    style: AppTypography.labelMedium.copyWith(
+                                      color: isSelected
+                                          ? Colors.white
+                                          : colors.textPrimary,
                                     ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+
+                        const SizedBox(height: AppSpacing.xxl),
+
+                        // Social Media Links Section
+                        Text(
+                          'Social Media Links',
+                          style: AppTypography.headingSmall.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        
+                        // Add new link
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _socialMediaController,
+                                style: AppTypography.bodyLarge.copyWith(
+                                  color: colors.textPrimary,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: 'Add social media link',
+                                  hintStyle: AppTypography.bodyLarge.copyWith(
+                                    color: colors.textTertiary,
+                                  ),
+                                  prefixIcon: Icon(
+                                    Icons.link,
+                                    color: colors.textSecondary,
+                                  ),
+                                  filled: true,
+                                  fillColor: colors.surface,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(color: colors.border),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(color: colors.border),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    borderSide: BorderSide(color: colors.primary, width: 1.5),
+                                  ),
+                                  contentPadding: const EdgeInsets.all(AppSpacing.lg),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: colors.primary,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: IconButton(
+                                onPressed: _addSocialMediaLink,
+                                icon: const Icon(
+                                  Icons.add,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: AppSpacing.md),
+
+                        // Existing links
+                        if (_socialMediaLinks.isNotEmpty)
+                          BaseCard(
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            child: Column(
+                              children: _socialMediaLinks.asMap().entries.map((entry) {
+                                final index = entry.key;
+                                final link = entry.value;
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                                  padding: const EdgeInsets.all(AppSpacing.md),
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceVariant,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: colors.border,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.link,
+                                        color: colors.textSecondary,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      Expanded(
+                                        child: Text(
+                                          link,
+                                          style: AppTypography.bodyMedium.copyWith(
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed: () => _removeSocialMediaLink(index),
+                                        icon: Icon(
+                                          Icons.delete_outline,
+                                          color: colors.error,
+                                          size: 18,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 );
                               }).toList(),
                             ),
                           ),
 
-                          const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.xxl),
+                        
+                        // Save Button
+                        PrimaryButton(
+                          text: 'Save Changes',
+                          onPressed: _saveProfile,
+                          isLoading: _isSaving,
+                          width: double.infinity,
+                          icon: Icons.check,
+                        ),
 
-                          // Social Media Links Section
-                          Text(
-                            'Sosyal Medya Linkleri',
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : Colors.black,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          
-                          // Add new link
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildInputField(
-                                  controller: _socialMediaController,
-                                  label: 'Sosyal medya linkinizi ekleyin',
-                                  icon: Icons.link,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF667eea),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: IconButton(
-                                  onPressed: _addSocialMediaLink,
-                                  icon: Icon(
-                                    Icons.add,
-                                    color: Colors.white,
-                                    size: 20,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          // Existing links
-                          if (_socialMediaLinks.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
-                                ),
-                              ),
-                              child: Column(
-                                children: _socialMediaLinks.asMap().entries.map((entry) {
-                                  final index = entry.key;
-                                  final link = entry.value;
-                                  return Container(
-                                    margin: const EdgeInsets.only(bottom: 8),
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: isDark ? Colors.white.withOpacity(0.05) : Colors.white,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.link,
-                                          color: isDark ? Colors.white70 : Colors.black54,
-                                          size: 16,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            link,
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 14,
-                                              color: isDark ? Colors.white : Colors.black,
-                                            ),
-                                          ),
-                                        ),
-                                        IconButton(
-                                          onPressed: () => _removeSocialMediaLink(index),
-                                          icon: Icon(
-                                            Icons.delete_outline,
-                                            color: Colors.red,
-                                            size: 18,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-
-                          const SizedBox(height: 40),
-                        ],
-                      ),
+                        const SizedBox(height: AppSpacing.huge),
+                      ],
                     ),
                   ),
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInputField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    int maxLines = 1,
-    String? Function(String?)? validator,
-  }) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.02),
-            isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.01),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.2) : Colors.black.withOpacity(0.08),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark ? Colors.black.withOpacity(0.25) : Colors.black.withOpacity(0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: isDark ? Colors.white.withOpacity(0.08) : Colors.white.withOpacity(0.9),
-            blurRadius: 1,
-            offset: const Offset(0, -1),
-          ),
-        ],
-      ),
-      child: TextFormField(
-        controller: controller,
-        maxLines: maxLines,
-        style: GoogleFonts.poppins(
-          fontSize: 16,
-          color: isDark ? Colors.white : Colors.black,
-          fontWeight: FontWeight.w500,
-        ),
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Container(
-            margin: const EdgeInsets.all(12),
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  isDark ? Colors.white.withOpacity(0.2) : Colors.black.withOpacity(0.03),
-                  isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.02),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isDark ? Colors.white.withOpacity(0.2) : Colors.black.withOpacity(0.06),
-                width: 1,
-              ),
-            ),
-            child: Icon(
-              icon,
-              color: isDark ? Colors.white : Colors.black54,
-              size: 20,
-            ),
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        ),
-        validator: validator,
-      ),
-    );
-  }
-
-  Widget _buildActionButton({
-    required String text,
-    required VoidCallback onPressed,
-    required Color backgroundColor,
-    IconData? icon,
-    bool isLoading = false,
-  }) {
-    return Container(
-      width: double.infinity,
-      height: 56,
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            backgroundColor,
-            backgroundColor.withOpacity(0.8),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.2),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: backgroundColor.withOpacity(0.4),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-            spreadRadius: 2,
-          ),
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-          BoxShadow(
-            color: Colors.white.withOpacity(0.1),
-            blurRadius: 1,
-            offset: const Offset(0, -1),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: isLoading ? null : onPressed,
-          borderRadius: BorderRadius.circular(28),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (isLoading)
-                  Container(
-                    width: 20,
-                    height: 20,
-                    margin: const EdgeInsets.only(right: 12),
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                else if (icon != null)
-                  Container(
-                    margin: const EdgeInsets.only(right: 12),
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      icon,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                  ),
-                Text(
-                  text,
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

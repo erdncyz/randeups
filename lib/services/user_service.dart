@@ -172,7 +172,8 @@ class UserService {
           .get();
 
       if (doc.exists) {
-        List<String> following = List<String>.from(doc.data()?['following'] ?? []);
+        final data = doc.data() as Map<String, dynamic>?;
+        List<String> following = List<String>.from(data?['following'] ?? []);
         return following.contains(targetUserId);
       }
       return false;

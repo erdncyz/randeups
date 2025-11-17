@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../design_system/components/buttons/primary_button.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_typography.dart';
+import '../design_system/tokens/app_spacing.dart';
+import '../design_system/tokens/app_animations.dart';
 import '../providers/theme_provider.dart';
 import '../providers/language_provider.dart';
-import '../widgets/custom_button.dart';
 
 class PreferenceSetupScreen extends StatelessWidget {
   const PreferenceSetupScreen({super.key});
@@ -23,6 +26,7 @@ class PreferenceSetupScreen extends StatelessWidget {
       builder: (context, themeProvider, languageProvider, child) {
         final isDark = themeProvider.isDarkMode;
         final isTurkish = languageProvider.currentLanguage == 'tr';
+        final colors = AppColors(isDark: isDark);
         
         return Scaffold(
           body: Container(
@@ -31,41 +35,38 @@ class PreferenceSetupScreen extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  const Color(0xFF667eea),
-                  const Color(0xFF764ba2),
-                  const Color(0xFFf093fb),
-                  const Color(0xFFf5576c),
+                  colors.primary,
+                  colors.secondary,
+                  colors.accent,
+                  colors.primaryDark,
                 ],
                 stops: const [0.0, 0.3, 0.7, 1.0],
               ),
             ),
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(24.0),
+                padding: AppSpacing.paddingXXL,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
                       isTurkish ? 'Tercihlerinizi Seçin' : 'Select Your Preferences',
-                      style: GoogleFonts.poppins(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
+                      style: AppTypography.displayMedium.copyWith(
                         color: Colors.white,
                       ),
                       textAlign: TextAlign.left,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     Text(
                       isTurkish 
                           ? 'Devam etmeden önce dil ve tema seçeneklerini belirleyin.'
                           : 'Before proceeding, determine your language and theme options.',
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
+                      style: AppTypography.bodyMedium.copyWith(
                         color: Colors.white70,
                       ),
                     ),
 
-                    const SizedBox(height: 32),
+                    const SizedBox(height: AppSpacing.xxxl),
 
                     _SettingCard(
                       title: isTurkish ? 'Tema' : 'Theme',
@@ -79,10 +80,12 @@ class PreferenceSetupScreen extends StatelessWidget {
                       trailing: Switch(
                         value: isDark,
                         onChanged: (_) => themeProvider.toggleTheme(),
+                        activeColor: Colors.white,
+                        activeTrackColor: Colors.white.withOpacity(0.5),
                       ),
                     ),
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
 
                     _SettingCard(
                       title: isTurkish ? 'Dil' : 'Language',
@@ -91,16 +94,16 @@ class PreferenceSetupScreen extends StatelessWidget {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          ChoiceChip(
-                            label: const Text('TR'),
-                            selected: languageProvider.currentLanguage == 'tr',
-                            onSelected: (_) => languageProvider.setLanguage('tr'),
+                          _LanguageChip(
+                            label: 'TR',
+                            isSelected: languageProvider.currentLanguage == 'tr',
+                            onTap: () => languageProvider.setLanguage('tr'),
                           ),
-                          const SizedBox(width: 8),
-                          ChoiceChip(
-                            label: const Text('EN'),
-                            selected: languageProvider.currentLanguage == 'en',
-                            onSelected: (_) => languageProvider.setLanguage('en'),
+                          const SizedBox(width: AppSpacing.sm),
+                          _LanguageChip(
+                            label: 'EN',
+                            isSelected: languageProvider.currentLanguage == 'en',
+                            onTap: () => languageProvider.setLanguage('en'),
                           ),
                         ],
                       ),
@@ -108,13 +111,11 @@ class PreferenceSetupScreen extends StatelessWidget {
 
                     const Spacer(),
 
-                    CustomButton(
+                    PrimaryButton(
                       text: isTurkish ? 'Devam Et' : 'Continue',
                       onPressed: () => _complete(context),
-                      backgroundColor: isDark ? Colors.white.withOpacity(0.05) : Colors.white,
-                      textColor: isDark ? Colors.white : const Color(0xFF667eea),
-                      borderColor: isDark ? Colors.white.withOpacity(0.4) : null,
                       icon: Icons.arrow_forward_rounded,
+                      width: double.infinity,
                     ),
                   ],
                 ),
@@ -143,7 +144,7 @@ class _SettingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: AppSpacing.paddingLG,
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.15),
         borderRadius: BorderRadius.circular(20),
@@ -171,23 +172,20 @@ class _SettingCard extends StatelessWidget {
             ),
             child: Center(child: leading),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                  style: AppTypography.headingSmall.copyWith(
                     color: Colors.white,
                   ),
                 ),
                 Text(
                   subtitle,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
+                  style: AppTypography.bodySmall.copyWith(
                     color: Colors.white70,
                   ),
                 ),
@@ -196,6 +194,51 @@ class _SettingCard extends StatelessWidget {
           ),
           trailing,
         ],
+      ),
+    );
+  }
+}
+
+class _LanguageChip extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _LanguageChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: AppAnimations.fast,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: isSelected 
+              ? Colors.white 
+              : Colors.white.withOpacity(0.2),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: Colors.white.withOpacity(isSelected ? 1.0 : 0.3),
+            width: 1.5,
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTypography.labelMedium.copyWith(
+            color: isSelected 
+                ? Theme.of(context).colorScheme.primary
+                : Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }

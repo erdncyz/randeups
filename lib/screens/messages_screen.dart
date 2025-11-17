@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/user_model.dart';
@@ -7,6 +6,14 @@ import '../services/auth_service.dart';
 import '../services/message_service.dart';
 import '../providers/theme_provider.dart';
 import '../providers/language_provider.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_typography.dart';
+import '../design_system/tokens/app_spacing.dart';
+import '../design_system/tokens/app_animations.dart';
+import '../design_system/components/buttons/icon_button_widget.dart';
+import '../design_system/components/cards/base_card.dart';
+import '../design_system/components/feedback/empty_state.dart';
+import '../design_system/components/inputs/text_field_widget.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -34,12 +41,12 @@ class _MessagesScreenState extends State<MessagesScreen>
     super.initState();
 
     _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 800),
+      duration: AppAnimations.fadeIn,
       vsync: this,
     );
 
     _slideController = AnimationController(
-      duration: const Duration(milliseconds: 600),
+      duration: AppAnimations.slideIn,
       vsync: this,
     );
 
@@ -48,7 +55,7 @@ class _MessagesScreenState extends State<MessagesScreen>
       end: 1.0,
     ).animate(CurvedAnimation(
       parent: _fadeController,
-      curve: Curves.easeInOut,
+      curve: AppAnimations.easeInOut,
     ));
 
     _slideAnimation = Tween<Offset>(
@@ -56,7 +63,7 @@ class _MessagesScreenState extends State<MessagesScreen>
       end: Offset.zero,
     ).animate(CurvedAnimation(
       parent: _slideController,
-      curve: Curves.easeOutCubic,
+      curve: AppAnimations.easeOut,
     ));
 
     _loadData();
@@ -90,7 +97,7 @@ class _MessagesScreenState extends State<MessagesScreen>
     }
 
     _fadeController.forward();
-    Future.delayed(const Duration(milliseconds: 200), () {
+    Future.delayed(AppAnimations.staggerDelay, () {
       _slideController.forward();
     });
   }
@@ -123,22 +130,21 @@ class _MessagesScreenState extends State<MessagesScreen>
     final themeProvider = Provider.of<ThemeProvider>(context);
     final languageProvider = Provider.of<LanguageProvider>(context);
     final isDark = themeProvider.isDarkMode;
+    final colors = AppColors(isDark: isDark);
 
     if (_isLoading) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
+        backgroundColor: colors.background,
         body: Center(
           child: CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(
-              const Color(0xFF667eea),
-            ),
+            valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
           ),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -148,38 +154,23 @@ class _MessagesScreenState extends State<MessagesScreen>
               child: FadeTransition(
                 opacity: _fadeAnimation,
                 child: Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: AppSpacing.paddingXL,
                   child: Row(
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.1)
-                              : Colors.grey.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: Icon(
-                            Icons.arrow_back_ios_rounded,
-                            color: isDark ? Colors.white : Colors.black,
-                            size: 20,
-                          ),
-                        ),
+                      IconButtonWidget(
+                        icon: Icons.arrow_back_ios_rounded,
+                        onPressed: () => Navigator.pop(context),
+                        size: 44,
                       ),
                       const Spacer(),
                       Text(
                         'Mesajlar',
-                        style: GoogleFonts.poppins(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : Colors.black,
+                        style: AppTypography.headingLarge.copyWith(
+                          color: colors.textPrimary,
                         ),
                       ),
                       const Spacer(),
-                      Container(
-                        width: 40,
-                      ),
+                      const SizedBox(width: 40),
                     ],
                   ),
                 ),
@@ -193,245 +184,188 @@ class _MessagesScreenState extends State<MessagesScreen>
                 child: FadeTransition(
                   opacity: _fadeAnimation,
                   child: _conversations.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.message_outlined,
-                                size: 64,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Henüz mesajınız yok',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 18,
-                                  color:
-                                      isDark ? Colors.white70 : Colors.black54,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Kullanıcılarla mesajlaşmaya başlayın',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 14,
-                                  color:
-                                      isDark ? Colors.white60 : Colors.black45,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
+                      ? EmptyState(
+                          icon: Icons.message_outlined,
+                          title: 'Henüz mesajınız yok',
+                          message: 'Kullanıcılarla mesajlaşmaya başlayın',
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          padding: AppSpacing.horizontalXL,
                           itemCount: _conversations.length,
+                          // Add cache extent for better scrolling performance
+                          cacheExtent: 100,
                           itemBuilder: (context, index) {
                             final conversation = _conversations[index];
                             final otherUser =
                                 _getUserById(conversation.otherUserId);
 
                             return Container(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () async {
-                                    await Navigator.pushNamed(
-                                      context,
-                                      '/chat',
-                                      arguments: {
-                                        'userId': conversation.otherUserId,
-                                        'userName': otherUser?.displayName ??
-                                            'Bilinmeyen Kullanıcı',
-                                      },
-                                    );
-                                    // Refresh conversations when returning from chat
-                                    _loadData();
-                                  },
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(16),
-                                    decoration: BoxDecoration(
-                                      color: isDark
-                                          ? Colors.white.withOpacity(0.05)
-                                          : Colors.white,
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: isDark
-                                            ? Colors.white.withOpacity(0.1)
-                                            : Colors.grey.withOpacity(0.2),
-                                      ),
-                                    ),
-                                    child: Row(
+                              margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                              child: BaseCard(
+                                padding: AppSpacing.paddingLG,
+                                onTap: () async {
+                                  await Navigator.pushNamed(
+                                    context,
+                                    '/chat',
+                                    arguments: {
+                                      'userId': conversation.otherUserId,
+                                      'userName': otherUser?.displayName ??
+                                          'Bilinmeyen Kullanıcı',
+                                    },
+                                  );
+                                  // Refresh conversations when returning from chat
+                                  _loadData();
+                                },
+                                child: Row(
+                                  children: [
+                                    // User Avatar
+                                    Stack(
                                       children: [
-                                        // User Avatar
-                                        Stack(
-                                          children: [
-                                            Container(
-                                              width: 60,
-                                              height: 60,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                gradient: LinearGradient(
-                                                  colors: [
-                                                    const Color(0xFF667eea),
-                                                    const Color(0xFF764ba2)
-                                                  ],
-                                                ),
-                                              ),
-                                              child: ClipOval(
-                                                child: otherUser?.photoURL !=
-                                                            null &&
-                                                        otherUser!.photoURL!
-                                                            .isNotEmpty
-                                                    ? CachedNetworkImage(
-                                                        imageUrl:
-                                                            otherUser.photoURL!,
-                                                        fit: BoxFit.cover,
-                                                        placeholder:
-                                                            (context, url) =>
-                                                                Icon(
-                                                          Icons.person,
-                                                          size: 30,
-                                                          color: Colors.white,
-                                                        ),
-                                                        errorWidget: (context,
-                                                                url, error) =>
+                                        Container(
+                                          width: 60,
+                                          height: 60,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            gradient: LinearGradient(
+                                              colors: [
+                                                colors.primary,
+                                                colors.secondary,
+                                              ],
+                                            ),
+                                          ),
+                                          child: ClipOval(
+                                            child: otherUser?.photoURL !=
+                                                        null &&
+                                                    otherUser!.photoURL!
+                                                        .isNotEmpty
+                                                ? CachedNetworkImage(
+                                                    imageUrl:
+                                                        otherUser.photoURL!,
+                                                    fit: BoxFit.cover,
+                                                    placeholder:
+                                                        (context, url) =>
                                                             Icon(
-                                                          Icons.person,
-                                                          size: 30,
-                                                          color: Colors.white,
-                                                        ),
-                                                      )
-                                                    : Icon(
-                                                        Icons.person,
-                                                        size: 30,
-                                                        color: Colors.white,
-                                                      ),
+                                                      Icons.person,
+                                                      size: 30,
+                                                      color: Colors.white,
+                                                    ),
+                                                    errorWidget: (context,
+                                                            url, error) =>
+                                                        Icon(
+                                                      Icons.person,
+                                                      size: 30,
+                                                      color: Colors.white,
+                                                    ),
+                                                  )
+                                                : Icon(
+                                                    Icons.person,
+                                                    size: 30,
+                                                    color: Colors.white,
+                                                  ),
+                                          ),
+                                        ),
+                                        if (conversation.unreadCount > 0)
+                                          Positioned(
+                                            right: 0,
+                                            top: 0,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.all(AppSpacing.xs),
+                                              decoration: BoxDecoration(
+                                                color: colors.error,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: Text(
+                                                conversation.unreadCount >
+                                                        99
+                                                    ? '99+'
+                                                    : conversation
+                                                        .unreadCount
+                                                        .toString(),
+                                                style: AppTypography.labelSmall.copyWith(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
                                             ),
-                                            if (conversation.unreadCount > 0)
-                                              Positioned(
-                                                right: 0,
-                                                top: 0,
-                                                child: Container(
-                                                  padding:
-                                                      const EdgeInsets.all(4),
-                                                  decoration: BoxDecoration(
-                                                    color: Colors.red,
-                                                    shape: BoxShape.circle,
+                                          ),
+                                      ],
+                                    ),
+
+                                    const SizedBox(width: AppSpacing.lg),
+
+                                    // Message Info
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  otherUser?.displayName ??
+                                                      'Bilinmeyen Kullanıcı',
+                                                  style:
+                                                      AppTypography.headingSmall.copyWith(
+                                                    color: colors.textPrimary,
                                                   ),
-                                                  child: Text(
-                                                    conversation.unreadCount >
-                                                            99
-                                                        ? '99+'
-                                                        : conversation
-                                                            .unreadCount
-                                                            .toString(),
-                                                    style: GoogleFonts.poppins(
-                                                      fontSize: 10,
-                                                      color: Colors.white,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                                  ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
-                                          ],
-                                        ),
-
-                                        const SizedBox(width: 16),
-
-                                        // Message Info
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: Text(
-                                                      otherUser?.displayName ??
-                                                          'Bilinmeyen Kullanıcı',
-                                                      style:
-                                                          GoogleFonts.poppins(
-                                                        fontSize: 16,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: isDark
-                                                            ? Colors.white
-                                                            : Colors.black,
-                                                      ),
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    _formatTimestamp(
-                                                        conversation.lastMessage
-                                                            .timestamp),
-                                                    style: GoogleFonts.poppins(
-                                                      fontSize: 12,
-                                                      color: isDark
-                                                          ? Colors.white60
-                                                          : Colors.black45,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: Text(
-                                                      conversation
-                                                          .lastMessage.content,
-                                                      style:
-                                                          GoogleFonts.poppins(
-                                                        fontSize: 14,
-                                                        color: conversation
-                                                                    .unreadCount >
-                                                                0
-                                                            ? (isDark
-                                                                ? Colors.white
-                                                                : Colors.black)
-                                                            : (isDark
-                                                                ? Colors.white70
-                                                                : Colors
-                                                                    .black54),
-                                                        fontWeight: conversation
-                                                                    .unreadCount >
-                                                                0
-                                                            ? FontWeight.w500
-                                                            : FontWeight.normal,
-                                                      ),
-                                                      maxLines: 2,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                    ),
-                                                  ),
-                                                  if (conversation.unreadCount >
-                                                      0)
-                                                    Container(
-                                                      width: 8,
-                                                      height: 8,
-                                                      decoration: BoxDecoration(
-                                                        color: const Color(
-                                                            0xFF667eea),
-                                                        shape: BoxShape.circle,
-                                                      ),
-                                                    ),
-                                                ],
+                                              Text(
+                                                _formatTimestamp(
+                                                    conversation.lastMessage
+                                                        .timestamp),
+                                                style: AppTypography.bodySmall.copyWith(
+                                                  color: colors.textTertiary,
+                                                ),
                                               ),
                                             ],
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(height: AppSpacing.xs),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  conversation
+                                                      .lastMessage.content,
+                                                  style:
+                                                      AppTypography.bodyMedium.copyWith(
+                                                    color: conversation
+                                                                .unreadCount >
+                                                            0
+                                                        ? colors.textPrimary
+                                                        : colors.textSecondary,
+                                                    fontWeight: conversation
+                                                                .unreadCount >
+                                                            0
+                                                        ? FontWeight.w500
+                                                        : FontWeight.normal,
+                                                  ),
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              if (conversation.unreadCount >
+                                                  0)
+                                                Container(
+                                                  width: 8,
+                                                  height: 8,
+                                                  margin: const EdgeInsets.only(left: AppSpacing.sm),
+                                                  decoration: BoxDecoration(
+                                                    color: colors.primary,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ),
                               ),
                             );
@@ -445,8 +379,8 @@ class _MessagesScreenState extends State<MessagesScreen>
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showNewMessageDialog,
-        backgroundColor: const Color(0xFF667eea),
-        child: Icon(
+        backgroundColor: colors.primary,
+        child: const Icon(
           Icons.edit,
           color: Colors.white,
         ),
@@ -553,11 +487,12 @@ class _NewMessageSheetState extends State<_NewMessageSheet> {
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final isDark = themeProvider.isDarkMode;
+    final colors = AppColors(isDark: isDark);
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.8,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: colors.surface,
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(24),
           topRight: Radius.circular(24),
@@ -567,35 +502,31 @@ class _NewMessageSheetState extends State<_NewMessageSheet> {
         children: [
           // Handle bar
           Container(
-            margin: const EdgeInsets.only(top: 12),
+            margin: const EdgeInsets.only(top: AppSpacing.md),
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: isDark ? Colors.white30 : Colors.black26,
+              color: colors.border,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
 
           // Header
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: AppSpacing.paddingXL,
             child: Row(
               children: [
                 Text(
                   'Yeni Mesaj',
-                  style: GoogleFonts.poppins(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : Colors.black,
+                  style: AppTypography.headingLarge.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
                 const Spacer(),
-                IconButton(
+                IconButtonWidget(
+                  icon: Icons.close,
                   onPressed: () => Navigator.pop(context),
-                  icon: Icon(
-                    Icons.close,
-                    color: isDark ? Colors.white : Colors.black,
-                  ),
+                  size: 44,
                 ),
               ],
             ),
@@ -603,112 +534,42 @@ class _NewMessageSheetState extends State<_NewMessageSheet> {
 
           // Search bar
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: TextField(
+            padding: AppSpacing.horizontalXL,
+            child: TextFieldWidget(
               controller: _searchController,
+              hint: 'Kullanıcı ara...',
+              prefixIcon: const Icon(Icons.search),
               onChanged: (value) {
                 setState(() {
                   _searchQuery = value;
                 });
               },
-              style: TextStyle(
-                color: isDark ? Colors.white : Colors.black,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Kullanıcı ara...',
-                hintStyle: TextStyle(
-                  color: isDark ? Colors.white60 : Colors.black45,
-                ),
-                prefixIcon: Icon(
-                  Icons.search,
-                  color: isDark ? Colors.white60 : Colors.black45,
-                ),
-                filled: true,
-                fillColor: isDark
-                    ? Colors.white.withOpacity(0.1)
-                    : Colors.grey.withOpacity(0.1),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
 
           // Users list
           Expanded(
             child: _filteredUsers.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.people_outline,
-                          size: 64,
-                          color: isDark ? Colors.white30 : Colors.black26,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          _searchQuery.isEmpty
-                              ? 'Takip ettiğiniz kullanıcı yok'
-                              : 'Kullanıcı bulunamadı',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white70 : Colors.black54,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _searchQuery.isEmpty
-                              ? 'Mesaj göndermek için önce kullanıcıları takip edin'
-                              : 'Farklı bir arama yapın',
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: isDark ? Colors.white60 : Colors.black45,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
+                ? EmptyState(
+                    icon: Icons.people_outline,
+                    title: _searchQuery.isEmpty
+                        ? 'Takip ettiğiniz kullanıcı yok'
+                        : 'Kullanıcı bulunamadı',
+                    message: _searchQuery.isEmpty
+                        ? 'Mesaj göndermek için önce kullanıcıları takip edin'
+                        : 'Farklı bir arama yapın',
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: AppSpacing.horizontalXL,
                     itemCount: _filteredUsers.length,
+                    // Add cache extent for better scrolling performance
+                    cacheExtent: 100,
                     itemBuilder: (context, index) {
                       final user = _filteredUsers[index];
-                      return ListTile(
-                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                        leading: CircleAvatar(
-                          radius: 25,
-                          backgroundImage:
-                              user.photoURL != null && user.photoURL!.isNotEmpty
-                                  ? CachedNetworkImageProvider(user.photoURL!)
-                                  : null,
-                          child: user.photoURL == null || user.photoURL!.isEmpty
-                              ? Icon(Icons.person)
-                              : null,
-                        ),
-                        title: Text(
-                          user.displayName,
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                        subtitle: user.bio != null && user.bio!.isNotEmpty
-                            ? Text(
-                                user.bio!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color:
-                                      isDark ? Colors.white70 : Colors.black54,
-                                ),
-                              )
-                            : null,
+                      return BaseCard(
+                        padding: AppSpacing.paddingMD,
                         onTap: () async {
                           // Navigate to chat
                           Navigator.pop(context);
@@ -721,6 +582,64 @@ class _NewMessageSheetState extends State<_NewMessageSheet> {
                             },
                           );
                         },
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 50,
+                              height: 50,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: LinearGradient(
+                                  colors: [colors.primary, colors.secondary],
+                                ),
+                              ),
+                              child: ClipOval(
+                                child: user.photoURL != null &&
+                                        user.photoURL!.isNotEmpty
+                                    ? CachedNetworkImage(
+                                        imageUrl: user.photoURL!,
+                                        fit: BoxFit.cover,
+                                        placeholder: (context, url) => const Icon(
+                                          Icons.person,
+                                          color: Colors.white,
+                                        ),
+                                        errorWidget: (context, url, error) =>
+                                            const Icon(
+                                          Icons.person,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.person,
+                                        color: Colors.white,
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    user.displayName,
+                                    style: AppTypography.headingSmall.copyWith(
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                  if (user.bio != null && user.bio!.isNotEmpty)
+                                    Text(
+                                      user.bio!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.bodySmall.copyWith(
+                                        color: colors.textSecondary,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       );
                     },
                   ),

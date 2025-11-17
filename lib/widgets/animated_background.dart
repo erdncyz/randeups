@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
+import '../design_system/tokens/app_colors.dart';
 
+/// Animated background with floating particles and waves
+/// Now uses design system colors for theme consistency
 class AnimatedBackground extends StatefulWidget {
   const AnimatedBackground({super.key});
 
@@ -51,6 +54,13 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colors = AppColors(isDark: isDark);
+    
+    // Use theme-aware colors for the animated elements
+    final accentColor = isDark ? colors.primaryLight : Colors.white;
+    
     return Stack(
       children: [
         // Large animated circles
@@ -69,8 +79,8 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        Colors.white.withOpacity(0.1),
-                        Colors.white.withOpacity(0.05),
+                        accentColor.withOpacity(0.1),
+                        accentColor.withOpacity(0.05),
                         Colors.transparent,
                       ],
                     ),
@@ -96,8 +106,8 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        Colors.white.withOpacity(0.08),
-                        Colors.white.withOpacity(0.03),
+                        accentColor.withOpacity(0.08),
+                        accentColor.withOpacity(0.03),
                         Colors.transparent,
                       ],
                     ),
@@ -123,8 +133,8 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        Colors.white.withOpacity(0.06),
-                        Colors.white.withOpacity(0.02),
+                        accentColor.withOpacity(0.06),
+                        accentColor.withOpacity(0.02),
                         Colors.transparent,
                       ],
                     ),
@@ -150,8 +160,8 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        Colors.white.withOpacity(0.04),
-                        Colors.white.withOpacity(0.01),
+                        accentColor.withOpacity(0.04),
+                        accentColor.withOpacity(0.01),
                         Colors.transparent,
                       ],
                     ),
@@ -183,10 +193,10 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
                     height: size,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.white.withOpacity(0.3 - (index % 3) * 0.1),
+                      color: accentColor.withOpacity(0.3 - (index % 3) * 0.1),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.white.withOpacity(0.2),
+                          color: accentColor.withOpacity(0.2),
                           blurRadius: 4,
                           spreadRadius: 1,
                         ),
@@ -211,7 +221,7 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
                 size: Size(MediaQuery.of(context).size.width, 100),
                 painter: WavePainter(
                   animation: _controller2,
-                  color: Colors.white.withOpacity(0.05),
+                  color: accentColor.withOpacity(0.05),
                 ),
               );
             },

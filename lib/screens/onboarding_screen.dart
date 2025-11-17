@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
-import '../widgets/custom_button.dart';
+import '../design_system/components/buttons/primary_button.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_typography.dart';
+import '../design_system/tokens/app_spacing.dart';
+import '../design_system/tokens/app_animations.dart';
 import '../providers/language_provider.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -60,7 +63,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     super.initState();
     _pageController = PageController();
     _animationController = AnimationController(
-      duration: const Duration(milliseconds: 800),
+      duration: AppAnimations.screenFade,
       vsync: this,
     );
     _fadeAnimation = Tween<double>(
@@ -106,6 +109,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Widget build(BuildContext context) {
     final languageProvider = Provider.of<LanguageProvider>(context);
     final onboardingItems = _getOnboardingItems(languageProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colors = AppColors(isDark: isDark);
     
     return Scaffold(
       body: Container(
@@ -114,10 +120,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              const Color(0xFF667eea),
-              const Color(0xFF764ba2),
-              const Color(0xFFf093fb),
-              const Color(0xFFf5576c),
+              colors.primary,
+              colors.secondary,
+              colors.accent,
+              colors.primaryDark,
             ],
             stops: const [0.0, 0.3, 0.7, 1.0],
           ),
@@ -127,15 +133,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             children: [
               // Header
               Padding(
-                padding: const EdgeInsets.all(24.0),
+                padding: AppSpacing.paddingXXL,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       'Randeups',
-                      style: GoogleFonts.poppins(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
+                      style: AppTypography.displayMedium.copyWith(
                         color: Colors.white,
                         shadows: [
                           Shadow(
@@ -147,7 +151,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.sm,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(0.2),
                         borderRadius: BorderRadius.circular(20),
@@ -158,10 +165,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       ),
                       child: Text(
                         '${_currentPage + 1}/${onboardingItems.length}',
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                        style: AppTypography.labelLarge.copyWith(
                           color: Colors.white,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -182,7 +188,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       child: SlideTransition(
                         position: _slideAnimation,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 32.0),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxxl),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -222,14 +228,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                 ),
                               ),
 
-                              const SizedBox(height: 40),
+                              const SizedBox(height: AppSpacing.huge),
 
                               // Title
                               Text(
                                 item.title,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.bold,
+                                style: AppTypography.displayLarge.copyWith(
                                   color: Colors.white,
                                   shadows: [
                                     Shadow(
@@ -242,11 +246,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                 textAlign: TextAlign.center,
                               ),
 
-                              const SizedBox(height: 24),
+                              const SizedBox(height: AppSpacing.xxl),
 
                               // Description
                               Container(
-                                padding: const EdgeInsets.all(24),
+                                padding: AppSpacing.paddingXXL,
                                 decoration: BoxDecoration(
                                   color: Colors.white.withOpacity(0.15),
                                   borderRadius: BorderRadius.circular(24),
@@ -264,8 +268,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                 ),
                                 child: Text(
                                   item.description,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 16,
+                                  style: AppTypography.bodyLarge.copyWith(
                                     color: Colors.white,
                                     height: 1.6,
                                   ),
@@ -283,7 +286,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
               // Bottom Navigation
               Padding(
-                padding: const EdgeInsets.all(32.0),
+                padding: const EdgeInsets.all(AppSpacing.xxxl),
                 child: Column(
                   children: [
                     // Page Indicators
@@ -292,8 +295,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       children: List.generate(
                         onboardingItems.length,
                         (index) => AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          duration: AppAnimations.normal,
+                          curve: AppAnimations.easeInOut,
+                          margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                           width: _currentPage == index ? 32 : 12,
                           height: 12,
                           decoration: BoxDecoration(
@@ -315,10 +319,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       ),
                     ),
 
-                    const SizedBox(height: 32),
+                    const SizedBox(height: AppSpacing.xxxl),
 
                     // Get Started Button
-                    CustomButton(
+                    PrimaryButton(
                       text: _currentPage == onboardingItems.length - 1
                           ? languageProvider.getText('get_started')
                           : languageProvider.getText('continue_button'),
@@ -327,19 +331,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           _completeOnboarding();
                         } else {
                           _pageController.nextPage(
-                            duration: const Duration(milliseconds: 500),
-                            curve: Curves.easeInOut,
+                            duration: AppAnimations.slow,
+                            curve: AppAnimations.easeInOut,
                           );
                         }
                       },
-                      backgroundColor: Colors.white,
-                      textColor: const Color(0xFF667eea),
                       icon: _currentPage == onboardingItems.length - 1
                           ? Icons.rocket_launch_rounded
                           : Icons.arrow_forward_rounded,
+                      width: double.infinity,
                     ),
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
 
                     // Skip Button
                     if (_currentPage < onboardingItems.length - 1)
@@ -347,8 +350,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         onPressed: _completeOnboarding,
                         child: Text(
                           languageProvider.getText('skip'),
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
+                          style: AppTypography.bodyLarge.copyWith(
                             color: Colors.white.withOpacity(0.8),
                             fontWeight: FontWeight.w500,
                           ),

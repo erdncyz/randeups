@@ -11,10 +11,12 @@ Modern ve kullanıcı dostu randevu yönetimi uygulaması. iOS, Android ve Web p
 - **Profil Yönetimi**: Kullanıcı profil bilgileri ve doğrulama durumu görüntüleme
 
 ### 🎨 Kullanıcı Arayüzü
-- **Modern Tasarım**: Material Design 3 prensipleri ile modern arayüz
-- **Karanlık/Aydınlık Mod**: Kullanıcı tercihine göre tema seçimi
+- **Modern Tasarım Sistemi**: Kapsamlı, tutarlı ve yeniden kullanılabilir bileşenler
+- **Karanlık/Aydınlık Mod**: Her iki temada da mükemmel çalışan tam destek
+- **Erişilebilirlik**: WCAG AA standartlarına uygun, herkes için erişilebilir
+- **Akıcı Animasyonlar**: Profesyonel geçiş animasyonları ve mikro-etkileşimler
 - **Çoklu Dil Desteği**: Türkçe ve İngilizce dil seçenekleri
-- **Animasyonlar**: Akıcı geçiş animasyonları ve etkileşimler
+- **Performans Optimizasyonu**: Hızlı ve akıcı kullanıcı deneyimi
 
 ### 📅 Randevu Yönetimi
 - **Randevu Talepleri**: Kolayca randevu talep etme
@@ -368,6 +370,13 @@ service cloud.firestore {
 lib/
 ├── config/           # Yapılandırma dosyaları
 │   └── firebase_config.dart
+├── design_system/    # Modern tasarım sistemi
+│   ├── tokens/       # Tasarım tokenleri (renkler, tipografi, spacing)
+│   ├── components/   # Yeniden kullanılabilir UI bileşenleri
+│   ├── patterns/     # Yaygın UI kalıpları
+│   ├── theme/        # Tema yapılandırması
+│   ├── transitions/  # Sayfa geçiş animasyonları
+│   └── utils/        # Erişilebilirlik ve performans araçları
 ├── models/           # Veri modelleri
 │   ├── user_model.dart
 │   ├── appointment_model.dart
@@ -396,10 +405,91 @@ lib/
 ```
 
 ### Mimari Prensipler
+- **Design System Architecture**: Token-based tasarım sistemi (Foundation → Components → Patterns → Screens)
 - **Services Layer**: Firebase işlemleri için servis katmanı
 - **Provider Pattern**: Uygulama durumu yönetimi
 - **Model-View Pattern**: Veri ve UI ayrımı
-- **Reusable Widgets**: Modüler ve yeniden kullanılabilir bileşenler
+- **Reusable Components**: Modüler ve yeniden kullanılabilir bileşenler
+- **Accessibility First**: Erişilebilirlik odaklı geliştirme
+- **Performance Optimized**: Performans için optimize edilmiş kod yapısı
+
+## 🎨 Tasarım Sistemi
+
+Randeups, modern ve tutarlı bir kullanıcı deneyimi sağlamak için kapsamlı bir tasarım sistemi kullanır.
+
+### Tasarım Sistemi Özellikleri
+
+- **Design Tokens**: Renkler, tipografi, spacing, gölgeler ve animasyonlar için merkezi token sistemi
+- **Component Library**: Butonlar, input alanları, kartlar, navigasyon ve geri bildirim bileşenleri
+- **Theme Support**: Karanlık ve aydınlık mod için tam destek
+- **Accessibility**: WCAG AA standartlarına uygun kontrast oranları ve dokunma hedefleri
+- **Performance**: Optimize edilmiş render ve animasyonlar
+- **Documentation**: Kapsamlı kullanım kılavuzları ve örnekler
+
+### Tasarım Sistemi Dokümantasyonu
+
+Detaylı tasarım sistemi dokümantasyonu için:
+
+- **[Design System README](lib/design_system/README.md)** - Genel bakış ve başlangıç kılavuzu
+- **[Component Guide](lib/design_system/COMPONENT_GUIDE.md)** - Bileşen kullanım örnekleri
+- **[Theme Customization](lib/design_system/THEME_CUSTOMIZATION.md)** - Tema özelleştirme kılavuzu
+- **[Accessibility Guide](lib/design_system/ACCESSIBILITY.md)** - Erişilebilirlik kılavuzu
+- **[Performance Guide](lib/design_system/PERFORMANCE.md)** - Performans optimizasyon kılavuzu
+
+### Hızlı Başlangıç - Tasarım Sistemi
+
+```dart
+import 'package:randeups/design_system/components/buttons/primary_button.dart';
+import 'package:randeups/design_system/components/inputs/text_field_widget.dart';
+import 'package:randeups/design_system/tokens/app_spacing.dart';
+
+// Buton kullanımı
+PrimaryButton(
+  text: 'Devam Et',
+  onPressed: () {
+    // İşlem
+  },
+)
+
+// Input alanı kullanımı
+TextFieldWidget(
+  label: 'E-posta',
+  hintText: 'E-posta adresinizi girin',
+  controller: emailController,
+)
+
+// Spacing kullanımı
+SizedBox(height: AppSpacing.lg)
+```
+
+### Tasarım Sistemi Bileşenleri
+
+#### Butonlar
+- `PrimaryButton` - Ana aksiyonlar için
+- `SecondaryButton` - İkincil aksiyonlar için
+- `IconButtonWidget` - İkon butonları
+
+#### Input Alanları
+- `TextFieldWidget` - Metin girişi
+- Şifre görünürlük toggle
+- Validasyon desteği
+
+#### Kartlar
+- `BaseCard` - Genel içerik kartı
+- `UserCard` - Kullanıcı bilgileri
+- `AppointmentCard` - Randevu bilgileri
+- `NotificationCard` - Bildirimler
+- `StatsCard` - İstatistikler
+
+#### Navigasyon
+- `AppBarWidget` - Tutarlı app bar
+- `BottomNavBar` - Alt navigasyon
+
+#### Geri Bildirim
+- `LoadingIndicator` - Yükleme göstergesi
+- `EmptyState` - Boş durum
+- `ErrorState` - Hata durumu
+- Skeleton ekranlar ve shimmer efektleri
 
 ## 🧪 Test Etme
 

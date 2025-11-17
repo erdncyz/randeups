@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/language_provider.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_typography.dart';
+import '../design_system/tokens/app_animations.dart';
+import '../design_system/tokens/app_shadows.dart';
+import '../design_system/tokens/app_spacing.dart';
 
+/// Floating settings panel with theme and language controls
+/// Migrated to use design system tokens for consistency
 class FloatingSettingsPanel extends StatefulWidget {
   const FloatingSettingsPanel({super.key});
 
@@ -25,11 +31,11 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
   void initState() {
     super.initState();
     _animationController = AnimationController(
-      duration: const Duration(milliseconds: 400),
+      duration: AppAnimations.fadeIn,
       vsync: this,
     );
     _buttonController = AnimationController(
-      duration: const Duration(milliseconds: 300),
+      duration: AppAnimations.normal,
       vsync: this,
     );
     
@@ -38,7 +44,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
       end: 1.0,
     ).animate(CurvedAnimation(
       parent: _animationController,
-      curve: Curves.elasticOut,
+      curve: AppAnimations.spring,
     ));
     
     _opacityAnimation = Tween<double>(
@@ -46,7 +52,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
       end: 1.0,
     ).animate(CurvedAnimation(
       parent: _animationController,
-      curve: Curves.easeInOut,
+      curve: AppAnimations.easeInOut,
     ));
     
     _buttonRotation = Tween<double>(
@@ -54,7 +60,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
       end: 0.5,
     ).animate(CurvedAnimation(
       parent: _buttonController,
-      curve: Curves.easeInOut,
+      curve: AppAnimations.easeInOut,
     ));
     
     _slideAnimation = Tween<Offset>(
@@ -62,7 +68,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
       end: Offset.zero,
     ).animate(CurvedAnimation(
       parent: _animationController,
-      curve: Curves.easeOutCubic,
+      curve: AppAnimations.easeOut,
     ));
   }
 
@@ -90,12 +96,14 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
   Widget build(BuildContext context) {
     return Consumer2<ThemeProvider, LanguageProvider>(
       builder: (context, themeProvider, languageProvider, child) {
-        final isDark = themeProvider.isDarkMode;
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final colors = AppColors(isDark: isDark);
         final currentLanguage = languageProvider.currentLanguage;
 
         return Positioned(
-          top: MediaQuery.of(context).padding.top + 20,
-          right: 20,
+          top: MediaQuery.of(context).padding.top + AppSpacing.xl,
+          right: AppSpacing.xl,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -113,41 +121,23 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              const Color(0xFF667eea),
-                              const Color(0xFF764ba2),
-                              const Color(0xFFf093fb),
-                              const Color(0xFFf5576c),
+                              colors.primary,
+                              colors.secondary,
+                              colors.accent,
                             ],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
                           borderRadius: BorderRadius.circular(30),
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.3),
+                            color: colors.border.withOpacity(0.3),
                             width: 2,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF667eea).withOpacity(0.4),
-                              blurRadius: 25,
-                              offset: const Offset(0, 12),
-                              spreadRadius: 3,
-                            ),
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.2),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
-                            ),
-                            BoxShadow(
-                              color: Colors.white.withOpacity(0.2),
-                              blurRadius: 2,
-                              offset: const Offset(0, -2),
-                            ),
-                          ],
+                          boxShadow: AppShadows.getShadowLG(isDark),
                         ),
                         child: Icon(
                           _isExpanded ? Icons.close : Icons.settings,
-                          color: Colors.white,
+                          color: isDark ? colors.textPrimary : Colors.white,
                           size: 26,
                         ),
                       ),
@@ -156,7 +146,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
 
               // Settings Panel
               if (_isExpanded)
@@ -168,39 +158,15 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                       opacity: _opacityAnimation,
                       child: Container(
                         width: 280,
-                        padding: const EdgeInsets.all(20),
+                        padding: AppSpacing.paddingXL,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: isDark ? [
-                              const Color(0xFF1a1a2e).withOpacity(0.98),
-                              const Color(0xFF16213e).withOpacity(0.95),
-                              const Color(0xFF0f3460).withOpacity(0.92),
-                            ] : [
-                              Colors.white.withOpacity(0.98),
-                              Colors.white.withOpacity(0.95),
-                              Colors.white.withOpacity(0.92),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
+                          color: colors.surface,
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(
-                            color: isDark ? Colors.white.withOpacity(0.25) : Colors.black.withOpacity(0.08),
+                            color: colors.border,
                             width: 1.5,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: isDark ? Colors.black.withOpacity(0.6) : Colors.black.withOpacity(0.15),
-                              blurRadius: 30,
-                              offset: const Offset(0, 15),
-                              spreadRadius: 2,
-                            ),
-                            BoxShadow(
-                              color: isDark ? Colors.white.withOpacity(0.05) : Colors.white.withOpacity(0.9),
-                              blurRadius: 2,
-                              offset: const Offset(0, -2),
-                            ),
-                          ],
+                          boxShadow: AppShadows.getShadowLG(isDark),
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -209,40 +175,38 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                             Row(
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.all(10),
+                                  padding: AppSpacing.paddingSM,
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
                                       colors: [
-                                        const Color(0xFF667eea).withOpacity(0.2),
-                                        const Color(0xFF764ba2).withOpacity(0.2),
+                                        colors.primary.withOpacity(0.2),
+                                        colors.secondary.withOpacity(0.2),
                                       ],
                                     ),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: const Color(0xFF667eea).withOpacity(0.3),
+                                      color: colors.primary.withOpacity(0.3),
                                       width: 1,
                                     ),
                                   ),
                                   child: Icon(
                                     Icons.settings,
-                                    color: const Color(0xFF667eea),
+                                    color: colors.primary,
                                     size: 20,
                                   ),
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: AppSpacing.md),
                                 Text(
                                   currentLanguage == 'tr' ? 'Ayarlar' : 'Settings',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark ? Colors.white : Colors.black87,
+                                  style: AppTypography.headingMedium.copyWith(
+                                    color: colors.textPrimary,
                                     decoration: TextDecoration.none,
                                   ),
                                 ),
                               ],
                             ),
 
-                            const SizedBox(height: 20),
+                            const SizedBox(height: AppSpacing.xl),
 
                             // Theme Toggle
                             _buildLuxurySettingItem(
@@ -253,11 +217,12 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                                 themeProvider.toggleTheme();
                                 _togglePanel(); // Close panel after theme change
                               },
+                              colors: colors,
                               isDark: isDark,
                               isActive: true,
                             ),
 
-                            const SizedBox(height: 16),
+                            const SizedBox(height: AppSpacing.lg),
 
                             // Language Toggle
                             _buildLuxurySettingItem(
@@ -268,6 +233,7 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
                                 await languageProvider.toggleLanguage();
                                 _togglePanel(); // Close panel after language change
                               },
+                              colors: colors,
                               isDark: isDark,
                               isActive: true,
                             ),
@@ -289,90 +255,65 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    required AppColors colors,
     required bool isDark,
     required bool isActive,
   }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: AppSpacing.paddingLG,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              isDark ? Colors.white.withOpacity(0.12) : Colors.black.withOpacity(0.03),
-              isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.01),
-              isDark ? Colors.white.withOpacity(0.05) : Colors.transparent,
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: colors.surfaceVariant,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isDark ? Colors.white.withOpacity(0.15) : Colors.black.withOpacity(0.06),
+            color: colors.border,
             width: 1.5,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: isDark ? Colors.black.withOpacity(0.1) : Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          boxShadow: AppShadows.getShadowSM(isDark),
         ),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: AppSpacing.paddingMD,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    const Color(0xFF667eea).withOpacity(0.25),
-                    const Color(0xFF764ba2).withOpacity(0.25),
-                    const Color(0xFFf093fb).withOpacity(0.15),
+                    colors.primary.withOpacity(0.25),
+                    colors.secondary.withOpacity(0.25),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: const Color(0xFF667eea).withOpacity(0.4),
+                  color: colors.primary.withOpacity(0.4),
                   width: 1.5,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF667eea).withOpacity(0.2),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
               child: Icon(
                 icon,
-                color: const Color(0xFF667eea),
+                color: colors.primary,
                 size: 24,
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpacing.lg),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : Colors.black87,
+                    style: AppTypography.headingSmall.copyWith(
+                      color: colors.textPrimary,
                       decoration: TextDecoration.none,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     subtitle,
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: isDark ? Colors.white70 : Colors.black54,
-                      fontWeight: FontWeight.w400,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: colors.textSecondary,
                       decoration: TextDecoration.none,
                     ),
                   ),
@@ -380,23 +321,23 @@ class _FloatingSettingsPanelState extends State<FloatingSettingsPanel>
               ),
             ),
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: AppSpacing.paddingSM,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    const Color(0xFF667eea).withOpacity(0.2),
-                    const Color(0xFF667eea).withOpacity(0.1),
+                    colors.primary.withOpacity(0.2),
+                    colors.primary.withOpacity(0.1),
                   ],
                 ),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: const Color(0xFF667eea).withOpacity(0.3),
+                  color: colors.primary.withOpacity(0.3),
                   width: 1,
                 ),
               ),
               child: Icon(
                 Icons.arrow_forward_ios_rounded,
-                color: const Color(0xFF667eea),
+                color: colors.primary,
                 size: 16,
               ),
             ),

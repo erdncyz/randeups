@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../providers/theme_provider.dart';
 import '../providers/language_provider.dart';
-import '../widgets/custom_button.dart';
 import '../services/auth_service.dart';
 import '../models/user_model.dart';
+import '../design_system/patterns/screen_wrapper.dart';
+import '../design_system/components/navigation/app_bar_widget.dart';
+import '../design_system/components/cards/base_card.dart';
+import '../design_system/components/buttons/primary_button.dart';
+import '../design_system/tokens/app_spacing.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_typography.dart';
+import '../design_system/tokens/app_animations.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -144,87 +151,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final languageProvider = Provider.of<LanguageProvider>(context);
-    final isDark = themeProvider.isDarkMode;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colors = AppColors(isDark: isDark);
     
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
-      appBar: AppBar(
-        backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: Icon(
-            Icons.arrow_back_ios_rounded,
-            color: isDark ? Colors.white : Colors.black,
-          ),
-        ),
-        title: Text(
-          'Ayarlar',
-          style: GoogleFonts.poppins(
-            color: isDark ? Colors.white : Colors.black,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+      appBar: AppBarWidget(
+        title: 'Ayarlar',
+        showBackButton: true,
         centerTitle: true,
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            children: [
+      body: ScreenWrapper(
+        child: Column(
+          children: [
               // Profile Section
               if (_currentUser != null)
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: isDark 
-                        ? Colors.white.withOpacity(0.05)
-                        : Colors.grey.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isDark 
-                          ? Colors.white.withOpacity(0.1)
-                          : Colors.grey.withOpacity(0.2),
-                    ),
-                  ),
+                BaseCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
-                            radius: 30,
-                            backgroundColor: const Color(0xFF667eea).withOpacity(0.1),
-                            backgroundImage: _currentUser!.photoURL != null
-                                ? NetworkImage(_currentUser!.photoURL!)
-                                : null,
-                            child: _currentUser!.photoURL == null
-                                ? Icon(
+                          _currentUser!.photoURL != null
+                              ? CircleAvatar(
+                                  radius: 30,
+                                  backgroundColor: colors.primary.withValues(alpha: 0.1),
+                                  child: ClipOval(
+                                    child: CachedNetworkImage(
+                                      imageUrl: _currentUser!.photoURL!,
+                                      width: 60,
+                                      height: 60,
+                                      fit: BoxFit.cover,
+                                      placeholder: (context, url) => Center(
+                                        child: SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+                                          ),
+                                        ),
+                                      ),
+                                      errorWidget: (context, url, error) => Icon(
+                                        Icons.person_rounded,
+                                        size: 30,
+                                        color: colors.primary,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : CircleAvatar(
+                                  radius: 30,
+                                  backgroundColor: colors.primary.withValues(alpha: 0.1),
+                                  child: Icon(
                                     Icons.person_rounded,
                                     size: 30,
-                                    color: const Color(0xFF667eea),
-                                  )
-                                : null,
-                          ),
-                          const SizedBox(width: 16),
+                                    color: colors.primary,
+                                  ),
+                                ),
+                          const SizedBox(width: AppSpacing.lg),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   _currentUser!.displayName,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark ? Colors.white : Colors.black,
+                                  style: AppTypography.headingMedium.copyWith(
+                                    color: colors.textPrimary,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: AppSpacing.xs),
                                 Text(
                                   _currentUser!.email,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    color: isDark ? Colors.white70 : Colors.black54,
+                                  style: AppTypography.bodyMedium.copyWith(
+                                    color: colors.textSecondary,
                                   ),
                                 ),
                               ],
@@ -233,35 +233,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                       
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.xl),
                       
                       // Profile Edit Button
-                      CustomButton(
+                      PrimaryButton(
                         text: 'Profili Düzenle',
                         onPressed: () {
                           Navigator.pushNamed(context, '/edit-profile');
                         },
-                        backgroundColor: const Color(0xFF667eea),
-                        textColor: Colors.white,
                         icon: Icons.edit,
-                        height: 45,
-                        borderRadius: 12,
+                        height: 48,
                       ),
                       
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.xl),
                       
                       // Email Verification Status
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: EdgeInsets.all(AppSpacing.lg),
                         decoration: BoxDecoration(
                           color: _isEmailVerified
-                              ? Colors.green.withOpacity(0.1)
-                              : Colors.orange.withOpacity(0.1),
+                              ? colors.success.withValues(alpha: 0.1)
+                              : colors.warning.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: _isEmailVerified
-                                ? Colors.green.withOpacity(0.3)
-                                : Colors.orange.withOpacity(0.3),
+                                ? colors.success.withValues(alpha: 0.3)
+                                : colors.warning.withValues(alpha: 0.3),
                           ),
                         ),
                         child: Row(
@@ -270,10 +267,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               _isEmailVerified
                                   ? Icons.verified_rounded
                                   : Icons.warning_rounded,
-                              color: _isEmailVerified ? Colors.green : Colors.orange,
+                              color: _isEmailVerified ? colors.success : colors.warning,
                               size: 24,
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: AppSpacing.md),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,20 +279,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     _isEmailVerified
                                         ? languageProvider.getText('email_verified')
                                         : languageProvider.getText('email_not_verified'),
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 14,
+                                    style: AppTypography.bodyLarge.copyWith(
                                       fontWeight: FontWeight.w600,
-                                      color: isDark ? Colors.white : Colors.black,
+                                      color: colors.textPrimary,
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: AppSpacing.xs),
                                   Text(
                                     _isEmailVerified
                                         ? languageProvider.getText('email_verified_desc')
                                         : languageProvider.getText('email_not_verified_desc'),
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      color: isDark ? Colors.white70 : Colors.black54,
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: colors.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -306,31 +301,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       
                       if (!_isEmailVerified) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.lg),
                         Row(
                           children: [
                             Expanded(
-                              child: CustomButton(
+                              child: PrimaryButton(
                                 text: languageProvider.getText('resend_verification'),
                                 onPressed: _isLoading ? null : () => _resendVerificationEmail(),
-                                backgroundColor: Colors.orange,
-                                textColor: Colors.white,
                                 icon: Icons.email_outlined,
-                                height: 40,
-                                borderRadius: 12,
+                                height: 44,
                                 isLoading: _isLoading,
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: AppSpacing.md),
                             Expanded(
-                              child: CustomButton(
+                              child: PrimaryButton(
                                 text: languageProvider.getText('check_email'),
                                 onPressed: _isLoading ? null : () => _checkEmailVerification(),
-                                backgroundColor: const Color(0xFF667eea),
-                                textColor: Colors.white,
                                 icon: Icons.refresh_rounded,
-                                height: 40,
-                                borderRadius: 12,
+                                height: 44,
                                 isLoading: _isLoading,
                               ),
                             ),
@@ -341,22 +330,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               
-              if (_currentUser != null) const SizedBox(height: 24),
+              if (_currentUser != null) const SizedBox(height: AppSpacing.xxl),
               
               // Language Section
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: isDark 
-                      ? Colors.white.withOpacity(0.05)
-                      : Colors.grey.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isDark 
-                        ? Colors.white.withOpacity(0.1)
-                        : Colors.grey.withOpacity(0.2),
-                  ),
-                ),
+              BaseCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -364,22 +341,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Icon(
                           Icons.language_rounded,
-                          color: const Color(0xFF667eea),
+                          color: colors.primary,
                           size: 24,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         Text(
                           languageProvider.getText('select_language'),
-                          style: GoogleFonts.poppins(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : Colors.black,
+                          style: AppTypography.headingMedium.copyWith(
+                            color: colors.textPrimary,
                           ),
                         ),
                       ],
                     ),
                     
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpacing.xl),
                     
                     // System Language Option
                     _buildLanguageOption(
@@ -390,11 +365,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () {
                         languageProvider.setUseSystemLanguage(true);
                       },
-                      isDark: isDark,
+                      colors: colors,
                       fullWidth: true,
                     ),
                     
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     
                     Row(
                       children: [
@@ -408,10 +383,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               languageProvider.setUseSystemLanguage(false);
                               languageProvider.setLanguage('tr');
                             },
-                            isDark: isDark,
+                            colors: colors,
                           ),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: AppSpacing.lg),
                         Expanded(
                           child: _buildLanguageOption(
                             language: 'en',
@@ -422,7 +397,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               languageProvider.setUseSystemLanguage(false);
                               languageProvider.setLanguage('en');
                             },
-                            isDark: isDark,
+                            colors: colors,
                           ),
                         ),
                       ],
@@ -431,22 +406,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xxl),
               
               // Theme Section
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: isDark 
-                      ? Colors.white.withOpacity(0.05)
-                      : Colors.grey.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isDark 
-                        ? Colors.white.withOpacity(0.1)
-                        : Colors.grey.withOpacity(0.2),
-                  ),
-                ),
+              BaseCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -454,22 +417,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Icon(
                           Icons.palette_rounded,
-                          color: const Color(0xFF667eea),
+                          color: colors.primary,
                           size: 24,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         Text(
                           languageProvider.getText('select_theme'),
-                          style: GoogleFonts.poppins(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : Colors.black,
+                          style: AppTypography.headingMedium.copyWith(
+                            color: colors.textPrimary,
                           ),
                         ),
                       ],
                     ),
                     
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpacing.xl),
                     
                     // System Theme Option
                     _buildThemeOption(
@@ -479,11 +440,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () {
                         themeProvider.setUseSystemTheme(true);
                       },
-                      isDark: isDark,
+                      colors: colors,
                       fullWidth: true,
                     ),
                     
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     
                     Row(
                       children: [
@@ -496,10 +457,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               themeProvider.setUseSystemTheme(false);
                               if (isDark) themeProvider.toggleTheme();
                             },
-                            isDark: isDark,
+                            colors: colors,
                           ),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: AppSpacing.lg),
                         Expanded(
                           child: _buildThemeOption(
                             icon: Icons.dark_mode_rounded,
@@ -509,7 +470,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               themeProvider.setUseSystemTheme(false);
                               if (!isDark) themeProvider.toggleTheme();
                             },
-                            isDark: isDark,
+                            colors: colors,
                           ),
                         ),
                       ],
@@ -518,22 +479,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xxl),
               
               // Other Settings
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: isDark 
-                      ? Colors.white.withOpacity(0.05)
-                      : Colors.grey.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isDark 
-                        ? Colors.white.withOpacity(0.1)
-                        : Colors.grey.withOpacity(0.2),
-                  ),
-                ),
+              BaseCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -541,22 +490,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Icon(
                           Icons.settings_rounded,
-                          color: const Color(0xFF667eea),
+                          color: colors.primary,
                           size: 24,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         Text(
                           'Diğer Ayarlar',
-                          style: GoogleFonts.poppins(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : Colors.black,
+                          style: AppTypography.headingMedium.copyWith(
+                            color: colors.textPrimary,
                           ),
                         ),
                       ],
                     ),
                     
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpacing.xl),
                     
                     _buildSettingItem(
                       icon: Icons.notifications_rounded,
@@ -565,10 +512,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () {
                         // Navigate to notifications settings
                       },
-                      isDark: isDark,
+                      colors: colors,
                     ),
                     
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     
                     _buildSettingItem(
                       icon: Icons.security_rounded,
@@ -577,10 +524,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () {
                         // Navigate to privacy settings
                       },
-                      isDark: isDark,
+                      colors: colors,
                     ),
                     
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     
                     _buildSettingItem(
                       icon: Icons.help_rounded,
@@ -589,10 +536,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () {
                         // Navigate to help screen
                       },
-                      isDark: isDark,
+                      colors: colors,
                     ),
                     
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     
                     _buildSettingItem(
                       icon: Icons.info_rounded,
@@ -601,16 +548,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () {
                         // Navigate to about screen
                       },
-                      isDark: isDark,
+                      colors: colors,
                     ),
                   ],
                 ),
               ),
               
-              const SizedBox(height: 40),
+              const SizedBox(height: AppSpacing.huge),
               
               // Logout Button
-              CustomButton(
+              PrimaryButton(
                 text: 'Çıkış Yap',
                 onPressed: () async {
                   try {
@@ -623,7 +570,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(e.toString().replaceAll('Exception: ', '')),
-                          backgroundColor: Colors.red,
+                          backgroundColor: colors.error,
                           behavior: SnackBarBehavior.floating,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -633,18 +580,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     }
                   }
                 },
-                backgroundColor: Colors.red,
-                textColor: Colors.white,
                 icon: Icons.logout_rounded,
-                height: 56,
-                borderRadius: 16,
+                width: double.infinity,
               ),
               
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -654,65 +597,64 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String name,
     required bool isSelected,
     required VoidCallback onTap,
-    required bool isDark,
+    required AppColors colors,
     bool fullWidth = false,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isSelected 
-              ? const Color(0xFF667eea).withOpacity(0.1)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
+    return AnimatedContainer(
+      duration: AppAnimations.fast,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
             color: isSelected 
-                ? const Color(0xFF667eea)
-                : isDark 
-                    ? Colors.white.withOpacity(0.1)
-                    : Colors.grey.withOpacity(0.2),
-            width: isSelected ? 2 : 1,
+                ? colors.primary.withValues(alpha: 0.1)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSelected 
+                  ? colors.primary
+                  : colors.border,
+              width: isSelected ? 2 : 1,
+            ),
           ),
+          child: fullWidth
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      flag,
+                      style: const TextStyle(fontSize: 24),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Text(
+                      name,
+                      style: AppTypography.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: colors.textPrimary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    Text(
+                      flag,
+                      style: const TextStyle(fontSize: 32),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      name,
+                      style: AppTypography.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: colors.textPrimary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
         ),
-        child: fullWidth
-            ? Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    flag,
-                    style: const TextStyle(fontSize: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    name,
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white : Colors.black,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              )
-            : Column(
-                children: [
-                  Text(
-                    flag,
-                    style: const TextStyle(fontSize: 32),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    name,
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white : Colors.black,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
       ),
     );
   }
@@ -722,71 +664,70 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String name,
     required bool isSelected,
     required VoidCallback onTap,
-    required bool isDark,
+    required AppColors colors,
     bool fullWidth = false,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isSelected 
-              ? const Color(0xFF667eea).withOpacity(0.1)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
+    return AnimatedContainer(
+      duration: AppAnimations.fast,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
             color: isSelected 
-                ? const Color(0xFF667eea)
-                : isDark 
-                    ? Colors.white.withOpacity(0.1)
-                    : Colors.grey.withOpacity(0.2),
-            width: isSelected ? 2 : 1,
+                ? colors.primary.withValues(alpha: 0.1)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSelected 
+                  ? colors.primary
+                  : colors.border,
+              width: isSelected ? 2 : 1,
+            ),
           ),
+          child: fullWidth
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 24,
+                      color: isSelected 
+                          ? colors.primary
+                          : colors.textSecondary,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Text(
+                      name,
+                      style: AppTypography.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: colors.textPrimary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 32,
+                      color: isSelected 
+                          ? colors.primary
+                          : colors.textSecondary,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      name,
+                      style: AppTypography.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: colors.textPrimary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
         ),
-        child: fullWidth
-            ? Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    icon,
-                    size: 24,
-                    color: isSelected 
-                        ? const Color(0xFF667eea)
-                        : isDark ? Colors.white70 : Colors.black54,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    name,
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white : Colors.black,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              )
-            : Column(
-                children: [
-                  Icon(
-                    icon,
-                    size: 32,
-                    color: isSelected 
-                        ? const Color(0xFF667eea)
-                        : isDark ? Colors.white70 : Colors.black54,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    name,
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white : Colors.black,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
       ),
     );
   }
@@ -796,21 +737,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String title,
     required String subtitle,
     required VoidCallback onTap,
-    required bool isDark,
+    required AppColors colors,
   }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
-          color: isDark 
-              ? Colors.white.withOpacity(0.05)
-              : Colors.grey.withOpacity(0.05),
+          color: colors.surfaceVariant,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isDark 
-                ? Colors.white.withOpacity(0.1)
-                : Colors.grey.withOpacity(0.2),
+            color: colors.border,
           ),
         ),
         child: Row(
@@ -819,17 +756,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFF667eea).withOpacity(0.1),
+                color: colors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
                 icon,
                 size: 20,
-                color: const Color(0xFF667eea),
+                color: colors.primary,
               ),
             ),
             
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpacing.lg),
             
             Expanded(
               child: Column(
@@ -837,22 +774,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
+                    style: AppTypography.bodyLarge.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : Colors.black,
-                      decoration: TextDecoration.none,
+                      color: colors.textPrimary,
                     ),
                   ),
                   
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   
                   Text(
                     subtitle,
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: isDark ? Colors.white70 : Colors.black54,
-                      decoration: TextDecoration.none,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: colors.textSecondary,
                     ),
                   ),
                 ],
@@ -862,7 +795,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Icon(
               Icons.arrow_forward_ios_rounded,
               size: 16,
-              color: isDark ? Colors.white70 : Colors.black54,
+              color: colors.textSecondary,
             ),
           ],
         ),

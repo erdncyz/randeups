@@ -17,9 +17,9 @@ import 'screens/edit_profile_screen.dart';
 import 'screens/discover_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/create_appointment_screen.dart';
-import 'screens/appointments_screen.dart';
 import 'screens/messages_screen.dart';
 import 'screens/chat_screen.dart';
+import 'screens/appointments_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/appointment_settings_screen.dart';
@@ -27,6 +27,7 @@ import 'screens/followers_following_screen.dart';
 import 'services/auth_service.dart';
 import 'widgets/auth_wrapper.dart';
 import 'widgets/page_with_floating_settings.dart';
+import 'design_system/transitions/page_transitions.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -96,16 +97,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             theme: themeProvider.lightTheme.copyWith(
               pageTransitionsTheme: const PageTransitionsTheme(
                 builders: {
-                  TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-                  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.android: CustomPageTransitionsBuilder(),
+                  TargetPlatform.iOS: CustomPageTransitionsBuilder(),
+                  TargetPlatform.linux: CustomPageTransitionsBuilder(),
+                  TargetPlatform.macOS: CustomPageTransitionsBuilder(),
+                  TargetPlatform.windows: CustomPageTransitionsBuilder(),
                 },
               ),
             ),
             darkTheme: themeProvider.darkTheme.copyWith(
               pageTransitionsTheme: const PageTransitionsTheme(
                 builders: {
-                  TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-                  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.android: CustomPageTransitionsBuilder(),
+                  TargetPlatform.iOS: CustomPageTransitionsBuilder(),
+                  TargetPlatform.linux: CustomPageTransitionsBuilder(),
+                  TargetPlatform.macOS: CustomPageTransitionsBuilder(),
+                  TargetPlatform.windows: CustomPageTransitionsBuilder(),
                 },
               ),
             ),
@@ -176,8 +183,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             onGenerateRoute: (settings) {
               // Backward compatibility: map legacy '/main' to '/home'
               if (settings.name == '/main') {
-                return MaterialPageRoute(
-                  builder: (context) => const PageWithFloatingSettings(
+                return SlidePageTransition(
+                  page: const PageWithFloatingSettings(
                     child: HomeScreen(),
                   ),
                   settings: const RouteSettings(name: '/home'),
@@ -190,8 +197,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     'Profile route called with arguments: ${settings.arguments}');
                 final String? userId = settings.arguments as String?;
                 print('Navigating to profile with userId: $userId');
-                return MaterialPageRoute(
-                  builder: (context) => PageWithFloatingSettings(
+                return SlidePageTransition(
+                  page: PageWithFloatingSettings(
                     showFloatingSettings: false,
                     child: ProfileScreen(userId: userId),
                   ),
@@ -204,8 +211,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 final args = settings.arguments as Map<String, dynamic>;
                 final userId = args['userId'] as String;
                 final userName = args['userName'] as String;
-                return MaterialPageRoute(
-                  builder: (context) => PageWithFloatingSettings(
+                return SlidePageTransition(
+                  page: PageWithFloatingSettings(
                     showFloatingSettings: false,
                     child: ChatScreen(userId: userId, userName: userName),
                   ),
@@ -219,8 +226,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 final args = settings.arguments as Map<String, dynamic>;
                 final userId = args['userId'] as String;
                 final initialTab = args['initialTab'] as int? ?? 0;
-                return MaterialPageRoute(
-                  builder: (context) => PageWithFloatingSettings(
+                return SlidePageTransition(
+                  page: PageWithFloatingSettings(
                     showFloatingSettings: false,
                     child: FollowersFollowingScreen(
                       userId: userId,
@@ -231,10 +238,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 );
               }
 
-              // Handle appointments route - always create new instance to ensure refresh
+              // Handle appointments route
               if (settings.name == '/appointments') {
-                return MaterialPageRoute(
-                  builder: (context) => const PageWithFloatingSettings(
+                return SlidePageTransition(
+                  page: PageWithFloatingSettings(
                     showFloatingSettings: false,
                     child: AppointmentsScreen(),
                   ),
@@ -244,8 +251,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
               return null;
             },
-            onUnknownRoute: (settings) => MaterialPageRoute(
-              builder: (context) => const PageWithFloatingSettings(
+            onUnknownRoute: (settings) => SlidePageTransition(
+              page: const PageWithFloatingSettings(
                 child: HomeScreen(),
               ),
               settings: const RouteSettings(name: '/home'),

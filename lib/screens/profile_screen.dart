@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:async';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
-import '../providers/theme_provider.dart';
-import '../providers/language_provider.dart';
-import '../widgets/custom_button.dart';
+import '../design_system/patterns/screen_wrapper.dart';
+import '../design_system/components/cards/base_card.dart';
+import '../design_system/components/buttons/primary_button.dart';
+import '../design_system/components/buttons/secondary_button.dart';
+import '../design_system/tokens/app_colors.dart';
+import '../design_system/tokens/app_typography.dart';
+import '../design_system/tokens/app_spacing.dart';
+import '../design_system/tokens/app_animations.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? userId; // null ise kendi profilimiz
@@ -43,12 +46,12 @@ class _ProfileScreenState extends State<ProfileScreen>
     _isOwnProfile = widget.userId == null;
 
     _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 800),
+      duration: AppAnimations.screenFade,
       vsync: this,
     );
 
     _slideController = AnimationController(
-      duration: const Duration(milliseconds: 600),
+      duration: AppAnimations.screenSlide,
       vsync: this,
     );
 
@@ -110,7 +113,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
 
     _fadeController.forward();
-    Future.delayed(const Duration(milliseconds: 200), () {
+    Future.delayed(AppAnimations.staggerDelay, () {
       _slideController.forward();
     });
   }
@@ -238,76 +241,57 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context);
-    final languageProvider = Provider.of<LanguageProvider>(context);
-    final isDark = themeProvider.isDarkMode;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colors = AppColors(isDark: isDark);
 
     if (_isLoading) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
-        body: Center(
-          child: CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(
-              const Color(0xFF667eea),
-            ),
-          ),
+        body: ScreenWrapper(
+          isLoading: true,
+          loadingMessage: 'Loading profile...',
+          child: const SizedBox.shrink(),
         ),
       );
     }
 
     if (_user == null) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.person_off,
-                size: 64,
-                color: isDark ? Colors.white70 : Colors.black54,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Kullanıcı bulunamadı',
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  color: isDark ? Colors.white70 : Colors.black54,
-                ),
-              ),
-            ],
-          ),
+        body: ScreenWrapper(
+          hasError: true,
+          errorTitle: 'User Not Found',
+          errorMessage: 'The user profile could not be found.',
+          onRetry: () => Navigator.pop(context),
+          child: const SizedBox.shrink(),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              // Header with back button and edit button
-              SlideTransition(
+      body: ScreenWrapper(
+        scrollable: true,
+        applyPadding: false,
+        child: Column(
+          children: [
+            // Header with back button and edit button
+            SlideTransition(
                 position: _slideAnimation,
                 child: FadeTransition(
                   opacity: _fadeAnimation,
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xxl),
                     child: Row(
                       children: [
                         Container(
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withOpacity(0.1)
-                                : Colors.grey.withOpacity(0.1),
+                            color: colors.surfaceVariant,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: IconButton(
                             onPressed: () => Navigator.pop(context),
                             icon: Icon(
                               Icons.arrow_back_ios_rounded,
-                              color: isDark ? Colors.white : Colors.black,
+                              color: colors.textPrimary,
                               size: 20,
                             ),
                           ),
@@ -316,9 +300,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         if (_isOwnProfile)
                           Container(
                             decoration: BoxDecoration(
-                              color: isDark
-                                  ? Colors.white.withOpacity(0.1)
-                                  : Colors.grey.withOpacity(0.1),
+                              color: colors.surfaceVariant,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: IconButton(
@@ -327,7 +309,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                               },
                               icon: Icon(
                                 Icons.edit_rounded,
-                                color: isDark ? Colors.white : Colors.black,
+                                color: colors.textPrimary,
                                 size: 20,
                               ),
                             ),
@@ -338,13 +320,13 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
               ),
 
-              // Profile Photo and Basic Info
-              SlideTransition(
+            // Profile Photo and Basic Info
+            SlideTransition(
                 position: _slideAnimation,
                 child: FadeTransition(
                   opacity: _fadeAnimation,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
                     child: Column(
                       children: [
                         // Profile Photo
@@ -358,18 +340,13 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   gradient: LinearGradient(
-                                    colors: [
-                                      const Color(0xFF667eea),
-                                      const Color(0xFF764ba2)
-                                    ],
+                                    colors: [colors.primary, colors.secondary],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: isDark
-                                          ? Colors.black.withOpacity(0.3)
-                                          : Colors.black.withOpacity(0.1),
+                                      color: colors.primary.withValues(alpha: 0.3),
                                       blurRadius: 20,
                                       offset: const Offset(0, 10),
                                     ),
@@ -383,11 +360,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                                           fit: BoxFit.cover,
                                           placeholder: (context, url) =>
                                               Container(
-                                            color: Colors.grey.withOpacity(0.3),
+                                            color: colors.surfaceVariant,
                                             child: Icon(
                                               Icons.person,
                                               size: 60,
-                                              color: Colors.white,
+                                              color: colors.textTertiary,
                                             ),
                                           ),
                                           errorWidget: (context, url, error) =>
@@ -413,30 +390,24 @@ class _ProfileScreenState extends State<ProfileScreen>
                                     height: 36,
                                     decoration: BoxDecoration(
                                       gradient: LinearGradient(
-                                        colors: [
-                                          const Color(0xFF4ecdc4),
-                                          const Color(0xFF44a08d)
-                                        ],
+                                        colors: [colors.accent, colors.secondary],
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
                                       ),
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                        color: isDark
-                                            ? const Color(0xFF121212)
-                                            : Colors.white,
+                                        color: colors.background,
                                         width: 3,
                                       ),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(0xFF4ecdc4)
-                                              .withOpacity(0.4),
+                                          color: colors.accent.withValues(alpha: 0.4),
                                           blurRadius: 8,
                                           offset: const Offset(0, 2),
                                         ),
                                       ],
                                     ),
-                                    child: Icon(
+                                    child: const Icon(
                                       Icons.add,
                                       color: Colors.white,
                                       size: 20,
@@ -447,7 +418,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           ),
                         ),
 
-                        const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.xl),
 
                         // Name and Verification Status
                         Row(
@@ -455,21 +426,19 @@ class _ProfileScreenState extends State<ProfileScreen>
                           children: [
                             Text(
                               _user!.displayName,
-                              style: GoogleFonts.poppins(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : Colors.black,
+                              style: AppTypography.displayMedium.copyWith(
+                                color: colors.textPrimary,
                               ),
                             ),
                             if (_user!.emailVerified)
                               Container(
-                                margin: const EdgeInsets.only(left: 8),
-                                padding: const EdgeInsets.all(4),
+                                margin: const EdgeInsets.only(left: AppSpacing.sm),
+                                padding: const EdgeInsets.all(AppSpacing.xs),
                                 decoration: BoxDecoration(
-                                  color: Colors.green,
+                                  color: colors.success,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: Icon(
+                                child: const Icon(
                                   Icons.verified,
                                   color: Colors.white,
                                   size: 16,
@@ -478,58 +447,46 @@ class _ProfileScreenState extends State<ProfileScreen>
                           ],
                         ),
 
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
 
                         // Email
                         Text(
                           _user!.email,
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            color: isDark ? Colors.white70 : Colors.black54,
+                          style: AppTypography.bodyLarge.copyWith(
+                            color: colors.textSecondary,
                           ),
                         ),
 
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.xxl),
 
                         // Follow/Unfollow Button
-                        if (!_isOwnProfile) _buildFollowButton(isDark),
+                        if (!_isOwnProfile) _buildFollowButton(colors),
 
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.xxl),
 
                         // Stats Row
-                        Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withOpacity(0.05)
-                                : Colors.grey.withOpacity(0.05),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isDark
-                                  ? Colors.white.withOpacity(0.1)
-                                  : Colors.grey.withOpacity(0.2),
-                            ),
-                          ),
+                        BaseCard(
+                          padding: const EdgeInsets.all(AppSpacing.xl),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
                               _buildStatItem(
-                                'Takipçi',
+                                'Followers',
                                 _user!.followers.length.toString(),
                                 Icons.people,
-                                isDark,
+                                colors,
                               ),
                               _buildStatItem(
-                                'Takip',
+                                'Following',
                                 _user!.following.length.toString(),
                                 Icons.person_add,
-                                isDark,
+                                colors,
                               ),
                               _buildStatItem(
-                                'Randevu',
+                                'Appointments',
                                 '0', // TODO: Add appointment count
                                 Icons.calendar_today,
-                                isDark,
+                                colors,
                               ),
                             ],
                           ),
@@ -540,303 +497,247 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
               ),
 
-              const SizedBox(height: 30),
+              const SizedBox(height: AppSpacing.xxxl),
 
-              // Bio Section
-              if (_user!.bio != null && _user!.bio!.isNotEmpty)
-                SlideTransition(
+            // Bio Section
+            if (_user!.bio != null && _user!.bio!.isNotEmpty)
+              SlideTransition(
                   position: _slideAnimation,
                   child: FadeTransition(
                     opacity: _fadeAnimation,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 24),
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withOpacity(0.05)
-                            : Colors.grey.withOpacity(0.05),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.1)
-                              : Colors.grey.withOpacity(0.2),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.info_outline,
-                                color: const Color(0xFF667eea),
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Hakkında',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : Colors.black,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+                      child: BaseCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.info_outline,
+                                  color: colors.primary,
+                                  size: 20,
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _user!.bio!,
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              color: isDark ? Colors.white70 : Colors.black54,
-                              height: 1.5,
+                                const SizedBox(width: AppSpacing.sm),
+                                Text(
+                                  'About',
+                                  style: AppTypography.headingMedium.copyWith(
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: AppSpacing.md),
+                            Text(
+                              _user!.bio!,
+                              style: AppTypography.bodyMedium.copyWith(
+                                color: colors.textSecondary,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
 
-              const SizedBox(height: 20),
+            if (_user!.bio != null && _user!.bio!.isNotEmpty)
+              const SizedBox(height: AppSpacing.xl),
 
-              // Interests Section
-              if (_user!.interests.isNotEmpty)
-                SlideTransition(
+            // Interests Section
+            if (_user!.interests.isNotEmpty)
+              SlideTransition(
                   position: _slideAnimation,
                   child: FadeTransition(
                     opacity: _fadeAnimation,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 24),
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withOpacity(0.05)
-                            : Colors.grey.withOpacity(0.05),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.1)
-                              : Colors.grey.withOpacity(0.2),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.interests,
-                                color: const Color(0xFF667eea),
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'İlgi Alanları',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : Colors.black,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+                      child: BaseCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.interests,
+                                  color: colors.primary,
+                                  size: 20,
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: _user!.interests.map((interest) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color:
-                                      const Color(0xFF667eea).withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: const Color(0xFF667eea)
-                                        .withOpacity(0.3),
+                                const SizedBox(width: AppSpacing.sm),
+                                Text(
+                                  'Interests',
+                                  style: AppTypography.headingMedium.copyWith(
+                                    color: colors.textPrimary,
                                   ),
                                 ),
-                                child: Text(
-                                  interest,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    color: const Color(0xFF667eea),
-                                    fontWeight: FontWeight.w500,
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            Wrap(
+                              spacing: AppSpacing.sm,
+                              runSpacing: AppSpacing.sm,
+                              children: _user!.interests.map((interest) {
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm,
                                   ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-              const SizedBox(height: 20),
-
-              // Social Media Links
-              if (_user!.socialMediaLinks.isNotEmpty)
-                SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 24),
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withOpacity(0.05)
-                            : Colors.grey.withOpacity(0.05),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.1)
-                              : Colors.grey.withOpacity(0.2),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.link,
-                                color: const Color(0xFF667eea),
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Sosyal Medya',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : Colors.black,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          ...(_user!.socialMediaLinks.map((link) {
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.link,
-                                    color: isDark
-                                        ? Colors.white70
-                                        : Colors.black54,
-                                    size: 16,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      link,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 14,
-                                        color: const Color(0xFF667eea),
-                                        decoration: TextDecoration.underline,
-                                      ),
+                                  decoration: BoxDecoration(
+                                    color: colors.primary.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: colors.primary.withValues(alpha: 0.3),
                                     ),
                                   ),
-                                ],
-                              ),
-                            );
-                          })),
-                        ],
+                                  child: Text(
+                                    interest,
+                                    style: AppTypography.labelMedium.copyWith(
+                                      color: colors.primary,
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
 
-              const SizedBox(height: 40),
-            ],
-          ),
+            if (_user!.interests.isNotEmpty)
+              const SizedBox(height: AppSpacing.xl),
+
+            // Social Media Links
+            if (_user!.socialMediaLinks.isNotEmpty)
+              SlideTransition(
+                  position: _slideAnimation,
+                  child: FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+                      child: BaseCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.link,
+                                  color: colors.primary,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Text(
+                                  'Social Media',
+                                  style: AppTypography.headingMedium.copyWith(
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            ..._user!.socialMediaLinks.map((link) {
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.link,
+                                      color: colors.textSecondary,
+                                      size: 16,
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Expanded(
+                                      child: Text(
+                                        link,
+                                        style: AppTypography.bodyMedium.copyWith(
+                                          color: colors.primary,
+                                          decoration: TextDecoration.underline,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+            const SizedBox(height: AppSpacing.huge),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildStatItem(
-      String label, String value, IconData icon, bool isDark) {
+      String label, String value, IconData icon, AppColors colors) {
     return Column(
       children: [
         Container(
           width: 50,
           height: 50,
           decoration: BoxDecoration(
-            color: const Color(0xFF667eea).withOpacity(0.1),
+            color: colors.primary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(15),
           ),
           child: Icon(
             icon,
-            color: const Color(0xFF667eea),
+            color: colors.primary,
             size: 24,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Text(
           value,
-          style: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : Colors.black,
+          style: AppTypography.headingLarge.copyWith(
+            color: colors.textPrimary,
           ),
         ),
         Text(
           label,
-          style: GoogleFonts.poppins(
-            fontSize: 12,
-            color: isDark ? Colors.white70 : Colors.black54,
+          style: AppTypography.labelMedium.copyWith(
+            color: colors.textSecondary,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildFollowButton(bool isDark) {
+  Widget _buildFollowButton(AppColors colors) {
     if (_hasFollowRequestReceived) {
-      return CustomButton(
-        text: 'Takip İsteğini Yanıtla',
+      return PrimaryButton(
+        text: 'Respond to Follow Request',
         onPressed: _handleFollowRequest,
-        backgroundColor: Colors.orange,
-        textColor: Colors.white,
-        height: 50,
-        borderRadius: 25,
         icon: Icons.person_add,
+        width: double.infinity,
       );
     } else if (_isFollowing) {
-      return CustomButton(
-        text: 'Takibi Bırak',
+      return SecondaryButton(
+        text: 'Unfollow',
         onPressed: _toggleFollow,
-        backgroundColor: Colors.grey.withOpacity(0.2),
-        textColor: isDark ? Colors.white : Colors.black,
-        height: 50,
-        borderRadius: 25,
         icon: Icons.person_remove,
+        width: double.infinity,
       );
     } else if (_hasFollowRequestSent) {
-      return CustomButton(
-        text: 'Takip İsteği Gönderildi',
+      return SecondaryButton(
+        text: 'Follow Request Sent',
         onPressed: _toggleFollow,
-        backgroundColor: Colors.grey.withOpacity(0.2),
-        textColor: isDark ? Colors.white : Colors.black,
-        height: 50,
-        borderRadius: 25,
         icon: Icons.schedule,
+        width: double.infinity,
       );
     } else {
-      return CustomButton(
-        text: 'Takip Et',
+      return PrimaryButton(
+        text: 'Follow',
         onPressed: _toggleFollow,
-        backgroundColor: const Color(0xFF667eea),
-        textColor: Colors.white,
-        height: 50,
-        borderRadius: 25,
         icon: Icons.person_add,
+        width: double.infinity,
       );
     }
   }

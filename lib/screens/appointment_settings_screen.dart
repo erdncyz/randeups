@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../providers/theme_provider.dart';
-import '../providers/language_provider.dart';
-import '../widgets/custom_button.dart';
+import '../design_system/patterns/screen_wrapper.dart';
+import '../design_system/components/buttons/primary_button.dart';
+import '../design_system/components/navigation/app_bar_widget.dart';
+import '../design_system/tokens/app_spacing.dart';
 
 class AppointmentSettingsScreen extends StatefulWidget {
   const AppointmentSettingsScreen({super.key});
@@ -104,339 +105,279 @@ class _AppointmentSettingsScreenState extends State<AppointmentSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context);
-    final languageProvider = Provider.of<LanguageProvider>(context);
-    final isDark = themeProvider.isDarkMode;
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: Icon(
-            Icons.arrow_back_ios_rounded,
-            color: isDark ? Colors.white : Colors.black,
-          ),
-        ),
-        title: Text(
-          'Randevu Ayarları',
-          style: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: isDark ? Colors.white : Colors.black,
-          ),
-        ),
+      appBar: AppBarWidget(
+        title: 'Randevu Ayarları',
+        showBackButton: true,
         actions: [
           if (!_isLoading)
             TextButton(
               onPressed: _saveSettings,
               child: Text(
                 'Kaydet',
-                style: GoogleFonts.poppins(
-                  color: const Color(0xFF667eea),
+                style: textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.primary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
         ],
       ),
-      body: _isLoading
-          ? Center(
-              child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  const Color(0xFF667eea),
+      body: ScreenWrapper(
+        isLoading: _isLoading,
+        loadingMessage: 'Ayarlar yükleniyor...',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Privacy Settings
+            _buildSection(
+              'Profil Gizliliği',
+              Icons.privacy_tip,
+              [
+                SwitchListTile(
+                  title: Text(
+                    'Gizli Profil',
+                    style: textTheme.bodyLarge,
+                  ),
+                  subtitle: Text(
+                    'Gizli profilde sadece takipçileriniz randevu talebinde bulunabilir',
+                    style: textTheme.bodyMedium,
+                  ),
+                  value: _isPrivateProfile,
+                  onChanged: (value) => setState(() => _isPrivateProfile = value),
+                  activeColor: theme.colorScheme.primary,
                 ),
-              ),
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Privacy Settings
-                  _buildSection(
-                    'Profil Gizliliği',
-                    Icons.privacy_tip,
-                    [
-                      SwitchListTile(
-                        title: Text(
-                          'Gizli Profil',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'Gizli profilde sadece takipçileriniz randevu talebinde bulunabilir',
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: isDark ? Colors.white70 : Colors.black54,
-                          ),
-                        ),
-                        value: _isPrivateProfile,
-                        onChanged: (value) => setState(() => _isPrivateProfile = value),
-                        activeColor: const Color(0xFF667eea),
-                      ),
-                    ],
-                    isDark,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Appointment Acceptance
-                  _buildSection(
-                    'Randevu Kabulü',
-                    Icons.check_circle,
-                    [
-                      SwitchListTile(
-                        title: Text(
-                          'Otomatik Kabul',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'Randevu talepleri otomatik olarak kabul edilsin',
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: isDark ? Colors.white70 : Colors.black54,
-                          ),
-                        ),
-                        value: _autoAcceptAppointments,
-                        onChanged: (value) => setState(() => _autoAcceptAppointments = value),
-                        activeColor: const Color(0xFF667eea),
-                      ),
-                    ],
-                    isDark,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Available Days
-                  _buildSection(
-                    'Müsait Günler',
-                    Icons.calendar_today,
-                    [
-                      ...List.generate(7, (index) {
-                        final dayNumber = index + 1;
-                        final isSelected = _availableDays.contains(dayNumber);
-                        
-                        return CheckboxListTile(
-                          title: Text(
-                            _dayNames[index],
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              color: isDark ? Colors.white : Colors.black,
-                            ),
-                          ),
-                          value: isSelected,
-                          onChanged: (value) {
-                            setState(() {
-                              if (value == true) {
-                                _availableDays.add(dayNumber);
-                              } else {
-                                _availableDays.remove(dayNumber);
-                              }
-                            });
-                          },
-                          activeColor: const Color(0xFF667eea),
-                        );
-                      }),
-                    ],
-                    isDark,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Available Hours
-                  _buildSection(
-                    'Müsait Saatler',
-                    Icons.access_time,
-                    [
-                      ListTile(
-                        title: Text(
-                          'Başlangıç Saati',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                        subtitle: Text(
-                          _formatTimeOfDay(_startTime),
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: const Color(0xFF667eea),
-                          ),
-                        ),
-                        trailing: Icon(
-                          Icons.edit,
-                          color: isDark ? Colors.white70 : Colors.black54,
-                        ),
-                        onTap: () async {
-                          final time = await showTimePicker(
-                            context: context,
-                            initialTime: _startTime,
-                          );
-                          if (time != null) {
-                            setState(() => _startTime = time);
-                          }
-                        },
-                      ),
-                      ListTile(
-                        title: Text(
-                          'Bitiş Saati',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                        subtitle: Text(
-                          _formatTimeOfDay(_endTime),
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: const Color(0xFF667eea),
-                          ),
-                        ),
-                        trailing: Icon(
-                          Icons.edit,
-                          color: isDark ? Colors.white70 : Colors.black54,
-                        ),
-                        onTap: () async {
-                          final time = await showTimePicker(
-                            context: context,
-                            initialTime: _endTime,
-                          );
-                          if (time != null) {
-                            setState(() => _endTime = time);
-                          }
-                        },
-                      ),
-                    ],
-                    isDark,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Limits
-                  _buildSection(
-                    'Sınırlar',
-                    Icons.tune,
-                    [
-                      ListTile(
-                        title: Text(
-                          'Günlük Maksimum Randevu',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '$_maxAppointmentsPerDay randevu',
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: const Color(0xFF667eea),
-                          ),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              onPressed: () {
-                                if (_maxAppointmentsPerDay > 1) {
-                                  setState(() => _maxAppointmentsPerDay--);
-                                }
-                              },
-                              icon: Icon(
-                                Icons.remove_circle_outline,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: () {
-                                setState(() => _maxAppointmentsPerDay++);
-                              },
-                              icon: Icon(
-                                Icons.add_circle_outline,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ListTile(
-                        title: Text(
-                          'Minimum Önceden Bildirim',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '$_minNoticeHours saat',
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: const Color(0xFF667eea),
-                          ),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              onPressed: () {
-                                if (_minNoticeHours > 1) {
-                                  setState(() => _minNoticeHours--);
-                                }
-                              },
-                              icon: Icon(
-                                Icons.remove_circle_outline,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: () {
-                                setState(() => _minNoticeHours++);
-                              },
-                              icon: Icon(
-                                Icons.add_circle_outline,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    isDark,
-                  ),
-
-                  const SizedBox(height: 40),
-
-                  // Save Button
-                  CustomButton(
-                    text: 'Ayarları Kaydet',
-                    onPressed: _saveSettings,
-                    backgroundColor: const Color(0xFF667eea),
-                    textColor: Colors.white,
-                    height: 56,
-                    borderRadius: 28,
-                    icon: Icons.save,
-                  ),
-                ],
-              ),
+              ],
             ),
+
+            const SizedBox(height: AppSpacing.lg),
+
+            // Appointment Acceptance
+            _buildSection(
+              'Randevu Kabulü',
+              Icons.check_circle,
+              [
+                SwitchListTile(
+                  title: Text(
+                    'Otomatik Kabul',
+                    style: textTheme.bodyLarge,
+                  ),
+                  subtitle: Text(
+                    'Randevu talepleri otomatik olarak kabul edilsin',
+                    style: textTheme.bodyMedium,
+                  ),
+                  value: _autoAcceptAppointments,
+                  onChanged: (value) => setState(() => _autoAcceptAppointments = value),
+                  activeColor: theme.colorScheme.primary,
+                ),
+              ],
+            ),
+
+            const SizedBox(height: AppSpacing.lg),
+
+            // Available Days
+            _buildSection(
+              'Müsait Günler',
+              Icons.calendar_today,
+              [
+                ...List.generate(7, (index) {
+                  final dayNumber = index + 1;
+                  final isSelected = _availableDays.contains(dayNumber);
+                  
+                  return CheckboxListTile(
+                    title: Text(
+                      _dayNames[index],
+                      style: textTheme.bodyLarge,
+                    ),
+                    value: isSelected,
+                    onChanged: (value) {
+                      setState(() {
+                        if (value == true) {
+                          _availableDays.add(dayNumber);
+                        } else {
+                          _availableDays.remove(dayNumber);
+                        }
+                      });
+                    },
+                    activeColor: theme.colorScheme.primary,
+                  );
+                }),
+              ],
+            ),
+
+            const SizedBox(height: AppSpacing.lg),
+
+            // Available Hours
+            _buildSection(
+              'Müsait Saatler',
+              Icons.access_time,
+              [
+                ListTile(
+                  title: Text(
+                    'Başlangıç Saati',
+                    style: textTheme.bodyLarge,
+                  ),
+                  subtitle: Text(
+                    _formatTimeOfDay(_startTime),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.edit,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: () async {
+                    final time = await showTimePicker(
+                      context: context,
+                      initialTime: _startTime,
+                    );
+                    if (time != null) {
+                      setState(() => _startTime = time);
+                    }
+                  },
+                ),
+                ListTile(
+                  title: Text(
+                    'Bitiş Saati',
+                    style: textTheme.bodyLarge,
+                  ),
+                  subtitle: Text(
+                    _formatTimeOfDay(_endTime),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.edit,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: () async {
+                    final time = await showTimePicker(
+                      context: context,
+                      initialTime: _endTime,
+                    );
+                    if (time != null) {
+                      setState(() => _endTime = time);
+                    }
+                  },
+                ),
+              ],
+            ),
+
+            const SizedBox(height: AppSpacing.lg),
+
+            // Limits
+            _buildSection(
+              'Sınırlar',
+              Icons.tune,
+              [
+                ListTile(
+                  title: Text(
+                    'Günlük Maksimum Randevu',
+                    style: textTheme.bodyLarge,
+                  ),
+                  subtitle: Text(
+                    '$_maxAppointmentsPerDay randevu',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed: () {
+                          if (_maxAppointmentsPerDay > 1) {
+                            setState(() => _maxAppointmentsPerDay--);
+                          }
+                        },
+                        icon: Icon(
+                          Icons.remove_circle_outline,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          setState(() => _maxAppointmentsPerDay++);
+                        },
+                        icon: Icon(
+                          Icons.add_circle_outline,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ListTile(
+                  title: Text(
+                    'Minimum Önceden Bildirim',
+                    style: textTheme.bodyLarge,
+                  ),
+                  subtitle: Text(
+                    '$_minNoticeHours saat',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed: () {
+                          if (_minNoticeHours > 1) {
+                            setState(() => _minNoticeHours--);
+                          }
+                        },
+                        icon: Icon(
+                          Icons.remove_circle_outline,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          setState(() => _minNoticeHours++);
+                        },
+                        icon: Icon(
+                          Icons.add_circle_outline,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: AppSpacing.huge),
+
+            // Save Button
+            PrimaryButton(
+              text: 'Ayarları Kaydet',
+              icon: Icons.save,
+              onPressed: _saveSettings,
+              width: double.infinity,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildSection(String title, IconData icon, List<Widget> children, bool isDark) {
+  Widget _buildSection(String title, IconData icon, List<Widget> children) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+        color: theme.colorScheme.surfaceVariant,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.withOpacity(0.2),
+          color: theme.colorScheme.outline.withValues(alpha: 0.2),
         ),
       ),
       child: Column(
@@ -446,21 +387,17 @@ class _AppointmentSettingsScreenState extends State<AppointmentSettingsScreen> {
             children: [
               Icon(
                 icon,
-                color: const Color(0xFF667eea),
+                color: theme.colorScheme.primary,
                 size: 24,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Text(
                 title,
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : Colors.black,
-                ),
+                style: textTheme.headlineSmall,
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           ...children,
         ],
       ),

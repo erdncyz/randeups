@@ -47,6 +47,12 @@ class _AuthWrapperState extends State<AuthWrapper> {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
+        // Error handling
+        if (snapshot.hasError) {
+          print('AuthWrapper StreamBuilder error: ${snapshot.error}');
+          // Hata durumunda da normal akışa devam et
+        }
+
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(
@@ -55,27 +61,30 @@ class _AuthWrapperState extends State<AuthWrapper> {
           );
         }
 
+        // Kullanıcı giriş yapmışsa
         if (snapshot.hasData && snapshot.data != null) {
           return const PageWithFloatingSettings(
             child: DashboardScreen(),
           );
         }
 
+        // Preferences setup yapılmamışsa
         if (!_prefSetupDone) {
-          return PageWithFloatingSettings(
+          return const PageWithFloatingSettings(
             child: PreferenceSetupScreen(),
             showFloatingSettings: false,
           );
         }
 
+        // Onboarding görülmemişse
         if (!_hasSeenOnboarding) {
-          // After preferences, show onboarding info slides
           return const PageWithFloatingSettings(
             child: OnboardingScreen(),
-            showFloatingSettings: false, // Don't show on onboarding
+            showFloatingSettings: false,
           );
         }
 
+        // Varsayılan olarak HomeScreen (login/register ekranları)
         return const PageWithFloatingSettings(
           child: HomeScreen(),
         );

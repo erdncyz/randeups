@@ -13,25 +13,44 @@ class LanguageProvider extends ChangeNotifier {
   bool get useSystemLanguage => _useSystemLanguage;
 
   LanguageProvider() {
+    // Başlangıç değerlerini hemen set et (synchronous)
+    _initializeLanguage();
+    // Sonra async olarak yükle ve güncelle
     _loadLanguage();
   }
 
-  Future<void> _loadLanguage() async {
-    final prefs = await SharedPreferences.getInstance();
-    
-    // Önce sistem dili kullanılıp kullanılmadığını kontrol et
-    _useSystemLanguage = prefs.getBool(_useSystemLanguageKey) ?? true;
-    
-    if (_useSystemLanguage) {
-      // Cihazın sistem dilini al
+  void _initializeLanguage() {
+    // Başlangıçta sistem dilini kullan
+    try {
       final systemLocale = ui.PlatformDispatcher.instance.locale;
       _currentLanguage = _getLanguageFromLocale(systemLocale);
-    } else {
-      // Kullanıcının kaydettiği dili kullan
-      _currentLanguage = prefs.getString(_languageKey) ?? 'tr';
+    } catch (e) {
+      // Hata durumunda varsayılan olarak Türkçe
+      _currentLanguage = 'tr';
     }
-    
-    notifyListeners();
+  }
+
+  Future<void> _loadLanguage() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Önce sistem dili kullanılıp kullanılmadığını kontrol et
+      _useSystemLanguage = prefs.getBool(_useSystemLanguageKey) ?? true;
+      
+      if (_useSystemLanguage) {
+        // Cihazın sistem dilini al
+        final systemLocale = ui.PlatformDispatcher.instance.locale;
+        _currentLanguage = _getLanguageFromLocale(systemLocale);
+      } else {
+        // Kullanıcının kaydettiği dili kullan
+        _currentLanguage = prefs.getString(_languageKey) ?? 'tr';
+      }
+      
+      notifyListeners();
+    } catch (e) {
+      // Hata durumunda mevcut değerleri koru
+      print('Error loading language: $e');
+    }
   }
 
   String _getLanguageFromLocale(Locale locale) {

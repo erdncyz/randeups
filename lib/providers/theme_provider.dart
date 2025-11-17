@@ -14,25 +14,44 @@ class ThemeProvider extends ChangeNotifier {
   bool get useSystemTheme => _useSystemTheme;
 
   ThemeProvider() {
+    // Başlangıç değerlerini hemen set et (synchronous)
+    _initializeTheme();
+    // Sonra async olarak yükle ve güncelle
     _loadThemeMode();
   }
 
-  Future<void> _loadThemeMode() async {
-    final prefs = await SharedPreferences.getInstance();
-    
-    // Önce sistem teması kullanılıp kullanılmadığını kontrol et
-    _useSystemTheme = prefs.getBool(_useSystemThemeKey) ?? true;
-    
-    if (_useSystemTheme) {
-      // Cihazın sistem temasını al
+  void _initializeTheme() {
+    // Başlangıçta sistem temasını kullan
+    try {
       final brightness = SchedulerBinding.instance.platformDispatcher.platformBrightness;
       _isDarkMode = brightness == Brightness.dark;
-    } else {
-      // Kullanıcının kaydettiği temayı kullan
-      _isDarkMode = prefs.getBool(_themeKey) ?? false;
+    } catch (e) {
+      // Hata durumunda varsayılan olarak light mode
+      _isDarkMode = false;
     }
-    
-    notifyListeners();
+  }
+
+  Future<void> _loadThemeMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Önce sistem teması kullanılıp kullanılmadığını kontrol et
+      _useSystemTheme = prefs.getBool(_useSystemThemeKey) ?? true;
+      
+      if (_useSystemTheme) {
+        // Cihazın sistem temasını al
+        final brightness = SchedulerBinding.instance.platformDispatcher.platformBrightness;
+        _isDarkMode = brightness == Brightness.dark;
+      } else {
+        // Kullanıcının kaydettiği temayı kullan
+        _isDarkMode = prefs.getBool(_themeKey) ?? false;
+      }
+      
+      notifyListeners();
+    } catch (e) {
+      // Hata durumunda mevcut değerleri koru
+      print('Error loading theme: $e');
+    }
   }
 
   Future<void> toggleTheme() async {

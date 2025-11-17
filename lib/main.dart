@@ -36,14 +36,30 @@ void main() async {
   runApp(const MyApp());
 }
 
-class MyApp extends StatefulWidget {
+class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
-  State<MyApp> createState() => _MyAppState();
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => LanguageProvider()),
+        Provider<AuthService>(create: (_) => AuthService()),
+      ],
+      child: const _AppWithObserver(),
+    );
+  }
 }
 
-class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+class _AppWithObserver extends StatefulWidget {
+  const _AppWithObserver();
+
+  @override
+  State<_AppWithObserver> createState() => _AppWithObserverState();
+}
+
+class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -59,28 +75,25 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void didChangePlatformBrightness() {
     // Sistem teması değiştiğinde ThemeProvider'ı güncelle
-    final brightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
-    context.read<ThemeProvider>().updateSystemTheme(brightness);
+    if (mounted) {
+      final brightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+      context.read<ThemeProvider>().updateSystemTheme(brightness);
+    }
   }
 
   @override
   void didChangeLocales(List<Locale>? locales) {
     // Sistem dili değiştiğinde LanguageProvider'ı güncelle
-    if (locales != null && locales.isNotEmpty) {
+    if (mounted && locales != null && locales.isNotEmpty) {
       context.read<LanguageProvider>().updateSystemLanguage(locales.first);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) => LanguageProvider()),
-        Provider<AuthService>(create: (_) => AuthService()),
-      ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, themeProvider, child) {
+    return Consumer<ThemeProvider>(
+      builder: (context, themeProvider, child) {
+        try {
           return MaterialApp(
             title: 'Randeups',
             debugShowCheckedModeBanner: false,
@@ -258,8 +271,30 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               settings: const RouteSettings(name: '/home'),
             ),
           );
-        },
-      ),
+        } catch (e, stackTrace) {
+          print('Error building MaterialApp: $e');
+          print('Stack trace: $stackTrace');
+          // Hata durumunda basit bir MaterialApp döndür
+          return MaterialApp(
+            title: 'Randeups',
+            debugShowCheckedModeBanner: false,
+            home: Scaffold(
+              body: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                    const SizedBox(height: 16),
+                    const Text('Bir hata oluştu'),
+                    const SizedBox(height: 8),
+                    Text('$e', style: const TextStyle(fontSize: 12)),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+      },
     );
   }
 }

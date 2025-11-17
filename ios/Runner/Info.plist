@@ -45,5 +45,18 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>GIDClientID</key>
+	<string>194399373985-ociq4s3qo9lo19bnkbnifr1venfctsje.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.194399373985-ociq4s3qo9lo19bnkbnifr1venfctsje</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

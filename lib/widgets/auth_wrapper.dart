@@ -44,51 +44,60 @@ class _AuthWrapperState extends State<AuthWrapper> {
       );
     }
 
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, snapshot) {
-        // Error handling
-        if (snapshot.hasError) {
-          print('AuthWrapper StreamBuilder error: ${snapshot.error}');
-          // Hata durumunda da normal akışa devam et
-        }
+    try {
+      return StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snapshot) {
+          // Error handling
+          if (snapshot.hasError) {
+            print('AuthWrapper StreamBuilder error: ${snapshot.error}');
+            // Hata durumunda da normal akışa devam et - giriş yapılmamış gibi davran
+          }
 
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              body: Center(
+                child: CircularProgressIndicator(),
+              ),
+            );
+          }
 
-        // Kullanıcı giriş yapmışsa
-        if (snapshot.hasData && snapshot.data != null) {
+          // Kullanıcı giriş yapmışsa
+          if (snapshot.hasData && snapshot.data != null) {
+            return const PageWithFloatingSettings(
+              child: DashboardScreen(),
+            );
+          }
+
+          // Preferences setup yapılmamışsa
+          if (!_prefSetupDone) {
+            return const PageWithFloatingSettings(
+              child: PreferenceSetupScreen(),
+              showFloatingSettings: false,
+            );
+          }
+
+          // Onboarding görülmemişse
+          if (!_hasSeenOnboarding) {
+            return const PageWithFloatingSettings(
+              child: OnboardingScreen(),
+              showFloatingSettings: false,
+            );
+          }
+
+          // Varsayılan olarak HomeScreen (login/register ekranları)
           return const PageWithFloatingSettings(
-            child: DashboardScreen(),
+            child: HomeScreen(),
           );
-        }
-
-        // Preferences setup yapılmamışsa
-        if (!_prefSetupDone) {
-          return const PageWithFloatingSettings(
-            child: PreferenceSetupScreen(),
-            showFloatingSettings: false,
-          );
-        }
-
-        // Onboarding görülmemişse
-        if (!_hasSeenOnboarding) {
-          return const PageWithFloatingSettings(
-            child: OnboardingScreen(),
-            showFloatingSettings: false,
-          );
-        }
-
-        // Varsayılan olarak HomeScreen (login/register ekranları)
-        return const PageWithFloatingSettings(
-          child: HomeScreen(),
-        );
-      },
-    );
+        },
+      );
+    } catch (e, stackTrace) {
+      print('AuthWrapper build error: $e');
+      print('Stack trace: $stackTrace');
+      // Hata durumunda HomeScreen göster
+      return const PageWithFloatingSettings(
+        child: HomeScreen(),
+      );
+    }
   }
 }

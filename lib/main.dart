@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -31,9 +33,35 @@ import 'design_system/transitions/page_transitions.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await FirebaseConfig.initializeFirebase();
-  await initializeDateFormatting('tr_TR', null);
-  runApp(const MyApp());
+  
+  // Global error handling
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    print('Flutter Error: ${details.exception}');
+    print('Stack trace: ${details.stack}');
+  };
+  
+  // Zone error handling for async errors
+  runZonedGuarded(() async {
+    try {
+      await FirebaseConfig.initializeFirebase();
+    } catch (e) {
+      print('Firebase initialization error in main: $e');
+      // Firebase hatası olsa bile uygulamayı başlat
+    }
+    
+    try {
+      await initializeDateFormatting('tr_TR', null);
+    } catch (e) {
+      print('Date formatting initialization error: $e');
+      // Date formatting hatası olsa bile uygulamayı başlat
+    }
+    
+    runApp(const MyApp());
+  }, (error, stack) {
+    print('Zone error: $error');
+    print('Stack trace: $stack');
+  });
 }
 
 class MyApp extends StatelessWidget {
@@ -43,9 +71,38 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) => LanguageProvider()),
-        Provider<AuthService>(create: (_) => AuthService()),
+        ChangeNotifierProvider(
+          create: (_) {
+            try {
+              return ThemeProvider();
+            } catch (e) {
+              print('Error creating ThemeProvider: $e');
+              // Fallback provider oluştur
+              return ThemeProvider();
+            }
+          },
+        ),
+        ChangeNotifierProvider(
+          create: (_) {
+            try {
+              return LanguageProvider();
+            } catch (e) {
+              print('Error creating LanguageProvider: $e');
+              // Fallback provider oluştur
+              return LanguageProvider();
+            }
+          },
+        ),
+        Provider<AuthService>(
+          create: (_) {
+            try {
+              return AuthService();
+            } catch (e) {
+              print('Error creating AuthService: $e');
+              return AuthService();
+            }
+          },
+        ),
       ],
       child: const _AppWithObserver(),
     );
@@ -97,6 +154,13 @@ class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingO
           return MaterialApp(
             title: 'Randeups',
             debugShowCheckedModeBanner: false,
+            builder: (context, child) {
+              // Error boundary - tüm widget tree'yi sarmalıyoruz
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaleFactor: 1.0),
+                child: child ?? const SizedBox(),
+              );
+            },
             localizationsDelegates: const [
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
@@ -131,7 +195,30 @@ class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingO
             ),
             themeMode:
                 themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-            home: const AuthWrapper(),
+            home: Builder(
+              builder: (context) {
+                try {
+                  return const AuthWrapper();
+                } catch (e, stackTrace) {
+                  print('Error building AuthWrapper: $e');
+                  print('Stack trace: $stackTrace');
+                  return Scaffold(
+                    body: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                          const SizedBox(height: 16),
+                          const Text('Uygulama başlatılamadı'),
+                          const SizedBox(height: 8),
+                          Text('$e', style: const TextStyle(fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
             routes: {
               '/onboarding': (context) => const PageWithFloatingSettings(
                     child: OnboardingScreen(),

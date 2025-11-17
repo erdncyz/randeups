@@ -13,21 +13,8 @@ class LanguageProvider extends ChangeNotifier {
   bool get useSystemLanguage => _useSystemLanguage;
 
   LanguageProvider() {
-    // Başlangıç değerlerini hemen set et (synchronous)
-    _initializeLanguage();
-    // Sonra async olarak yükle ve güncelle
+    // Varsayılan değerlerle başlat, async yükleme sonra yapılacak
     _loadLanguage();
-  }
-
-  void _initializeLanguage() {
-    // Başlangıçta sistem dilini kullan
-    try {
-      final systemLocale = ui.PlatformDispatcher.instance.locale;
-      _currentLanguage = _getLanguageFromLocale(systemLocale);
-    } catch (e) {
-      // Hata durumunda varsayılan olarak Türkçe
-      _currentLanguage = 'tr';
-    }
   }
 
   Future<void> _loadLanguage() async {
@@ -39,8 +26,13 @@ class LanguageProvider extends ChangeNotifier {
       
       if (_useSystemLanguage) {
         // Cihazın sistem dilini al
-        final systemLocale = ui.PlatformDispatcher.instance.locale;
-        _currentLanguage = _getLanguageFromLocale(systemLocale);
+        try {
+          final systemLocale = ui.PlatformDispatcher.instance.locale;
+          _currentLanguage = _getLanguageFromLocale(systemLocale);
+        } catch (e) {
+          // Hata durumunda varsayılan Türkçe
+          _currentLanguage = 'tr';
+        }
       } else {
         // Kullanıcının kaydettiği dili kullan
         _currentLanguage = prefs.getString(_languageKey) ?? 'tr';
@@ -48,8 +40,12 @@ class LanguageProvider extends ChangeNotifier {
       
       notifyListeners();
     } catch (e) {
-      // Hata durumunda mevcut değerleri koru
+      // Hata durumunda varsayılan değerleri kullan
+      _currentLanguage = 'tr';
+      _useSystemLanguage = true;
       print('Error loading language: $e');
+      // Hata olsa bile notifyListeners çağır ki widget tree render edilebilsin
+      notifyListeners();
     }
   }
 

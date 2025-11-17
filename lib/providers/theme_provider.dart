@@ -14,21 +14,9 @@ class ThemeProvider extends ChangeNotifier {
   bool get useSystemTheme => _useSystemTheme;
 
   ThemeProvider() {
-    // Başlangıç değerlerini hemen set et (synchronous)
-    _initializeTheme();
-    // Sonra async olarak yükle ve güncelle
+    // Varsayılan değerlerle başlat, async yükleme sonra yapılacak
+    // Bu şekilde binding hazır olmadan erişim yapmıyoruz
     _loadThemeMode();
-  }
-
-  void _initializeTheme() {
-    // Başlangıçta sistem temasını kullan
-    try {
-      final brightness = SchedulerBinding.instance.platformDispatcher.platformBrightness;
-      _isDarkMode = brightness == Brightness.dark;
-    } catch (e) {
-      // Hata durumunda varsayılan olarak light mode
-      _isDarkMode = false;
-    }
   }
 
   Future<void> _loadThemeMode() async {
@@ -39,9 +27,20 @@ class ThemeProvider extends ChangeNotifier {
       _useSystemTheme = prefs.getBool(_useSystemThemeKey) ?? true;
       
       if (_useSystemTheme) {
-        // Cihazın sistem temasını al
-        final brightness = SchedulerBinding.instance.platformDispatcher.platformBrightness;
-        _isDarkMode = brightness == Brightness.dark;
+        // Cihazın sistem temasını al - binding hazır olduğunda
+        try {
+          final binding = SchedulerBinding.instance;
+          if (binding != null) {
+            final brightness = binding.platformDispatcher.platformBrightness;
+            _isDarkMode = brightness == Brightness.dark;
+          } else {
+            // Binding hazır değilse varsayılan light mode
+            _isDarkMode = false;
+          }
+        } catch (e) {
+          // Hata durumunda varsayılan light mode
+          _isDarkMode = false;
+        }
       } else {
         // Kullanıcının kaydettiği temayı kullan
         _isDarkMode = prefs.getBool(_themeKey) ?? false;
@@ -49,8 +48,12 @@ class ThemeProvider extends ChangeNotifier {
       
       notifyListeners();
     } catch (e) {
-      // Hata durumunda mevcut değerleri koru
+      // Hata durumunda varsayılan değerleri kullan
+      _isDarkMode = false;
+      _useSystemTheme = true;
       print('Error loading theme: $e');
+      // Hata olsa bile notifyListeners çağır ki widget tree render edilebilsin
+      notifyListeners();
     }
   }
 
@@ -70,8 +73,16 @@ class ThemeProvider extends ChangeNotifier {
     
     if (value) {
       // Sistem temasını kullan
-      final brightness = SchedulerBinding.instance.platformDispatcher.platformBrightness;
-      _isDarkMode = brightness == Brightness.dark;
+      try {
+        final binding = SchedulerBinding.instance;
+        if (binding != null) {
+          final brightness = binding.platformDispatcher.platformBrightness;
+          _isDarkMode = brightness == Brightness.dark;
+        }
+      } catch (e) {
+        // Hata durumunda mevcut değeri koru
+        print('Error getting system theme: $e');
+      }
     }
     
     final prefs = await SharedPreferences.getInstance();

@@ -221,19 +221,24 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
                                     child: Icon(
                                       Icons.person,
                                       size: 25,
-                                      color: Colors.white,
+                                      color: isDark
+                                          ? Colors.white
+                                          : Colors.grey[700],
                                     ),
                                   ),
                                   errorWidget: (context, url, error) => Icon(
                                     Icons.person,
                                     size: 25,
-                                    color: Colors.white,
+                                    color: isDark
+                                        ? Colors.white
+                                        : Colors.grey[700],
                                   ),
                                 )
                               : Icon(
                                   Icons.person,
                                   size: 25,
-                                  color: Colors.white,
+                                  color:
+                                      isDark ? Colors.white : Colors.grey[700],
                                 ),
                         ),
                       ),

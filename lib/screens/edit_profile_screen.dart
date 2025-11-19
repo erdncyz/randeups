@@ -18,6 +18,26 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final AuthService _authService = AuthService();
   final ImagePicker _picker = ImagePicker();
+
+  // Clean Google photo URL
+  String? _cleanPhotoUrl(String? photoUrl) {
+    if (photoUrl == null || photoUrl.isEmpty) return null;
+    
+    try {
+      final uri = Uri.parse(photoUrl);
+      if (uri.host.contains('googleusercontent.com')) {
+        // Remove all size parameters
+        String cleanUrl = photoUrl;
+        if (cleanUrl.contains('=')) {
+          cleanUrl = cleanUrl.substring(0, cleanUrl.indexOf('='));
+        }
+        return '$cleanUrl=s400-c';
+      }
+      return photoUrl;
+    } catch (e) {
+      return photoUrl;
+    }
+  }
   final _formKey = GlobalKey<FormState>();
   
   final _nameController = TextEditingController();
@@ -348,30 +368,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                       child: ClipOval(
                         child: _user?.photoURL != null && _user!.photoURL!.isNotEmpty
-                            ? Image.network(
-                                _user!.photoURL!,
+                            ? CachedNetworkImage(
+                                imageUrl: _cleanPhotoUrl(_user!.photoURL) ?? _user!.photoURL!,
                                 fit: BoxFit.cover,
                                 width: 90,
                                 height: 90,
-                                loadingBuilder: (context, child, loadingProgress) {
-                                  if (loadingProgress == null) return child;
-                                  return Container(
-                                    color: colors.surfaceVariant,
-                                    child: Center(
-                                      child: CircularProgressIndicator(
-                                        color: colors.primary,
-                                        strokeWidth: 2,
-                                        value: loadingProgress.expectedTotalBytes != null
-                                            ? loadingProgress.cumulativeBytesLoaded /
-                                                loadingProgress.expectedTotalBytes!
-                                            : null,
-                                      ),
+                                placeholder: (context, url) => Container(
+                                  color: colors.surfaceVariant,
+                                  child: Center(
+                                    child: CircularProgressIndicator(
+                                      color: colors.primary,
+                                      strokeWidth: 2,
                                     ),
-                                  );
-                                },
-                                errorBuilder: (context, error, stackTrace) {
+                                  ),
+                                ),
+                                errorWidget: (context, url, error) {
                                   print('Edit profile photo error: $error');
-                                  print('Photo URL: ${_user!.photoURL}');
+                                  print('Photo URL: $url');
                                   return Container(
                                     color: colors.surfaceVariant,
                                     child: Icon(Icons.person, size: 45, color: colors.textTertiary),

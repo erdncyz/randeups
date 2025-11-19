@@ -592,30 +592,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       child: ClipOval(
                         child: _user!.photoURL != null && _user!.photoURL!.isNotEmpty
-                            ? Image.network(
-                                _user!.photoURL!,
+                            ? CachedNetworkImage(
+                                imageUrl: _user!.photoURL!,
                                 fit: BoxFit.cover,
                                 width: 90,
                                 height: 90,
-                                loadingBuilder: (context, child, loadingProgress) {
-                                  if (loadingProgress == null) return child;
-                                  return Container(
-                                    color: colors.surfaceVariant,
-                                    child: Center(
-                                      child: CircularProgressIndicator(
-                                        color: colors.primary,
-                                        strokeWidth: 2,
-                                        value: loadingProgress.expectedTotalBytes != null
-                                            ? loadingProgress.cumulativeBytesLoaded /
-                                                loadingProgress.expectedTotalBytes!
-                                            : null,
-                                      ),
+                                placeholder: (context, url) => Container(
+                                  color: colors.surfaceVariant,
+                                  child: Center(
+                                    child: CircularProgressIndicator(
+                                      color: colors.primary,
+                                      strokeWidth: 2,
                                     ),
-                                  );
-                                },
-                                errorBuilder: (context, error, stackTrace) {
+                                  ),
+                                ),
+                                errorWidget: (context, url, error) {
                                   print('Profile photo error: $error');
-                                  print('Photo URL: ${_user!.photoURL}');
+                                  print('Photo URL: $url');
                                   return Container(
                                     color: colors.surfaceVariant,
                                     child: Icon(Icons.person, size: 45, color: colors.textTertiary),

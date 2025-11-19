@@ -69,12 +69,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   Future<void> _loadUsers() async {
     try {
-      final users = await _authService.getAllUsers();
       final currentUser = await _authService.getCurrentUserProfile();
+      final allUsers = await _authService.getAllUsers();
 
       if (mounted) {
         setState(() {
-          _users = users;
+          _users = allUsers;
           _followingUsers = currentUser.following;
           _isLoading = false;
         });
@@ -88,7 +88,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to load users: ${e.toString()}'),
+            content: Text('Kullanıcılar yüklenemedi: ${e.toString()}'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -106,6 +106,21 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           });
         }
       } else {
+        // Takip izni kontrolü
+        final canFollow = await _authService.canSendFollowRequest(user.id);
+        if (!canFollow) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Bu kullanıcı takip isteklerini kabul etmiyor'),
+                backgroundColor: Colors.orange,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+          return;
+        }
+
         await _authService.followUser(user.id);
         if (mounted) {
           setState(() {
@@ -127,10 +142,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   List<UserModel> get _filteredUsers {
-    // Filter out current user
-    final currentUserId = _authService.currentUser?.uid;
-    var filteredList =
-        _users.where((user) => user.id != currentUserId).toList();
+    var filteredList = _users;
 
     // Apply search filter if query is not empty
     if (_searchQuery.isNotEmpty) {
@@ -156,7 +168,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
     return Scaffold(
       appBar: AppBarWidget(
-        title: 'Discover Users',
+        title: 'Kullanıcı Ara',
         showBackButton: true,
       ),
       body: ListScreenWrapper(
@@ -174,7 +186,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                   opacity: _fadeAnimation,
                   child: TextFieldWidget(
                     controller: _searchController,
-                    hint: 'Search by name, bio, or interests...',
+                    hint: 'İsim, bio veya ilgi alanlarına göre ara...',
                     prefixIcon: Icon(
                       Icons.search,
                       color: colors.primary,
@@ -213,7 +225,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${_filteredUsers.length} users found',
+                    '${_filteredUsers.length} kullanıcı bulundu',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.textSecondary,
                     ),
@@ -236,11 +248,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                               ? Icons.people_outline
                               : Icons.search_off,
                           title: _searchQuery.isEmpty
-                              ? 'No users yet'
-                              : 'No results found',
+                              ? 'Henüz kullanıcı yok'
+                              : 'Sonuç bulunamadı',
                           message: _searchQuery.isEmpty
-                              ? 'Users will appear here when they join'
-                              : 'Try adjusting your search terms',
+                              ? 'Kullanıcılar katıldıkça burada görünecek'
+                              : 'Arama terimlerinizi değiştirmeyi deneyin',
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.symmetric(
@@ -272,12 +284,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                                   height: 40,
                                   child: isFollowing
                                       ? SecondaryButton(
-                                          text: 'Following',
+                                          text: 'Takip Ediliyor',
                                           onPressed: () => _toggleFollow(user),
                                           icon: Icons.check,
                                         )
                                       : PrimaryButton(
-                                          text: 'Follow',
+                                          text: 'Takip Et',
                                           onPressed: () => _toggleFollow(user),
                                           icon: Icons.person_add,
                                         ),

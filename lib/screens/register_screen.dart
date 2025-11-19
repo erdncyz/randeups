@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../services/auth_service.dart';
 import '../providers/theme_provider.dart';
 import '../providers/language_provider.dart';
@@ -377,27 +378,45 @@ class _RegisterScreenState extends State<RegisterScreen>
 
                           const SizedBox(height: AppSpacing.huge),
 
-                          // App Logo
+                          // App Icon
                           ScaleTransition(
                             scale: _scaleAnimation,
                             child: FadeTransition(
                               opacity: _fadeAnimation,
-                              child: Container(
-                                width: 100,
-                                height: 100,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [colors.primary, colors.primaryDark],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
+                              child: Image.asset(
+                                'icons/randeups_icon.png',
+                                width: 120,
+                                height: 120,
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: AppSpacing.lg),
+
+                          // Tagline
+                          SlideTransition(
+                            position: _slideAnimation,
+                            child: FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'Planla. Takip Et. Rahatla.',
+                                    style: AppTypography.headingMedium.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    textAlign: TextAlign.center,
                                   ),
-                                  borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: Icon(
-                                  Icons.person_add_rounded,
-                                  size: 50,
-                                  color: isDark ? colors.textPrimary : Colors.white,
-                                ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Text(
+                                    'Hayatın hızına yetişmek için ihtiyacın olan tek takvim asistanı.',
+                                    style: AppTypography.bodyMedium.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
                               ),
                             ),
                           ),

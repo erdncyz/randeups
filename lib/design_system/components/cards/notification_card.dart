@@ -32,6 +32,8 @@ class NotificationCard extends StatelessWidget {
       case NotificationType.appointmentReminder:
         return theme.colorScheme.secondary;
       case NotificationType.newFollower:
+      case NotificationType.followRequest:
+      case NotificationType.followAccepted:
         return theme.colorScheme.tertiary;
       case NotificationType.newMessage:
         return theme.colorScheme.primary;
@@ -53,7 +55,10 @@ class NotificationCard extends StatelessWidget {
       case NotificationType.appointmentReminder:
         return Icons.notifications_active_outlined;
       case NotificationType.newFollower:
+      case NotificationType.followRequest:
         return Icons.person_add_outlined;
+      case NotificationType.followAccepted:
+        return Icons.check_circle_outline;
       case NotificationType.newMessage:
         return Icons.message_outlined;
       case NotificationType.system:

@@ -14,6 +14,7 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/privacy_settings_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/edit_profile_screen.dart';
 import 'screens/discover_screen.dart';
@@ -26,6 +27,8 @@ import 'screens/notifications_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/appointment_settings_screen.dart';
 import 'screens/followers_following_screen.dart';
+import 'screens/help_screen.dart';
+import 'screens/about_screen.dart';
 import 'services/auth_service.dart';
 import 'widgets/auth_wrapper.dart';
 import 'widgets/page_with_floating_settings.dart';
@@ -243,6 +246,10 @@ class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingO
                     child: SettingsScreen(),
                     showFloatingSettings: false,
                   ),
+              '/privacy-settings': (context) => const PageWithFloatingSettings(
+                    child: PrivacySettingsScreen(),
+                    showFloatingSettings: false,
+                  ),
               // '/profile' route removed - handled in onGenerateRoute to support userId parameter
               '/edit-profile': (context) => const PageWithFloatingSettings(
                     child: EditProfileScreen(),
@@ -277,6 +284,14 @@ class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingO
               '/appointment-settings': (context) =>
                   const PageWithFloatingSettings(
                     child: AppointmentSettingsScreen(),
+                    showFloatingSettings: false,
+                  ),
+              '/help': (context) => const PageWithFloatingSettings(
+                    child: HelpScreen(),
+                    showFloatingSettings: false,
+                  ),
+              '/about': (context) => const PageWithFloatingSettings(
+                    child: AboutScreen(),
                     showFloatingSettings: false,
                   ),
             },

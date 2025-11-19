@@ -1,242 +1,513 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:async';
-import 'package:image_picker/image_picker.dart';
-import 'dart:io';
 import '../models/user_model.dart';
+import '../models/appointment_model.dart';
 import '../services/auth_service.dart';
-import '../design_system/patterns/screen_wrapper.dart';
-import '../design_system/components/cards/base_card.dart';
-import '../design_system/components/buttons/primary_button.dart';
-import '../design_system/components/buttons/secondary_button.dart';
+import '../services/appointment_service.dart';
 import '../design_system/tokens/app_colors.dart';
 import '../design_system/tokens/app_typography.dart';
 import '../design_system/tokens/app_spacing.dart';
-import '../design_system/tokens/app_animations.dart';
+import '../widgets/mini_calendar_widget.dart';
 
 class ProfileScreen extends StatefulWidget {
-  final String? userId; // null ise kendi profilimiz
+  final String? userId;
   const ProfileScreen({super.key, this.userId});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen>
-    with TickerProviderStateMixin {
-  late AnimationController _fadeController;
-  late AnimationController _slideController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-
+class _ProfileScreenState extends State<ProfileScreen> {
   final AuthService _authService = AuthService();
+  final AppointmentService _appointmentService = AppointmentService();
   UserModel? _user;
-  Stream<UserModel?>? _userStream;
   StreamSubscription<UserModel?>? _userSubscription;
   bool _isLoading = true;
   bool _isFollowing = false;
   bool _isOwnProfile = false;
   bool _hasFollowRequestSent = false;
-  bool _hasFollowRequestReceived = false;
-  final ImagePicker _picker = ImagePicker();
+  DateTime _selectedMonth = DateTime.now();
+  Map<int, List<AppointmentModel>> _appointmentsByDay = {};
 
   @override
   void initState() {
     super.initState();
     _isOwnProfile = widget.userId == null;
-
-    _fadeController = AnimationController(
-      duration: AppAnimations.screenFade,
-      vsync: this,
-    );
-
-    _slideController = AnimationController(
-      duration: AppAnimations.screenSlide,
-      vsync: this,
-    );
-
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeInOut,
-    ));
-
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.3),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeOutCubic,
-    ));
-
     _loadUserProfile();
   }
 
   @override
   void dispose() {
     _userSubscription?.cancel();
-    _fadeController.dispose();
-    _slideController.dispose();
     super.dispose();
   }
 
   Future<void> _loadUserProfile() async {
     try {
       final userId = widget.userId ?? _authService.currentUser?.uid;
-      print('Loading profile for userId: $userId');
       if (userId != null) {
-        _userStream = _authService.streamUser(userId);
-        _userSubscription = _userStream!.listen((user) {
+        _userSubscription = _authService.streamUser(userId).listen((user) async {
           if (!mounted) return;
-          print(
-              'User loaded: ${user?.displayName}, ID: ${user?.id}, Email: ${user?.email}');
           setState(() {
             _user = user;
             _isLoading = false;
           });
-          if (!_isOwnProfile) {
-            _checkFollowStatus();
+          if (!_isOwnProfile && user != null) {
+            await _checkFollowStatus();
+            // Takip ediyorsa veya profil açıksa randevuları yükle
+            if (_isFollowing || !user.isPrivateProfile) {
+              _loadAppointmentsForMonth();
+            }
+          } else if (_isOwnProfile) {
+            // Kendi profiliyse randevuları yükle
+            _loadAppointmentsForMonth();
           }
-        });
-      } else {
-        setState(() {
-          _isLoading = false;
         });
       }
     } catch (e) {
-      print('Error loading profile: $e');
-      setState(() {
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
     }
-
-    _fadeController.forward();
-    Future.delayed(AppAnimations.staggerDelay, () {
-      _slideController.forward();
-    });
   }
 
   Future<void> _checkFollowStatus() async {
     if (_user != null && !_isOwnProfile) {
-      final currentUser = _authService.currentUser;
-      if (currentUser != null) {
-        final isFollowing = await _authService.isFollowingUser(_user!.id);
-        final hasFollowRequestSent =
-            await _authService.hasFollowRequestSent(_user!.id);
-        final hasFollowRequestReceived =
-            await _authService.hasFollowRequestFrom(_user!.id);
-
-        setState(() {
-          _isFollowing = isFollowing;
-          _hasFollowRequestSent = hasFollowRequestSent;
-          _hasFollowRequestReceived = hasFollowRequestReceived;
-        });
-      }
+      final isFollowing = await _authService.isFollowingUser(_user!.id);
+      final hasFollowRequestSent = await _authService.hasFollowRequestSent(_user!.id);
+      setState(() {
+        _isFollowing = isFollowing;
+        _hasFollowRequestSent = hasFollowRequestSent;
+      });
     }
   }
 
   Future<void> _toggleFollow() async {
     if (_user == null) return;
-
     try {
       if (_isFollowing) {
         await _authService.unfollowUser(_user!.id);
-        setState(() {
-          _isFollowing = false;
-        });
+        setState(() => _isFollowing = false);
       } else if (_hasFollowRequestSent) {
         await _authService.cancelFollowRequest(_user!.id);
-        setState(() {
-          _hasFollowRequestSent = false;
-        });
+        setState(() => _hasFollowRequestSent = false);
       } else {
-        await _authService.followUser(_user!.id);
-        // Check if it was a direct follow or follow request
-        final isFollowing = await _authService.isFollowingUser(_user!.id);
-        final hasFollowRequestSent =
-            await _authService.hasFollowRequestSent(_user!.id);
+        // Takip izni kontrolü
+        final canFollow = await _authService.canSendFollowRequest(_user!.id);
+        if (!canFollow) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Bu kullanıcı takip isteklerini kabul etmiyor'),
+                backgroundColor: Colors.orange,
+              ),
+            );
+          }
+          return;
+        }
 
+        await _authService.followUser(_user!.id);
+        final isFollowing = await _authService.isFollowingUser(_user!.id);
+        final hasFollowRequestSent = await _authService.hasFollowRequestSent(_user!.id);
         setState(() {
           _isFollowing = isFollowing;
           _hasFollowRequestSent = hasFollowRequestSent;
         });
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Hata: ${e.toString()}'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
-  Future<void> _handleFollowRequest() async {
-    if (_user == null) return;
-
+  Future<void> _loadAppointmentsForMonth() async {
     try {
-      if (_hasFollowRequestReceived) {
-        // Show dialog to accept/reject
-        final result = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('Takip İsteği'),
-            content: Text(
-                '${_user!.displayName} sizi takip etmek istiyor. Kabul ediyor musunuz?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: Text('Reddet'),
+      // Kendi profiliyse kendi ID'sini, değilse görüntülenen kullanıcının ID'sini kullan
+      final userId = _isOwnProfile 
+          ? _authService.currentUser?.uid 
+          : widget.userId;
+      
+      if (userId == null) return;
+
+      final firstDay = DateTime(_selectedMonth.year, _selectedMonth.month, 1);
+      final lastDay = DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0);
+
+      final appointments = <int, List<AppointmentModel>>{};
+
+      for (int day = 1; day <= lastDay.day; day++) {
+        final date = DateTime(_selectedMonth.year, _selectedMonth.month, day);
+        // Başka kullanıcının randevularını yüklerken özel metodu kullan
+        final dayAppointments = _isOwnProfile
+            ? await _appointmentService.getAppointmentsForDate(date)
+            : await _appointmentService.getAppointmentsForDateWithUserId(userId, date);
+        if (dayAppointments.isNotEmpty) {
+          appointments[day] = dayAppointments;
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _appointmentsByDay = appointments;
+        });
+      }
+    } catch (e) {
+      print('Randevular yüklenemedi: $e');
+    }
+  }
+
+  void _changeMonth(int delta) {
+    setState(() {
+      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + delta, 1);
+    });
+    _loadAppointmentsForMonth();
+  }
+
+  void _showDayAppointments(int day) {
+    final appointments = _appointmentsByDay[day] ?? [];
+    final date = DateTime(_selectedMonth.year, _selectedMonth.month, day);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colors = AppColors(isDark: isDark);
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: colors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.calendar_today, color: colors.primary, size: 24),
+                const SizedBox(width: AppSpacing.md),
+                Text(
+                  '${day} ${_getMonthName(_selectedMonth.month)} ${_selectedMonth.year}',
+                  style: AppTypography.headingMedium.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            if (appointments.isEmpty)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
+                    children: [
+                      Icon(Icons.event_busy, size: 48, color: colors.textTertiary),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        'Bu gün için randevu yok',
+                        style: AppTypography.bodyLarge.copyWith(color: colors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              ...appointments.map((appointment) => Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: colors.surfaceVariant,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.border),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: appointment.status == AppointmentStatus.accepted
+                            ? colors.primary
+                            : colors.secondary,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            appointment.title,
+                            style: AppTypography.bodyLarge.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Row(
+                            children: [
+                              Icon(Icons.access_time, size: 16, color: colors.textSecondary),
+                              const SizedBox(width: AppSpacing.xs),
+                              Text(
+                                '${appointment.dateTime.hour}:${appointment.dateTime.minute.toString().padLeft(2, '0')}',
+                                style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Icon(Icons.location_on, size: 16, color: colors.textSecondary),
+                              const SizedBox(width: AppSpacing.xs),
+                              Expanded(
+                                child: Text(
+                                  appointment.location,
+                                  style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool _canSeeAvailability() {
+    if (_isOwnProfile || _user == null) return true;
+    
+    final whoCanSee = _user!.privacySettings['whoCanSeeAvailability'] ?? 'everyone';
+    final currentUserId = _authService.currentUser?.uid;
+    
+    switch (whoCanSee) {
+      case 'everyone':
+        return true;
+      case 'followers':
+        return _isFollowing;
+      case 'nobody':
+        return false;
+      default:
+        return true;
+    }
+  }
+
+  Widget _buildAvailabilityInfo(AppColors colors) {
+    // Müsaitlik bilgisini gösterme izni kontrolü
+    if (!_canSeeAvailability()) {
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: colors.surfaceVariant,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: colors.border),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.lock_outline, color: colors.textTertiary, size: 24),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                'Müsaitlik bilgisi gizli',
+                style: AppTypography.bodyMedium.copyWith(
+                  color: colors.textSecondary,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
-              ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text('Kabul Et'),
+            ),
+          ],
+        ),
+      );
+    }
+    
+    final availableDays = _user!.availableDays;
+    final availableHours = _user!.availableHours;
+    final dayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+    
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: colors.surfaceVariant,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Icons.event_available,
+                  color: colors.primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  'Müsaitlik Bilgisi',
+                  style: AppTypography.bodyLarge.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              // Edit butonu sadece kendi profilinde
+              if (_isOwnProfile)
+                IconButton(
+                  icon: Icon(Icons.edit, color: colors.primary, size: 20),
+                  onPressed: () {
+                    Navigator.pushNamed(context, '/privacy-settings');
+                  },
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.primary.withValues(alpha: 0.1),
+                    padding: const EdgeInsets.all(8),
+                    minimumSize: const Size(36, 36),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          
+          // Müsait günler
+          Row(
+            children: [
+              Icon(Icons.calendar_today, size: 16, color: colors.textSecondary),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                'Müsait Günler: ',
+                style: AppTypography.bodySmall.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+              Expanded(
+                child: Wrap(
+                  spacing: AppSpacing.xs,
+                  children: availableDays.map((day) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: colors.primary.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Text(
+                        dayNames[day - 1],
+                        style: AppTypography.labelSmall.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
               ),
             ],
           ),
-        );
+          const SizedBox(height: AppSpacing.sm),
+          
+          // Müsait saatler
+          Row(
+            children: [
+              Icon(Icons.access_time, size: 16, color: colors.textSecondary),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                'Müsait Saatler: ',
+                style: AppTypography.bodySmall.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+              Text(
+                '${availableHours['start']} - ${availableHours['end']}',
+                style: AppTypography.bodySmall.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
-        if (result != null) {
-          if (result) {
-            await _authService.acceptFollowRequest(_user!.id);
-          } else {
-            await _authService.rejectFollowRequest(_user!.id);
-          }
-          setState(() {
-            _hasFollowRequestReceived = false;
-            if (result) {
-              _isFollowing = true;
-            }
-          });
-        }
-      }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Hata: ${e.toString()}'),
-          backgroundColor: Colors.red,
+  Widget _buildOtherUserContent(AppColors colors) {
+    // Kullanıcı gizli profil mi kontrol et
+    final isPrivate = _user!.isPrivateProfile;
+    
+    // Takip durumunu kontrol et
+    final canViewContent = !isPrivate || _isFollowing;
+
+    if (!canViewContent) {
+      // Gizli profil ve takip etmiyor
+      return Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Center(
+          child: Column(
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  color: colors.surfaceVariant,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.lock_outline, size: 40, color: colors.textTertiary),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                'Bu Hesap Gizli',
+                style: AppTypography.headingMedium.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Bu kullanıcının takvimini ve randevularını görmek için takip edin',
+                style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       );
     }
-  }
 
-  Future<void> _pickImage() async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      try {
-        await _authService.updateProfilePhoto(File(image.path));
-        _loadUserProfile(); // Reload profile
-      } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Fotoğraf yüklenemedi: ${e.toString()}'),
-            backgroundColor: Colors.red,
+    // Takip ediyor veya profil açık - sadece müsaitlik bilgisi göster
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Müsaitlik Bilgisi',
+            style: AppTypography.headingMedium.copyWith(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        );
-      }
-    }
+          const SizedBox(height: AppSpacing.md),
+          _buildAvailabilityInfo(colors),
+        ],
+      ),
+    );
   }
 
   @override
@@ -247,498 +518,783 @@ class _ProfileScreenState extends State<ProfileScreen>
 
     if (_isLoading) {
       return Scaffold(
-        body: ScreenWrapper(
-          isLoading: true,
-          loadingMessage: 'Loading profile...',
-          child: const SizedBox.shrink(),
+        backgroundColor: colors.background,
+        appBar: AppBar(
+          backgroundColor: colors.background,
+          elevation: 0,
+          leading: IconButton(
+            icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+            onPressed: () => Navigator.pop(context),
+          ),
         ),
+        body: Center(child: CircularProgressIndicator(color: colors.primary)),
       );
     }
 
     if (_user == null) {
       return Scaffold(
-        body: ScreenWrapper(
-          hasError: true,
-          errorTitle: 'User Not Found',
-          errorMessage: 'The user profile could not be found.',
-          onRetry: () => Navigator.pop(context),
-          child: const SizedBox.shrink(),
+        backgroundColor: colors.background,
+        appBar: AppBar(
+          backgroundColor: colors.background,
+          elevation: 0,
+          leading: IconButton(
+            icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+        body: Center(
+          child: Text('Kullanıcı bulunamadı', style: AppTypography.bodyLarge.copyWith(color: colors.textSecondary)),
         ),
       );
     }
 
     return Scaffold(
-      body: ScreenWrapper(
-        scrollable: true,
-        applyPadding: false,
+      backgroundColor: colors.background,
+      appBar: AppBar(
+        backgroundColor: colors.background,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          _user!.displayName,
+          style: AppTypography.headingMedium.copyWith(color: colors.textPrimary),
+        ),
+        actions: [
+          if (_isOwnProfile)
+            IconButton(
+              icon: Icon(Icons.menu, color: colors.textPrimary),
+              onPressed: () => Navigator.pushNamed(context, '/settings'),
+            ),
+        ],
+      ),
+      body: SingleChildScrollView(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header with back button and edit button
-            SlideTransition(
-                position: _slideAnimation,
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xxl),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: [
+                  // Profile Photo
+                  GestureDetector(
+                    onTap: _isOwnProfile ? () async {
+                      await Navigator.pushNamed(context, '/edit-profile');
+                      // Profil otomatik güncellenecek çünkü stream kullanıyoruz
+                    } : null,
+                    child: Container(
+                      width: 90,
+                      height: 90,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: colors.border, width: 1),
+                      ),
+                      child: ClipOval(
+                        child: _user!.photoURL != null && _user!.photoURL!.isNotEmpty
+                            ? Image.network(
+                                _user!.photoURL!,
+                                fit: BoxFit.cover,
+                                width: 90,
+                                height: 90,
+                                loadingBuilder: (context, child, loadingProgress) {
+                                  if (loadingProgress == null) return child;
+                                  return Container(
+                                    color: colors.surfaceVariant,
+                                    child: Center(
+                                      child: CircularProgressIndicator(
+                                        color: colors.primary,
+                                        strokeWidth: 2,
+                                        value: loadingProgress.expectedTotalBytes != null
+                                            ? loadingProgress.cumulativeBytesLoaded /
+                                                loadingProgress.expectedTotalBytes!
+                                            : null,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                errorBuilder: (context, error, stackTrace) {
+                                  print('Profile photo error: $error');
+                                  print('Photo URL: ${_user!.photoURL}');
+                                  return Container(
+                                    color: colors.surfaceVariant,
+                                    child: Icon(Icons.person, size: 45, color: colors.textTertiary),
+                                  );
+                                },
+                              )
+                            : Container(
+                                color: colors.surfaceVariant,
+                                child: Icon(Icons.person, size: 45, color: colors.textTertiary),
+                              ),
+                      ),
+                    ),
+                  ),
+                  
+                  const SizedBox(width: AppSpacing.xl),
+                  
+                  // Stats
+                  Expanded(
                     child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        Container(
+                        _buildStatColumn('0', 'Gönderiler', colors),
+                        _buildStatColumn('${_user!.followers.length}', 'Takipçi', colors, onTap: () {
+                          Navigator.pushNamed(context, '/followers-following', arguments: {
+                            'userId': _user!.id,
+                            'initialTab': 0,
+                          });
+                        }),
+                        _buildStatColumn('${_user!.following.length}', 'Takip', colors, onTap: () {
+                          Navigator.pushNamed(context, '/followers-following', arguments: {
+                            'userId': _user!.id,
+                            'initialTab': 1,
+                          });
+                        }),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            
+            // Name and Bio
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _user!.displayName,
+                    style: AppTypography.bodyLarge.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  if (_user!.bio != null && _user!.bio!.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      _user!.bio!,
+                      style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            
+            const SizedBox(height: AppSpacing.lg),
+            
+            // Action Buttons (only for other profiles)
+            if (!_isOwnProfile)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: _buildOtherProfileButtons(colors),
+              ),
+            
+            if (!_isOwnProfile) const SizedBox(height: AppSpacing.lg),
+            
+            // Interests
+            if (_user!.interests.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: Text(
+                  'İlgi Alanları',
+                  style: AppTypography.bodyLarge.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: _user!.interests.map((interest) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: colors.border),
+                      ),
+                      child: Text(
+                        interest,
+                        style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            
+            // Social Media Links
+            if (_user!.socialMediaLinks.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: Text(
+                  'Sosyal Medya Linkleri',
+                  style: AppTypography.bodyLarge.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: Row(
+                  children: _user!.socialMediaLinks.take(5).map((link) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.sm),
+                      child: GestureDetector(
+                        onTap: () {
+                          // Open link in browser
+                        },
+                        child: Container(
+                          width: 40,
+                          height: 40,
                           decoration: BoxDecoration(
                             color: colors.surfaceVariant,
-                            borderRadius: BorderRadius.circular(12),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: colors.border),
                           ),
-                          child: IconButton(
-                            onPressed: () => Navigator.pop(context),
-                            icon: Icon(
-                              Icons.arrow_back_ios_rounded,
-                              color: colors.textPrimary,
-                              size: 20,
-                            ),
+                          child: Icon(
+                            _getSocialMediaIcon(link),
+                            size: 20,
+                            color: colors.textPrimary,
                           ),
                         ),
-                        const Spacer(),
-                        if (_isOwnProfile)
-                          Container(
-                            decoration: BoxDecoration(
-                              color: colors.surfaceVariant,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: IconButton(
-                              onPressed: () {
-                                Navigator.pushNamed(context, '/edit-profile');
-                              },
-                              icon: Icon(
-                                Icons.edit_rounded,
-                                color: colors.textPrimary,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  }).toList(),
                 ),
               ),
-
-            // Profile Photo and Basic Info
-            SlideTransition(
-                position: _slideAnimation,
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                    child: Column(
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            
+            // Edit Profile Button (for own profile, after social media links)
+            if (_isOwnProfile) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: _buildOwnProfileButtons(colors),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            
+            // Divider
+            Divider(height: 1, color: colors.border),
+            
+            // Availability Info and Calendar Section
+            if (_isOwnProfile) ...[
+              // Müsaitlik Bilgisi
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Müsaitlik Bilgisi',
+                      style: AppTypography.headingMedium.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _buildAvailabilityInfo(colors),
+                  ],
+                ),
+              ),
+              
+              // Yaklaşan Randevular
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // Profile Photo
-                        GestureDetector(
-                          onTap: _isOwnProfile ? _pickImage : null,
-                          child: Stack(
-                            children: [
-                              Container(
-                                width: 120,
-                                height: 120,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    colors: [colors.primary, colors.secondary],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: colors.primary.withValues(alpha: 0.3),
-                                      blurRadius: 20,
-                                      offset: const Offset(0, 10),
-                                    ),
-                                  ],
-                                ),
-                                child: ClipOval(
-                                  child: _user!.photoURL != null &&
-                                          _user!.photoURL!.isNotEmpty
-                                      ? CachedNetworkImage(
-                                          imageUrl: _user!.photoURL!,
-                                          fit: BoxFit.cover,
-                                          placeholder: (context, url) =>
-                                              Container(
-                                            color: colors.surfaceVariant,
-                                            child: Icon(
-                                              Icons.person,
-                                              size: 60,
-                                              color: colors.textTertiary,
-                                            ),
-                                          ),
-                                          errorWidget: (context, url, error) =>
-                                              Icon(
-                                            Icons.person,
-                                            size: 60,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.person,
-                                          size: 60,
-                                          color: Colors.white,
-                                        ),
-                                ),
-                              ),
-                              if (_isOwnProfile)
-                                Positioned(
-                                  bottom: 0,
-                                  right: 0,
-                                  child: Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [colors.accent, colors.secondary],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: colors.background,
-                                        width: 3,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: colors.accent.withValues(alpha: 0.4),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ],
-                                    ),
-                                    child: const Icon(
-                                      Icons.add,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: AppSpacing.xl),
-
-                        // Name and Verification Status
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              _user!.displayName,
-                              style: AppTypography.displayMedium.copyWith(
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                            if (_user!.emailVerified)
-                              Container(
-                                margin: const EdgeInsets.only(left: AppSpacing.sm),
-                                padding: const EdgeInsets.all(AppSpacing.xs),
-                                decoration: BoxDecoration(
-                                  color: colors.success,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(
-                                  Icons.verified,
-                                  color: Colors.white,
-                                  size: 16,
-                                ),
-                              ),
-                          ],
-                        ),
-
-                        const SizedBox(height: AppSpacing.sm),
-
-                        // Email
                         Text(
-                          _user!.email,
-                          style: AppTypography.bodyLarge.copyWith(
-                            color: colors.textSecondary,
+                          'Yaklaşan Randevularım',
+                          style: AppTypography.headingMedium.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-
-                        const SizedBox(height: AppSpacing.xxl),
-
-                        // Follow/Unfollow Button
-                        if (!_isOwnProfile) _buildFollowButton(colors),
-
-                        const SizedBox(height: AppSpacing.xxl),
-
-                        // Stats Row
-                        BaseCard(
-                          padding: const EdgeInsets.all(AppSpacing.xl),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
-                            children: [
-                              _buildStatItem(
-                                'Followers',
-                                _user!.followers.length.toString(),
-                                Icons.people,
-                                colors,
-                              ),
-                              _buildStatItem(
-                                'Following',
-                                _user!.following.length.toString(),
-                                Icons.person_add,
-                                colors,
-                              ),
-                              _buildStatItem(
-                                'Appointments',
-                                '0', // TODO: Add appointment count
-                                Icons.calendar_today,
-                                colors,
-                              ),
-                            ],
+                        TextButton(
+                          onPressed: () => Navigator.pushNamed(context, '/appointments'),
+                          child: Text(
+                            'Tümünü Gör',
+                            style: AppTypography.labelMedium.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: AppSpacing.md),
+                    _buildUpcomingAppointments(colors),
+                  ],
                 ),
               ),
-
-              const SizedBox(height: AppSpacing.xxxl),
-
-            // Bio Section
-            if (_user!.bio != null && _user!.bio!.isNotEmpty)
-              SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                      child: BaseCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.info_outline,
-                                  color: colors.primary,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  'About',
-                                  style: AppTypography.headingMedium.copyWith(
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            Text(
-                              _user!.bio!,
-                              style: AppTypography.bodyMedium.copyWith(
-                                color: colors.textSecondary,
-                                height: 1.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-            if (_user!.bio != null && _user!.bio!.isNotEmpty)
-              const SizedBox(height: AppSpacing.xl),
-
-            // Interests Section
-            if (_user!.interests.isNotEmpty)
-              SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                      child: BaseCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.interests,
-                                  color: colors.primary,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  'Interests',
-                                  style: AppTypography.headingMedium.copyWith(
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            Wrap(
-                              spacing: AppSpacing.sm,
-                              runSpacing: AppSpacing.sm,
-                              children: _user!.interests.map((interest) {
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.md,
-                                    vertical: AppSpacing.sm,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colors.primary.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: colors.primary.withValues(alpha: 0.3),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    interest,
-                                    style: AppTypography.labelMedium.copyWith(
-                                      color: colors.primary,
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-            if (_user!.interests.isNotEmpty)
-              const SizedBox(height: AppSpacing.xl),
-
-            // Social Media Links
-            if (_user!.socialMediaLinks.isNotEmpty)
-              SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                      child: BaseCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.link,
-                                  color: colors.primary,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  'Social Media',
-                                  style: AppTypography.headingMedium.copyWith(
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            ..._user!.socialMediaLinks.map((link) {
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.link,
-                                      color: colors.textSecondary,
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Expanded(
-                                      child: Text(
-                                        link,
-                                        style: AppTypography.bodyMedium.copyWith(
-                                          color: colors.primary,
-                                          decoration: TextDecoration.underline,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-            const SizedBox(height: AppSpacing.huge),
+            ] else
+              _buildOtherUserContent(colors),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildStatItem(
-      String label, String value, IconData icon, AppColors colors) {
-    return Column(
+  Widget _buildStatColumn(String value, String label, AppColors colors, {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: AppTypography.headingMedium.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            label,
+            style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOwnProfileButtons(AppColors colors) {
+    return Row(
       children: [
-        Container(
-          width: 50,
-          height: 50,
-          decoration: BoxDecoration(
-            color: colors.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Icon(
-            icon,
-            color: colors.primary,
-            size: 24,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          value,
-          style: AppTypography.headingLarge.copyWith(
-            color: colors.textPrimary,
-          ),
-        ),
-        Text(
-          label,
-          style: AppTypography.labelMedium.copyWith(
-            color: colors.textSecondary,
-          ),
+        Expanded(
+          child: _buildButton('Profili Düzenle', colors, () async {
+            await Navigator.pushNamed(context, '/edit-profile');
+            // Profil otomatik güncellenecek çünkü stream kullanıyoruz
+          }),
         ),
       ],
     );
   }
 
-  Widget _buildFollowButton(AppColors colors) {
-    if (_hasFollowRequestReceived) {
-      return PrimaryButton(
-        text: 'Respond to Follow Request',
-        onPressed: _handleFollowRequest,
-        icon: Icons.person_add,
-        width: double.infinity,
+  Widget _buildOtherProfileButtons(AppColors colors) {
+    return Row(
+      children: [
+        Expanded(
+          child: _buildButton(
+            _isFollowing ? 'Takip Ediliyor' : (_hasFollowRequestSent ? 'İstek Gönderildi' : 'Takip Et'),
+            colors,
+            _toggleFollow,
+            isPrimary: !_isFollowing && !_hasFollowRequestSent,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: _buildButton('Mesaj', colors, () async {
+            if (_user != null) {
+              // Mesaj gönderme izni kontrolü
+              final canMessage = await _authService.canSendMessage(_user!.id);
+              if (!canMessage) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Bu kullanıcıya mesaj gönderemezsiniz'),
+                      backgroundColor: Colors.orange,
+                    ),
+                  );
+                }
+                return;
+              }
+
+              if (mounted) {
+                Navigator.pushNamed(
+                  context,
+                  '/chat',
+                  arguments: {
+                    'userId': _user!.id,
+                    'userName': _user!.displayName,
+                    'userPhoto': _user!.photoURL,
+                  },
+                );
+              }
+            }
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildButton(String text, AppColors colors, VoidCallback onPressed, {IconData? icon, bool isIconOnly = false, bool isPrimary = false}) {
+    return SizedBox(
+      height: 32,
+      child: ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: isPrimary ? colors.primary : colors.surfaceVariant,
+          foregroundColor: isPrimary ? Colors.white : colors.textPrimary,
+          elevation: 0,
+          padding: EdgeInsets.symmetric(horizontal: isIconOnly ? 0 : AppSpacing.md),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(color: isPrimary ? colors.primary : colors.border),
+          ),
+        ),
+        child: isIconOnly
+            ? Icon(icon, size: 18)
+            : Text(
+                text,
+                style: AppTypography.labelMedium.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: isPrimary ? Colors.white : colors.textPrimary,
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildMiniCalendar(AppColors colors) {
+    final now = DateTime.now();
+    final firstDayOfMonth = DateTime(_selectedMonth.year, _selectedMonth.month, 1);
+    final lastDayOfMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0);
+    final daysInMonth = lastDayOfMonth.day;
+    final firstWeekday = firstDayOfMonth.weekday;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        children: [
+          // Month/Year Header with navigation
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                icon: Icon(Icons.chevron_left, color: colors.textPrimary),
+                onPressed: () => _changeMonth(-1),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              ),
+              Text(
+                '${_getMonthName(_selectedMonth.month)} ${_selectedMonth.year}',
+                style: AppTypography.bodyLarge.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              IconButton(
+                icon: Icon(Icons.chevron_right, color: colors.textPrimary),
+                onPressed: () => _changeMonth(1),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          
+          // Weekday Headers
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: List.generate(7, (index) {
+              final days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+              final isWeekend = index >= 5; // Cumartesi ve Pazar
+              return SizedBox(
+                width: 36,
+                child: Center(
+                  child: Text(
+                    days[index],
+                    style: AppTypography.labelSmall.copyWith(
+                      color: isWeekend ? colors.error : colors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          
+          // Calendar Grid
+          ...List.generate((daysInMonth + firstWeekday - 1) ~/ 7 + 1, (weekIndex) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: List.generate(7, (dayIndex) {
+                  final dayNumber = weekIndex * 7 + dayIndex - firstWeekday + 2;
+                  final isValidDay = dayNumber > 0 && dayNumber <= daysInMonth;
+                  final isToday = isValidDay && 
+                      dayNumber == now.day && 
+                      _selectedMonth.month == now.month && 
+                      _selectedMonth.year == now.year;
+                  final hasAppointments = isValidDay && _appointmentsByDay.containsKey(dayNumber);
+                  final isWeekend = dayIndex >= 5; // Cumartesi ve Pazar
+                  final appointmentCount = hasAppointments ? _appointmentsByDay[dayNumber]!.length : 0;
+
+                  return SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: isValidDay
+                        ? GestureDetector(
+                            onTap: () => _showDayAppointments(dayNumber),
+                            child: Stack(
+                              children: [
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: isToday 
+                                        ? colors.primary 
+                                        : hasAppointments
+                                            ? colors.primary.withValues(alpha: 0.15)
+                                            : isWeekend
+                                                ? colors.error.withValues(alpha: 0.05)
+                                                : Colors.transparent,
+                                    shape: BoxShape.circle,
+                                    border: hasAppointments && !isToday
+                                        ? Border.all(
+                                            color: colors.primary.withValues(alpha: 0.5), 
+                                            width: 2,
+                                          )
+                                        : isWeekend && !hasAppointments
+                                            ? Border.all(
+                                                color: colors.error.withValues(alpha: 0.2),
+                                                width: 1,
+                                              )
+                                            : null,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      '$dayNumber',
+                                      style: AppTypography.bodySmall.copyWith(
+                                        color: isToday 
+                                            ? Colors.white 
+                                            : isWeekend
+                                                ? colors.error
+                                                : colors.textPrimary,
+                                        fontWeight: isToday || hasAppointments ? FontWeight.w600 : FontWeight.normal,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                // Randevu sayısı göstergesi
+                                if (hasAppointments && appointmentCount > 0)
+                                  Positioned(
+                                    top: 2,
+                                    right: 2,
+                                    child: Container(
+                                      width: 14,
+                                      height: 14,
+                                      decoration: BoxDecoration(
+                                        color: isToday ? Colors.white : colors.primary,
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(alpha: 0.2),
+                                            blurRadius: 2,
+                                            offset: const Offset(0, 1),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Center(
+                                        child: Text(
+                                          '$appointmentCount',
+                                          style: TextStyle(
+                                            color: isToday ? colors.primary : Colors.white,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          )
+                        : const SizedBox(),
+                  );
+                }),
+              ),
+            );
+          }),
+          
+          const SizedBox(height: AppSpacing.md),
+          
+          // Quick Actions
+          if (_isOwnProfile)
+            _buildButton('Randevularım', colors, () {
+              Navigator.pushNamed(context, '/appointments');
+            }, isPrimary: true)
+          else
+            _buildButton('Randevu Oluştur', colors, () {
+              Navigator.pushNamed(
+                context,
+                '/create-appointment',
+                arguments: {'receiverId': _user?.id},
+              );
+            }, isPrimary: true),
+        ],
+      ),
+    );
+  }
+
+  String _getMonthName(int month) {
+    const months = [
+      'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+      'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+    ];
+    return months[month - 1];
+  }
+
+  Widget _buildUpcomingAppointments(AppColors colors) {
+    // Tüm randevuları al ve yaklaşan olanları filtrele
+    final now = DateTime.now();
+    final upcomingAppointments = _appointmentsByDay.values
+        .expand((list) => list)
+        .where((appointment) => 
+            appointment.dateTime.isAfter(now) &&
+            (appointment.status == AppointmentStatus.accepted ||
+             appointment.status == AppointmentStatus.pending))
+        .toList()
+      ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
+
+    if (upcomingAppointments.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        decoration: BoxDecoration(
+          color: colors.surfaceVariant,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: colors.border),
+        ),
+        child: Column(
+          children: [
+            Icon(Icons.event_busy, size: 48, color: colors.textTertiary),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Yaklaşan randevu yok',
+              style: AppTypography.bodyLarge.copyWith(
+                color: colors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Takvim ekranından randevularınızı görüntüleyin',
+              style: AppTypography.bodySmall.copyWith(
+                color: colors.textTertiary,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       );
-    } else if (_isFollowing) {
-      return SecondaryButton(
-        text: 'Unfollow',
-        onPressed: _toggleFollow,
-        icon: Icons.person_remove,
-        width: double.infinity,
-      );
-    } else if (_hasFollowRequestSent) {
-      return SecondaryButton(
-        text: 'Follow Request Sent',
-        onPressed: _toggleFollow,
-        icon: Icons.schedule,
-        width: double.infinity,
-      );
+    }
+
+    return Column(
+      children: upcomingAppointments.take(3).map((appointment) {
+        return Container(
+          margin: const EdgeInsets.only(bottom: AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: colors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 4,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: appointment.status == AppointmentStatus.accepted
+                      ? colors.primary
+                      : colors.secondary,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      appointment.title,
+                      style: AppTypography.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Row(
+                      children: [
+                        Icon(Icons.calendar_today, size: 14, color: colors.textSecondary),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          '${appointment.dateTime.day}/${appointment.dateTime.month}/${appointment.dateTime.year}',
+                          style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Icon(Icons.access_time, size: 14, color: colors.textSecondary),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          '${appointment.dateTime.hour}:${appointment.dateTime.minute.toString().padLeft(2, '0')}',
+                          style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: appointment.status == AppointmentStatus.accepted
+                      ? colors.primary.withValues(alpha: 0.1)
+                      : colors.secondary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  appointment.status == AppointmentStatus.accepted ? 'Kabul' : 'Bekliyor',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: appointment.status == AppointmentStatus.accepted
+                        ? colors.primary
+                        : colors.secondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  IconData _getSocialMediaIcon(String url) {
+    final lowerUrl = url.toLowerCase();
+    if (lowerUrl.contains('twitter.com') || lowerUrl.contains('x.com')) {
+      return Icons.close; // X (Twitter) icon
+    } else if (lowerUrl.contains('instagram.com')) {
+      return Icons.camera_alt;
+    } else if (lowerUrl.contains('linkedin.com')) {
+      return Icons.work;
+    } else if (lowerUrl.contains('facebook.com')) {
+      return Icons.facebook;
+    } else if (lowerUrl.contains('github.com')) {
+      return Icons.code;
+    } else if (lowerUrl.contains('youtube.com')) {
+      return Icons.play_circle;
+    } else if (lowerUrl.contains('tiktok.com')) {
+      return Icons.music_note;
     } else {
-      return PrimaryButton(
-        text: 'Follow',
-        onPressed: _toggleFollow,
-        icon: Icons.person_add,
-        width: double.infinity,
-      );
+      return Icons.link;
     }
   }
 }

@@ -44,6 +44,8 @@ class UserModel {
       },
       'maxAppointmentsPerDay': 5,
       'minNoticeHours': 2, // En az kaç saat önceden randevu alınabilir
+      'blockedDates': [], // Kapalı günler (ISO 8601 format: 'yyyy-MM-dd')
+      'blockedTimeSlots': {}, // Kapalı saatler (Map<String, List<String>> - 'yyyy-MM-dd': ['09:00', '10:00'])
     },
     required this.createdAt,
     required this.lastSeen,
@@ -77,6 +79,7 @@ class UserModel {
         },
         'maxAppointmentsPerDay': 5,
         'minNoticeHours': 2,
+        'blockedDates': [],
       }),
       createdAt: (map['createdAt'] as Timestamp).toDate(),
       lastSeen: (map['lastSeen'] as Timestamp).toDate(),
@@ -162,4 +165,19 @@ class UserModel {
   Map<String, String> get availableHours => Map<String, String>.from(appointmentSettings['availableHours'] ?? {'start': '09:00', 'end': '18:00'});
   int get maxAppointmentsPerDay => appointmentSettings['maxAppointmentsPerDay'] ?? 5;
   int get minNoticeHours => appointmentSettings['minNoticeHours'] ?? 2;
+  List<String> get blockedDates => List<String>.from(appointmentSettings['blockedDates'] ?? []);
+  Map<String, List<String>> get blockedTimeSlots {
+    final slots = appointmentSettings['blockedTimeSlots'] ?? {};
+    return Map<String, List<String>>.from(
+      slots.map((key, value) => MapEntry(key.toString(), List<String>.from(value ?? []))),
+    );
+  }
+  
+  // Belirli bir tarih ve saatin kapalı olup olmadığını kontrol et
+  bool isTimeSlotBlocked(DateTime dateTime) {
+    final dateStr = '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')}';
+    final timeStr = '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+    final blockedSlots = blockedTimeSlots[dateStr] ?? [];
+    return blockedSlots.contains(timeStr);
+  }
 }

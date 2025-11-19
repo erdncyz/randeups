@@ -201,22 +201,108 @@ class _MessagesScreenState extends State<MessagesScreen>
 
                             return Container(
                               margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                              child: BaseCard(
-                                padding: AppSpacing.paddingLG,
-                                onTap: () async {
-                                  await Navigator.pushNamed(
-                                    context,
-                                    '/chat',
-                                    arguments: {
-                                      'userId': conversation.otherUserId,
-                                      'userName': otherUser?.displayName ??
-                                          'Bilinmeyen Kullanıcı',
+                              child: Dismissible(
+                                key: Key(conversation.otherUserId),
+                                direction: DismissDirection.endToStart,
+                                background: Container(
+                                  alignment: Alignment.centerRight,
+                                  padding: const EdgeInsets.only(right: AppSpacing.lg),
+                                  decoration: BoxDecoration(
+                                    color: colors.error,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.white,
+                                    size: 28,
+                                  ),
+                                ),
+                                confirmDismiss: (direction) async {
+                                  return await showDialog(
+                                    context: context,
+                                    builder: (BuildContext context) {
+                                      return AlertDialog(
+                                        backgroundColor: colors.surface,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        title: Text(
+                                          'Sohbeti Sil',
+                                          style: AppTypography.headingMedium.copyWith(
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                        content: Text(
+                                          '${otherUser?.displayName ?? "Bu kullanıcı"} ile olan tüm mesajları silmek istediğinizden emin misiniz?',
+                                          style: AppTypography.bodyMedium.copyWith(
+                                            color: colors.textSecondary,
+                                          ),
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.of(context).pop(false),
+                                            child: Text(
+                                              'İptal',
+                                              style: TextStyle(color: colors.textSecondary),
+                                            ),
+                                          ),
+                                          ElevatedButton(
+                                            onPressed: () => Navigator.of(context).pop(true),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: colors.error,
+                                            ),
+                                            child: const Text(
+                                              'Sil',
+                                              style: TextStyle(color: Colors.white),
+                                            ),
+                                          ),
+                                        ],
+                                      );
                                     },
                                   );
-                                  // Refresh conversations when returning from chat
-                                  _loadData();
                                 },
-                                child: Row(
+                                onDismissed: (direction) async {
+                                  try {
+                                    await _messageService.clearConversation(conversation.otherUserId);
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: const Text('Sohbet silindi'),
+                                          backgroundColor: Colors.green,
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    }
+                                    _loadData();
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Sohbet silinemedi: $e'),
+                                          backgroundColor: Colors.red,
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    }
+                                    _loadData();
+                                  }
+                                },
+                                child: BaseCard(
+                                  padding: AppSpacing.paddingLG,
+                                  onTap: () async {
+                                    await Navigator.pushNamed(
+                                      context,
+                                      '/chat',
+                                      arguments: {
+                                        'userId': conversation.otherUserId,
+                                        'userName': otherUser?.displayName ??
+                                            'Bilinmeyen Kullanıcı',
+                                      },
+                                    );
+                                    // Refresh conversations when returning from chat
+                                    _loadData();
+                                  },
+                                  child: Row(
                                   children: [
                                     // User Avatar
                                     Stack(
@@ -368,9 +454,10 @@ class _MessagesScreenState extends State<MessagesScreen>
                                   ],
                                 ),
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          );
+                        },
+                      ),
                 ),
               ),
             ),

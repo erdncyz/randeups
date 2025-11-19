@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../design_system/components/buttons/primary_button.dart';
 import '../design_system/tokens/app_colors.dart';
 import '../design_system/tokens/app_typography.dart';
@@ -221,11 +222,24 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                     ),
                                   ],
                                 ),
-                                child: Icon(
-                                  item.icon,
-                                  size: 60,
-                                  color: Colors.white,
-                                ),
+                                child: index == 0
+                                    ? ClipRRect(
+                                        borderRadius: BorderRadius.circular(60),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(15),
+                                          color: Colors.white,
+                                          child: Image.asset(
+                                            'logo/randeups_logo.png',
+                                            width: 90,
+                                            height: 90,
+                                          ),
+                                        ),
+                                      )
+                                    : Icon(
+                                        item.icon,
+                                        size: 60,
+                                        color: Colors.white,
+                                      ),
                               ),
 
                               const SizedBox(height: AppSpacing.huge),

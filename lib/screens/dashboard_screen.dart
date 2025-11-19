@@ -4,6 +4,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:async';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
+import '../services/message_service.dart';
 import '../providers/theme_provider.dart';
 import '../design_system/patterns/screen_wrapper.dart';
 import '../design_system/components/cards/base_card.dart';
@@ -29,10 +31,15 @@ class _DashboardScreenState extends State<DashboardScreen>
   late Animation<Offset> _slideAnimation;
 
   final AuthService _authService = AuthService();
+  final NotificationService _notificationService = NotificationService();
+  final MessageService _messageService = MessageService();
   UserModel? _user;
   bool _isLoading = true;
   Stream<UserModel?>? _userStream;
   StreamSubscription<UserModel?>? _userSubscription;
+  StreamSubscription<int>? _notificationCountSubscription;
+  int _unreadNotificationsCount = 0;
+  int _unreadMessagesCount = 0;
 
   @override
   void initState() {
@@ -70,6 +77,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void dispose() {
     _userSubscription?.cancel();
+    _notificationCountSubscription?.cancel();
     _fadeController.dispose();
     _slideController.dispose();
     super.dispose();
@@ -92,6 +100,10 @@ class _DashboardScreenState extends State<DashboardScreen>
           _isLoading = false;
         });
       });
+      
+      // Load notification and message counts
+      _loadNotificationCount();
+      _loadMessageCount();
     } catch (e) {
       setState(() {
         _isLoading = false;
@@ -102,6 +114,50 @@ class _DashboardScreenState extends State<DashboardScreen>
     Future.delayed(AppAnimations.staggerDelay, () {
       _slideController.forward();
     });
+  }
+
+  Future<void> _loadNotificationCount() async {
+    try {
+      // Stream ile gerçek zamanlı bildirim sayısını dinle
+      _notificationCountSubscription = _notificationService.getUnreadCount().listen((count) {
+        if (mounted) {
+          setState(() {
+            _unreadNotificationsCount = count;
+          });
+        }
+      });
+    } catch (e) {
+      print('Error loading notification count: $e');
+    }
+  }
+
+  Future<void> _loadMessageCount() async {
+    try {
+      final count = await _messageService.getUnreadMessageCount();
+      if (mounted) {
+        setState(() {
+          _unreadMessagesCount = count;
+        });
+      }
+    } catch (e) {
+      print('Error loading message count: $e');
+    }
+  }
+
+  String _cleanPhotoUrl(String photoUrl) {
+    try {
+      final uri = Uri.parse(photoUrl);
+      if (uri.host.contains('googleusercontent.com')) {
+        String cleanUrl = photoUrl;
+        if (cleanUrl.contains('=')) {
+          cleanUrl = cleanUrl.substring(0, cleanUrl.indexOf('='));
+        }
+        return '$cleanUrl=s400-c';
+      }
+      return photoUrl;
+    } catch (e) {
+      return photoUrl;
+    }
   }
 
   Widget _buildQuickAction(String title, IconData icon, Color color,
@@ -170,6 +226,30 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
+  Widget _buildInlineStatItem(String value, String label, AppColors colors, {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: AppTypography.headingMedium.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colors.textPrimary,
+            ),
+          ),
+          Text(
+            label,
+            style: AppTypography.bodySmall.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
@@ -178,6 +258,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     return Scaffold(
       body: ScreenWrapper(
+        scrollable: true,
         isLoading: _isLoading,
         loadingMessage: 'Profil yükleniyor...',
         hasError: _user == null && !_isLoading,
@@ -224,24 +305,39 @@ class _DashboardScreenState extends State<DashboardScreen>
                             child: ClipOval(
                               child: _user?.photoURL != null &&
                                       _user!.photoURL!.isNotEmpty
-                                  ? CachedNetworkImage(
-                                      imageUrl: _user!.photoURL!,
+                                  ? Image.network(
+                                      _cleanPhotoUrl(_user!.photoURL!),
                                       fit: BoxFit.cover,
-                                      placeholder: (context, url) =>
-                                          Container(
-                                        color: appColors.surfaceVariant,
-                                        child: Icon(
-                                          Icons.person,
-                                          size: 40,
-                                          color: appColors.textSecondary,
-                                        ),
-                                      ),
-                                      errorWidget: (context, url, error) =>
-                                          Icon(
-                                        Icons.person,
-                                        size: 40,
-                                        color: appColors.textSecondary,
-                                      ),
+                                      width: 80,
+                                      height: 80,
+                                      loadingBuilder: (context, child, loadingProgress) {
+                                        if (loadingProgress == null) return child;
+                                        return Container(
+                                          color: appColors.surfaceVariant,
+                                          child: Center(
+                                            child: CircularProgressIndicator(
+                                              color: appColors.primary,
+                                              strokeWidth: 2,
+                                              value: loadingProgress.expectedTotalBytes != null
+                                                  ? loadingProgress.cumulativeBytesLoaded /
+                                                      loadingProgress.expectedTotalBytes!
+                                                  : null,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      errorBuilder: (context, error, stackTrace) {
+                                        print('Dashboard photo error: $error');
+                                        print('Photo URL: ${_user!.photoURL}');
+                                        return Container(
+                                          color: appColors.surfaceVariant,
+                                          child: Icon(
+                                            Icons.person,
+                                            size: 40,
+                                            color: appColors.textSecondary,
+                                          ),
+                                        );
+                                      },
                                     )
                                   : Icon(
                                       Icons.person,
@@ -255,50 +351,117 @@ class _DashboardScreenState extends State<DashboardScreen>
 
                       const SizedBox(width: AppSpacing.xl),
 
-                      // Welcome Text
+                      // Welcome Text and Stats
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'Hoş Geldiniz! 👋',
-                              style: AppTypography.labelMedium.copyWith(
-                                color: appColors.textSecondary,
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.pushNamed(context, '/profile');
+                              },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Hoş Geldiniz! 👋',
+                                    style: AppTypography.labelMedium.copyWith(
+                                      color: appColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Text(
+                                    _user?.displayName ?? 'Kullanıcı',
+                                    style: AppTypography.displaySmall.copyWith(
+                                      color: appColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              _user?.displayName ?? 'Kullanıcı',
-                              style: AppTypography.displaySmall.copyWith(
-                                color: appColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              'Bugün harika bir gün!',
-                              style: AppTypography.bodyMedium.copyWith(
-                                color: appColors.textSecondary,
-                              ),
+                            const SizedBox(height: AppSpacing.md),
+                            // Stats Row
+                            Row(
+                              children: [
+                                _buildInlineStatItem(
+                                  '${_user?.followers.length ?? 0}',
+                                  'Takipçi',
+                                  appColors,
+                                  onTap: () {
+                                    if (_user != null) {
+                                      Navigator.pushNamed(
+                                        context,
+                                        '/followers-following',
+                                        arguments: {
+                                          'userId': _user!.id,
+                                          'initialTab': 0,
+                                        },
+                                      );
+                                    }
+                                  },
+                                ),
+                                const SizedBox(width: AppSpacing.xl),
+                                _buildInlineStatItem(
+                                  '${_user?.following.length ?? 0}',
+                                  'Takip',
+                                  appColors,
+                                  onTap: () {
+                                    if (_user != null) {
+                                      Navigator.pushNamed(
+                                        context,
+                                        '/followers-following',
+                                        arguments: {
+                                          'userId': _user!.id,
+                                          'initialTab': 1,
+                                        },
+                                      );
+                                    }
+                                  },
+                                ),
+                              ],
                             ),
                           ],
                         ),
                       ),
 
-                      // Settings Button
-                      IconButton(
-                        onPressed: () =>
-                            Navigator.pushNamed(context, '/settings'),
-                        icon: Icon(
-                          Icons.settings_rounded,
-                          color: appColors.textPrimary,
-                          size: 24,
-                        ),
-                        style: IconButton.styleFrom(
-                          backgroundColor: appColors.surfaceVariant,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      // Action Buttons
+                      Row(
+                        children: [
+                          IconButton(
+                            onPressed: () => Navigator.pushNamed(context, '/discover'),
+                            icon: Icon(
+                              Icons.explore_rounded,
+                              color: appColors.textPrimary,
+                              size: 22,
+                            ),
+                            style: IconButton.styleFrom(
+                              backgroundColor: appColors.surfaceVariant,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: AppSpacing.sm),
+                          _buildIconButtonWithBadge(
+                            icon: Icons.notifications_rounded,
+                            count: _unreadNotificationsCount,
+                            onPressed: () async {
+                              await Navigator.pushNamed(context, '/notifications');
+                              _loadNotificationCount(); // Refresh count after returning
+                            },
+                            colors: appColors,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          _buildIconButtonWithBadge(
+                            icon: Icons.message_rounded,
+                            count: _unreadMessagesCount,
+                            onPressed: () async {
+                              await Navigator.pushNamed(context, '/messages');
+                              _loadMessageCount(); // Refresh count after returning
+                            },
+                            colors: appColors,
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -306,72 +469,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             ),
 
-            const SizedBox(height: AppSpacing.xxxl),
-
-            // Stats Section
-            SlideTransition(
-              position: _slideAnimation,
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'İstatistikler',
-                      style: AppTypography.headingLarge.copyWith(
-                        color: appColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildStatsCard(
-                            'Takipçi',
-                            '${_user?.followers.length ?? 0}',
-                            Icons.people,
-                            appColors.primary,
-                            isDark,
-                            onTap: () {
-                              Navigator.pushNamed(
-                                context,
-                                '/followers-following',
-                                arguments: {
-                                  'userId': _user!.id,
-                                  'initialTab': 0,
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.lg),
-                        Expanded(
-                          child: _buildStatsCard(
-                            'Takip',
-                            '${_user?.following.length ?? 0}',
-                            Icons.person_add,
-                            appColors.secondary,
-                            isDark,
-                            onTap: () {
-                              Navigator.pushNamed(
-                                context,
-                                '/followers-following',
-                                arguments: {
-                                  'userId': _user!.id,
-                                  'initialTab': 1,
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: AppSpacing.xxxl),
+            const SizedBox(height: AppSpacing.xxl),
 
             // Quick Actions
             SlideTransition(
@@ -420,84 +518,20 @@ class _DashboardScreenState extends State<DashboardScreen>
 
                     const SizedBox(height: AppSpacing.lg),
 
-                    // Second Row - Discovery & Communication
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildQuickAction(
-                            'Kullanıcıları Keşfet',
-                            Icons.explore_rounded,
-                            appColors.primary,
-                            () => Navigator.pushNamed(context, '/discover'),
-                            isDark,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.lg),
-                        Expanded(
-                          child: _buildQuickAction(
-                            'Mesajlar',
-                            Icons.message_rounded,
-                            appColors.error,
-                            () => Navigator.pushNamed(context, '/messages'),
-                            isDark,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Third Row - Calendar & Settings
+                    // Second Row - Calendar (centered)
                     Row(
                       children: [
                         Expanded(
                           child: _buildQuickAction(
                             'Takvim',
                             Icons.calendar_month_rounded,
-                            appColors.info,
+                            appColors.accent,
                             () => Navigator.pushNamed(context, '/calendar'),
                             isDark,
                           ),
                         ),
                         const SizedBox(width: AppSpacing.lg),
-                        Expanded(
-                          child: _buildQuickAction(
-                            'Randevu Ayarları',
-                            Icons.settings_rounded,
-                            appColors.success,
-                            () => Navigator.pushNamed(
-                                context, '/appointment-settings'),
-                            isDark,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Fourth Row - Notifications
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildQuickAction(
-                            'Bildirimler',
-                            Icons.notifications_rounded,
-                            appColors.accent,
-                            () => Navigator.pushNamed(
-                                context, '/notifications'),
-                            isDark,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.lg),
-                        Expanded(
-                          child: _buildQuickAction(
-                            'Ayarlar',
-                            Icons.settings_applications_rounded,
-                            appColors.secondary,
-                            () => Navigator.pushNamed(context, '/settings'),
-                            isDark,
-                          ),
-                        ),
+                        Expanded(child: SizedBox()), // Empty space for symmetry
                       ],
                     ),
                   ],
@@ -506,9 +540,66 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
 
             const SizedBox(height: AppSpacing.xxxl),
+            
+            // Extra bottom padding for safe area
+            SizedBox(height: MediaQuery.of(context).padding.bottom + AppSpacing.xl),
           ],
         ),
       ),
     );
   }
 }
+
+  Widget _buildIconButtonWithBadge({
+    required IconData icon,
+    required int count,
+    required VoidCallback onPressed,
+    required AppColors colors,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        IconButton(
+          onPressed: onPressed,
+          icon: Icon(
+            icon,
+            color: colors.textPrimary,
+            size: 22,
+          ),
+          style: IconButton.styleFrom(
+            backgroundColor: colors.surfaceVariant,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+        if (count > 0)
+          Positioned(
+            right: 6,
+            top: 6,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: colors.error,
+                shape: BoxShape.circle,
+                border: Border.all(color: colors.surface, width: 2),
+              ),
+              constraints: const BoxConstraints(
+                minWidth: 18,
+                minHeight: 18,
+              ),
+              child: Center(
+                child: Text(
+                  count > 99 ? '99+' : count.toString(),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }

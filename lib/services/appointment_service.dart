@@ -491,6 +491,42 @@ class AppointmentService {
       // Get receiver's appointment settings
       final receiver = await _authService.getUserProfile(receiverId);
 
+      // Check if date is blocked
+      final dateStr = '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')}';
+      if (receiver.blockedDates.contains(dateStr)) {
+        return {
+          'canCreate': false,
+          'reason': 'Bu gün randevu alınmıyor (Kapalı gün)'
+        };
+      }
+
+      // Check if time slot is blocked
+      if (receiver.isTimeSlotBlocked(dateTime)) {
+        return {
+          'canCreate': false,
+          'reason': 'Bu saat randevu alınmıyor (Kapalı saat)'
+        };
+      }
+
+      // Check appointment request permissions
+      final whoCanSendAppointment = receiver.privacySettings['whoCanSendAppointment'] ?? 'everyone';
+      
+      if (whoCanSendAppointment == 'nobody') {
+        return {
+          'canCreate': false,
+          'reason': 'Bu kullanıcı randevu isteklerini kabul etmiyor'
+        };
+      } else if (whoCanSendAppointment == 'followers') {
+        final isFollowing = await _authService.isFollowingUser(receiverId);
+        if (!isFollowing) {
+          return {
+            'canCreate': false,
+            'reason': 'Bu kullanıcıya randevu isteği göndermek için takip etmeniz gerekiyor',
+            'requiresFollow': true
+          };
+        }
+      }
+
       // Check if receiver is private profile
       if (receiver.isPrivateProfile) {
         // Check if sender is following receiver
@@ -503,14 +539,6 @@ class AppointmentService {
             'requiresFollow': true
           };
         }
-      }
-
-      // Check if receiver accepts appointments
-      if (!receiver.autoAcceptAppointments) {
-        return {
-          'canCreate': false,
-          'reason': 'Bu kullanıcı şu anda randevu taleplerini kabul etmiyor'
-        };
       }
 
       // Check available days

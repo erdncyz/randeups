@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../providers/language_provider.dart';
 import '../providers/theme_provider.dart';
 import '../design_system/components/buttons/primary_button.dart';
@@ -106,57 +107,10 @@ class _HomeScreenState extends State<HomeScreen>
                       opacity: _fadeAnimation,
                       child: Column(
                         children: [
-                          Container(
-                            width: 120,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.2),
-                                  Colors.white.withValues(alpha: 0.1),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(60),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.3),
-                                width: 2,
-                              ),
-                              boxShadow: AppShadows.getShadowLG(isDark),
-                            ),
-                            child: const Icon(
-                              Icons.calendar_today_rounded,
-                              size: 60,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xxl),
-                          Text(
-                            'Randeups',
-                            style: AppTypography.displayLarge.copyWith(
-                              fontSize: 42,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: -1,
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black.withValues(alpha: 0.3),
-                                  offset: const Offset(0, 2),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            isTurkish
-                                ? 'Modern Randevu ve Sosyal Ağ Platformu'
-                                : 'Modern Appointment and Social Network Platform',
-                            style: AppTypography.bodyLarge.copyWith(
-                              color: Colors.white.withValues(alpha: 0.9),
-                            ),
-                            textAlign: TextAlign.center,
+                          Image.asset(
+                            'logo/randeups_logo.png',
+                            width: 250,
+                            height: 100,
                           ),
                         ],
                       ),

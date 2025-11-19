@@ -28,11 +28,6 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
   late TabController _tabController;
   final AuthService _authService = AuthService();
 
-  UserModel? _user;
-  List<UserModel> _followers = [];
-  List<UserModel> _following = [];
-  bool _isLoading = true;
-
   @override
   void initState() {
     super.initState();
@@ -41,7 +36,6 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
       vsync: this,
       initialIndex: widget.initialTab,
     );
-    _loadData();
   }
 
   @override
@@ -50,86 +44,153 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    try {
-      final user = await _authService.getUserProfile(widget.userId);
-      final allUsers = await _authService.getAllUsers();
-
-      // Filter followers and following
-      final followers =
-          allUsers.where((u) => user.followers.contains(u.id)).toList();
-      final following =
-          allUsers.where((u) => user.following.contains(u.id)).toList();
-
-      setState(() {
-        _user = user;
-        _followers = followers;
-        _following = following;
-        _isLoading = false;
-      });
-    } catch (e) {
-      print('Error loading followers/following: $e');
-      setState(() {
-        _isLoading = false;
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final colors = AppColors(isDark: isDark);
 
-    return Scaffold(
-      appBar: AppBarWidget(
-        title: _user?.displayName ?? 'User',
-        showBackButton: true,
-      ),
-      body: Column(
-        children: [
-          // Tab Bar
-          Container(
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: colors.border,
-                  width: 1,
+    return StreamBuilder<UserModel?>(
+      stream: _authService.streamUser(widget.userId),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Scaffold(
+            appBar: AppBarWidget(
+              title: 'Loading...',
+              showBackButton: true,
+            ),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (!snapshot.hasData || snapshot.data == null) {
+          return Scaffold(
+            appBar: AppBarWidget(
+              title: 'User',
+              showBackButton: true,
+            ),
+            body: const Center(child: Text('User not found')),
+          );
+        }
+
+        final user = snapshot.data!;
+
+        return Scaffold(
+          appBar: AppBarWidget(
+            title: user.displayName,
+            showBackButton: true,
+          ),
+          body: Column(
+            children: [
+              // Tab Bar
+              Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: colors.border,
+                      width: 1,
+                    ),
+                  ),
+                ),
+                child: TabBar(
+                  controller: _tabController,
+                  indicatorColor: colors.primary,
+                  labelColor: colors.primary,
+                  unselectedLabelColor: colors.textSecondary,
+                  labelStyle: theme.textTheme.labelLarge,
+                  tabs: [
+                    Tab(text: 'Takipçiler (${user.followers.length})'),
+                    Tab(text: 'Takip (${user.following.length})'),
+                  ],
                 ),
               ),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: colors.primary,
-              labelColor: colors.primary,
-              unselectedLabelColor: colors.textSecondary,
-              labelStyle: theme.textTheme.labelLarge,
-              tabs: [
-                Tab(text: 'Followers (${_followers.length})'),
-                Tab(text: 'Following (${_following.length})'),
-              ],
-            ),
-          ),
 
-          // Tab Views
-          Expanded(
-            child: _isLoading
-                ? ListScreenWrapper(
-                    isLoading: true,
-                    loadingMessage: 'Loading...',
-                    child: const SizedBox.shrink(),
-                  )
-                : TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildUserList(_followers),
-                      _buildUserList(_following),
-                    ],
-                  ),
+              // Tab Views
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildFollowersList(user.followers),
+                    _buildFollowingList(user.following),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
+  }
+
+  Widget _buildFollowersList(List<String> followerIds) {
+    if (followerIds.isEmpty) {
+      return const EmptyState(
+        icon: Icons.people_outline,
+        title: 'Henüz takipçi yok',
+        message: 'Bu kullanıcının henüz takipçisi bulunmuyor',
+      );
+    }
+
+    return FutureBuilder<List<UserModel>>(
+      future: _loadUsers(followerIds),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          return const EmptyState(
+            icon: Icons.people_outline,
+            title: 'Takipçi bulunamadı',
+            message: 'Takipçiler yüklenemedi',
+          );
+        }
+
+        return _buildUserList(snapshot.data!);
+      },
+    );
+  }
+
+  Widget _buildFollowingList(List<String> followingIds) {
+    if (followingIds.isEmpty) {
+      return const EmptyState(
+        icon: Icons.people_outline,
+        title: 'Henüz kimse takip edilmiyor',
+        message: 'Bu kullanıcı henüz kimseyi takip etmiyor',
+      );
+    }
+
+    return FutureBuilder<List<UserModel>>(
+      future: _loadUsers(followingIds),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          return const EmptyState(
+            icon: Icons.people_outline,
+            title: 'Kullanıcı bulunamadı',
+            message: 'Takip edilen kullanıcılar yüklenemedi',
+          );
+        }
+
+        return _buildUserList(snapshot.data!);
+      },
+    );
+  }
+
+  Future<List<UserModel>> _loadUsers(List<String> userIds) async {
+    final users = <UserModel>[];
+    for (final userId in userIds) {
+      try {
+        final user = await _authService.getUserProfile(userId);
+        users.add(user);
+      } catch (e) {
+        print('Error loading user $userId: $e');
+      }
+    }
+    return users;
   }
 
   Widget _buildUserList(List<UserModel> users) {

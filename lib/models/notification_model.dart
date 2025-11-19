@@ -7,6 +7,8 @@ enum NotificationType {
   appointmentCancelled,
   appointmentReminder,
   newFollower,
+  followRequest,
+  followAccepted,
   newMessage,
   system,
 }

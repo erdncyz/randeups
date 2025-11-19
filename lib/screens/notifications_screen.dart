@@ -219,12 +219,6 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                       const SizedBox(width: AppSpacing.sm),
                       _buildFilterButton(
                           'Takipçiler', NotificationType.newFollower, colors),
-                      const SizedBox(width: AppSpacing.sm),
-                      _buildFilterButton(
-                          'Mesajlar', NotificationType.newMessage, colors),
-                      const SizedBox(width: AppSpacing.sm),
-                      _buildFilterButton(
-                          'Sistem', NotificationType.system, colors),
                     ],
                   ),
                 ),
@@ -265,6 +259,12 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                                 n.type ==
                                     NotificationType.appointmentCancelled ||
                                 n.type == NotificationType.appointmentReminder;
+                          }
+                          // Takipçiler filtresi için tüm takip tiplerini göster
+                          if (_selectedType == NotificationType.newFollower) {
+                            return n.type == NotificationType.newFollower ||
+                                n.type == NotificationType.followRequest ||
+                                n.type == NotificationType.followAccepted;
                           }
                           return n.type == _selectedType;
                         }).toList()

@@ -25,6 +25,7 @@ dependencies:
   google_fonts: ^6.2.1
   cached_network_image: ^3.4.1
   image_picker: ^1.1.2
+  flutter_svg: ^2.0.10+1
   
   # Navigation & Routing
   go_router: ^14.6.2
@@ -49,6 +50,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.13.1
 
 flutter:
   uses-material-design: true
@@ -57,3 +59,15 @@ flutter:
     - assets/images/
     - assets/icons/
     - assets/translations/
+    - logo/
+    - icons/
+
+
+# Flutter Launcher Icons Configuration
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "icons/randeups_icon.png"
+  adaptive_icon_background: "#5B67CA"
+  adaptive_icon_foreground: "icons/randeups_icon.png"
+  remove_alpha_ios: true

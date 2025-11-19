@@ -108,6 +108,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   Future<void> _sendMessage() async {
     if (_messageController.text.trim().isEmpty) return;
 
+    // Mesaj gönderme izni kontrolü
+    final canMessage = await _authService.canSendMessage(widget.userId);
+    if (!canMessage) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bu kullanıcıya mesaj gönderemezsiniz'),
+            backgroundColor: Colors.orange,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
     setState(() {
       _isSending = true;
     });
@@ -420,10 +435,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
                       // More options
                       PopupMenuButton<String>(
-                        icon: IconButtonWidget(
-                          icon: Icons.more_vert,
-                          onPressed: () {},
-                          size: 44,
+                        icon: Icon(
+                          Icons.more_vert,
+                          color: colors.textPrimary,
+                        ),
+                        color: colors.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         onSelected: (value) {
                           switch (value) {
@@ -444,11 +462,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                             value: 'profile',
                             child: Row(
                               children: [
-                                const Icon(Icons.person, size: 20),
+                                Icon(Icons.person, size: 20, color: colors.textPrimary),
                                 const SizedBox(width: AppSpacing.md),
                                 Text(
                                   'Profili Görüntüle',
-                                  style: AppTypography.bodyMedium,
+                                  style: AppTypography.bodyMedium.copyWith(
+                                    color: colors.textPrimary,
+                                  ),
                                 ),
                               ],
                             ),

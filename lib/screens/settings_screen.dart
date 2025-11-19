@@ -170,82 +170,91 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          _currentUser!.photoURL != null
-                              ? CircleAvatar(
-                                  radius: 30,
-                                  backgroundColor: colors.primary.withValues(alpha: 0.1),
-                                  child: ClipOval(
-                                    child: CachedNetworkImage(
-                                      imageUrl: _currentUser!.photoURL!,
-                                      width: 60,
-                                      height: 60,
-                                      fit: BoxFit.cover,
-                                      placeholder: (context, url) => Center(
-                                        child: SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
-                                          ),
-                                        ),
-                                      ),
-                                      errorWidget: (context, url, error) => Icon(
-                                        Icons.person_rounded,
-                                        size: 30,
-                                        color: colors.primary,
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.pushNamed(context, '/profile');
+                        },
+                        child: Row(
+                          children: [
+                            _currentUser!.photoURL != null
+                                ? CircleAvatar(
+                                    radius: 30,
+                                    backgroundColor: colors.primary.withValues(alpha: 0.1),
+                                    child: ClipOval(
+                                      child: Image.network(
+                                        _currentUser!.photoURL!,
+                                        width: 60,
+                                        height: 60,
+                                        fit: BoxFit.cover,
+                                        loadingBuilder: (context, child, loadingProgress) {
+                                          if (loadingProgress == null) return child;
+                                          return Center(
+                                            child: SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+                                                value: loadingProgress.expectedTotalBytes != null
+                                                    ? loadingProgress.cumulativeBytesLoaded /
+                                                        loadingProgress.expectedTotalBytes!
+                                                    : null,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        errorBuilder: (context, error, stackTrace) {
+                                          print('Settings photo error: $error');
+                                          print('Photo URL: ${_currentUser!.photoURL}');
+                                          return Icon(
+                                            Icons.person_rounded,
+                                            size: 30,
+                                            color: colors.primary,
+                                          );
+                                        },
                                       ),
                                     ),
+                                  )
+                                : CircleAvatar(
+                                    radius: 30,
+                                    backgroundColor: colors.primary.withValues(alpha: 0.1),
+                                    child: Icon(
+                                      Icons.person_rounded,
+                                      size: 30,
+                                      color: colors.primary,
+                                    ),
                                   ),
-                                )
-                              : CircleAvatar(
-                                  radius: 30,
-                                  backgroundColor: colors.primary.withValues(alpha: 0.1),
-                                  child: Icon(
-                                    Icons.person_rounded,
-                                    size: 30,
-                                    color: colors.primary,
+                            const SizedBox(width: AppSpacing.lg),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _currentUser!.displayName,
+                                    style: AppTypography.headingMedium.copyWith(
+                                      color: colors.textPrimary,
+                                    ),
                                   ),
-                                ),
-                          const SizedBox(width: AppSpacing.lg),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _currentUser!.displayName,
-                                  style: AppTypography.headingMedium.copyWith(
-                                    color: colors.textPrimary,
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Text(
+                                    _currentUser!.email,
+                                    style: AppTypography.bodyMedium.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(
-                                  _currentUser!.email,
-                                  style: AppTypography.bodyMedium.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                            Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 16,
+                              color: colors.textTertiary,
+                            ),
+                          ],
+                        ),
                       ),
                       
-                      const SizedBox(height: AppSpacing.xl),
-                      
-                      // Profile Edit Button
-                      PrimaryButton(
-                        text: 'Profili Düzenle',
-                        onPressed: () {
-                          Navigator.pushNamed(context, '/edit-profile');
-                        },
-                        icon: Icons.edit,
-                        height: 48,
-                      ),
-                      
-                      const SizedBox(height: AppSpacing.xl),
+                      const SizedBox(height: AppSpacing.lg),
                       
                       // Email Verification Status
                       Container(
@@ -506,23 +515,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: AppSpacing.xl),
                     
                     _buildSettingItem(
-                      icon: Icons.notifications_rounded,
-                      title: 'Bildirimler',
-                      subtitle: 'Bildirim ayarlarını yönetin',
+                      icon: Icons.privacy_tip_rounded,
+                      title: 'Gizlilik Ayarları',
+                      subtitle: 'Profil gizliliği, mesaj ve takip izinleri',
                       onTap: () {
-                        // Navigate to notifications settings
-                      },
-                      colors: colors,
-                    ),
-                    
-                    const SizedBox(height: AppSpacing.lg),
-                    
-                    _buildSettingItem(
-                      icon: Icons.security_rounded,
-                      title: 'Gizlilik',
-                      subtitle: 'Gizlilik ayarlarını yönetin',
-                      onTap: () {
-                        // Navigate to privacy settings
+                        Navigator.pushNamed(context, '/privacy-settings');
                       },
                       colors: colors,
                     ),
@@ -534,7 +531,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       title: 'Yardım',
                       subtitle: 'Yardım ve destek',
                       onTap: () {
-                        // Navigate to help screen
+                        Navigator.pushNamed(context, '/help');
                       },
                       colors: colors,
                     ),
@@ -546,7 +543,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       title: 'Hakkında',
                       subtitle: 'Uygulama bilgileri',
                       onTap: () {
-                        // Navigate to about screen
+                        Navigator.pushNamed(context, '/about');
                       },
                       colors: colors,
                     ),

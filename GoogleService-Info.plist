@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>194399373985-ociq4s3qo9lo19bnkbnifr1venfctsje.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.194399373985-ociq4s3qo9lo19bnkbnifr1venfctsje</string>
+	<key>API_KEY</key>
+	<string>AIzaSyBlk0mZ3W56vGXsTnQ-HqbMnx1nntemKnM</string>
+	<key>GCM_SENDER_ID</key>
+	<string>194399373985</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.example.randeups</string>
+	<key>PROJECT_ID</key>
+	<string>randevups-852ad</string>
+	<key>STORAGE_BUCKET</key>
+	<string>randevups-852ad.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:194399373985:ios:2adacdb960ac4328487ee0</string>
+	<key>DATABASE_URL</key>
+	<string>https://randevups-852ad-default-rtdb.firebaseio.com</string>
+	<key>IS_CRASHLYTICS_ENABLED</key>
+	<true></true>
+	<key>IS_MESSAGING_ENABLED</key>
+	<true></true>
+	<key>IS_STORAGE_ENABLED</key>
+	<true></true>
+	<key>IS_FIRESTORE_ENABLED</key>
+	<true></true>
+	<key>IS_REALTIME_DATABASE_ENABLED</key>
+	<true></true>
+</dict>
+</plist>

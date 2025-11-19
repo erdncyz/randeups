@@ -252,6 +252,34 @@ class NotificationService {
     );
   }
 
+  // Create follow request notification
+  Future<void> createFollowRequestNotification({
+    required String targetUserId,
+    required String requesterName,
+  }) async {
+    await createNotification(
+      userId: targetUserId,
+      title: 'Takip İsteği',
+      message: '$requesterName size takip isteği gönderdi.',
+      type: NotificationType.followRequest,
+      senderId: FirebaseAuth.instance.currentUser?.uid,
+    );
+  }
+
+  // Create follow accepted notification
+  Future<void> createFollowAcceptedNotification({
+    required String requesterId,
+    required String accepterName,
+  }) async {
+    await createNotification(
+      userId: requesterId,
+      title: 'Takip İsteği Kabul Edildi',
+      message: '$accepterName takip isteğinizi kabul etti.',
+      type: NotificationType.followAccepted,
+      senderId: FirebaseAuth.instance.currentUser?.uid,
+    );
+  }
+
   // Create new message notification
   Future<void> createNewMessageNotification({
     required String receiverId,

@@ -58,5 +58,19 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Profil fotoğrafı yüklemek için kamera erişimi gereklidir</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Profil fotoğrafı seçmek için fotoğraf kütüphanesi erişimi gereklidir</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Fotoğrafları kaydetmek için izin gereklidir</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Randevu konumunu belirlemek için konum erişimi gereklidir</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Randevu konumunu belirlemek için konum erişimi gereklidir</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Randevularınızı takvime eklemek için takvim erişimi gereklidir</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Kişileri paylaşmak için kişiler erişimi gereklidir</string>
 </dict>
 </plist>

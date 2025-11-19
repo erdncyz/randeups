@@ -30,6 +30,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   DateTime _selectedMonth = DateTime.now();
   Map<int, List<AppointmentModel>> _appointmentsByDay = {};
 
+  // Clean Google photo URL
+  String? _cleanPhotoUrl(String? photoUrl) {
+    if (photoUrl == null || photoUrl.isEmpty) return null;
+    
+    try {
+      final uri = Uri.parse(photoUrl);
+      if (uri.host.contains('googleusercontent.com')) {
+        // Remove all size parameters
+        String cleanUrl = photoUrl;
+        if (cleanUrl.contains('=')) {
+          cleanUrl = cleanUrl.substring(0, cleanUrl.indexOf('='));
+        }
+        return '$cleanUrl=s400-c';
+      }
+      return photoUrl;
+    } catch (e) {
+      return photoUrl;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -592,23 +612,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       child: ClipOval(
                         child: _user!.photoURL != null && _user!.photoURL!.isNotEmpty
-                            ? CachedNetworkImage(
-                                imageUrl: _user!.photoURL!,
+                            ? Image.network(
+                                _cleanPhotoUrl(_user!.photoURL) ?? _user!.photoURL!,
                                 fit: BoxFit.cover,
                                 width: 90,
                                 height: 90,
-                                placeholder: (context, url) => Container(
-                                  color: colors.surfaceVariant,
-                                  child: Center(
-                                    child: CircularProgressIndicator(
-                                      color: colors.primary,
-                                      strokeWidth: 2,
+                                loadingBuilder: (context, child, loadingProgress) {
+                                  if (loadingProgress == null) return child;
+                                  return Container(
+                                    color: colors.surfaceVariant,
+                                    child: Center(
+                                      child: CircularProgressIndicator(
+                                        color: colors.primary,
+                                        strokeWidth: 2,
+                                      ),
                                     ),
-                                  ),
-                                ),
-                                errorWidget: (context, url, error) {
+                                  );
+                                },
+                                errorBuilder: (context, error, stackTrace) {
                                   print('Profile photo error: $error');
-                                  print('Photo URL: $url');
+                                  print('Photo URL: ${_user!.photoURL}');
                                   return Container(
                                     color: colors.surfaceVariant,
                                     child: Icon(Icons.person, size: 45, color: colors.textTertiary),

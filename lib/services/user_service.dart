@@ -30,7 +30,7 @@ class UserService {
       QuerySnapshot snapshot = await _firestore
           .collection('users')
           .where('displayName', isGreaterThanOrEqualTo: query)
-          .where('displayName', isLessThan: query + '\uf8ff')
+          .where('displayName', isLessThan: '$query\uf8ff')
           .limit(20)
           .get();
 

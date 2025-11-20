@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -35,31 +33,31 @@ import 'widgets/page_with_floating_settings.dart';
 import 'design_system/transitions/page_transitions.dart';
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  
   // Global error handling
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
     print('Flutter Error: ${details.exception}');
     print('Stack trace: ${details.stack}');
   };
-  
+
   // Zone error handling for async errors
   runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+
     try {
       await FirebaseConfig.initializeFirebase();
     } catch (e) {
       print('Firebase initialization error in main: $e');
       // Firebase hatası olsa bile uygulamayı başlat
     }
-    
+
     try {
       await initializeDateFormatting('tr_TR', null);
     } catch (e) {
       print('Date formatting initialization error: $e');
       // Date formatting hatası olsa bile uygulamayı başlat
     }
-    
+
     runApp(const MyApp());
   }, (error, stack) {
     print('Zone error: $error');
@@ -119,7 +117,8 @@ class _AppWithObserver extends StatefulWidget {
   State<_AppWithObserver> createState() => _AppWithObserverState();
 }
 
-class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingObserver {
+class _AppWithObserverState extends State<_AppWithObserver>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -136,7 +135,8 @@ class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingO
   void didChangePlatformBrightness() {
     // Sistem teması değiştiğinde ThemeProvider'ı güncelle
     if (mounted) {
-      final brightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+      final brightness =
+          WidgetsBinding.instance.platformDispatcher.platformBrightness;
       context.read<ThemeProvider>().updateSystemTheme(brightness);
     }
   }
@@ -160,7 +160,8 @@ class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingO
             builder: (context, child) {
               // Error boundary - tüm widget tree'yi sarmalıyoruz
               return MediaQuery(
-                data: MediaQuery.of(context).copyWith(textScaleFactor: 1.0),
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(1.0)),
                 child: child ?? const SizedBox(),
               );
             },
@@ -210,7 +211,8 @@ class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingO
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                          const Icon(Icons.error_outline,
+                              size: 48, color: Colors.red),
                           const SizedBox(height: 16),
                           const Text('Uygulama başlatılamadı'),
                           const SizedBox(height: 8),
@@ -224,27 +226,27 @@ class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingO
             ),
             routes: {
               '/onboarding': (context) => const PageWithFloatingSettings(
-                    child: OnboardingScreen(),
-                    showFloatingSettings: false, // Don't show on onboarding
+                    showFloatingSettings: false,
+                    child: OnboardingScreen(), // Don't show on onboarding
                   ),
               '/preferences': (context) => const PageWithFloatingSettings(
-                    child: PreferenceSetupScreen(),
                     showFloatingSettings: false,
+                    child: PreferenceSetupScreen(),
                   ),
               '/home': (context) => const PageWithFloatingSettings(
                     child: HomeScreen(),
                   ),
               '/login': (context) => const PageWithFloatingSettings(
-                    child: LoginScreen(),
                     showFloatingSettings: false,
+                    child: LoginScreen(),
                   ),
               '/register': (context) => const PageWithFloatingSettings(
-                    child: RegisterScreen(),
                     showFloatingSettings: false,
+                    child: RegisterScreen(),
                   ),
               '/settings': (context) => const PageWithFloatingSettings(
-                    child: SettingsScreen(),
                     showFloatingSettings: false,
+                    child: SettingsScreen(),
                   ),
               '/privacy-settings': (context) => const PageWithFloatingSettings(
                     child: PrivacySettingsScreen(),
@@ -252,39 +254,39 @@ class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingO
                   ),
               // '/profile' route removed - handled in onGenerateRoute to support userId parameter
               '/edit-profile': (context) => const PageWithFloatingSettings(
-                    child: EditProfileScreen(),
                     showFloatingSettings: false,
+                    child: EditProfileScreen(),
                   ),
               '/discover': (context) => const PageWithFloatingSettings(
-                    child: DiscoverScreen(),
                     showFloatingSettings: false,
+                    child: DiscoverScreen(),
                   ),
               '/dashboard': (context) => const PageWithFloatingSettings(
-                    child: DashboardScreen(),
                     showFloatingSettings: false,
+                    child: DashboardScreen(),
                   ),
               '/create-appointment': (context) =>
                   const PageWithFloatingSettings(
-                    child: CreateAppointmentScreen(),
                     showFloatingSettings: false,
+                    child: CreateAppointmentScreen(),
                   ),
               // '/appointments' route removed - handled in onGenerateRoute to ensure refresh
               '/messages': (context) => const PageWithFloatingSettings(
-                    child: MessagesScreen(),
                     showFloatingSettings: false,
+                    child: MessagesScreen(),
                   ),
               '/notifications': (context) => const PageWithFloatingSettings(
-                    child: NotificationsScreen(),
                     showFloatingSettings: false,
+                    child: NotificationsScreen(),
                   ),
               '/calendar': (context) => const PageWithFloatingSettings(
-                    child: CalendarScreen(),
                     showFloatingSettings: false,
+                    child: CalendarScreen(),
                   ),
               '/appointment-settings': (context) =>
                   const PageWithFloatingSettings(
-                    child: AppointmentSettingsScreen(),
                     showFloatingSettings: false,
+                    child: AppointmentSettingsScreen(),
                   ),
               '/help': (context) => const PageWithFloatingSettings(
                     child: HelpScreen(),
@@ -385,7 +387,8 @@ class _AppWithObserverState extends State<_AppWithObserver> with WidgetsBindingO
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                    const Icon(Icons.error_outline,
+                        size: 48, color: Colors.red),
                     const SizedBox(height: 16),
                     const Text('Bir hata oluştu'),
                     const SizedBox(height: 8),

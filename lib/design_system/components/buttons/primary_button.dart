@@ -85,9 +85,9 @@ class _PrimaryButtonState extends State<PrimaryButton>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final colors = AppColors(isDark: isDark);
-    
+
     final bool isEffectivelyDisabled = widget.isDisabled || widget.isLoading;
-    
+
     // Create semantic label for accessibility
     String semanticLabel = widget.text;
     if (widget.isLoading) {
@@ -96,7 +96,7 @@ class _PrimaryButtonState extends State<PrimaryButton>
     if (isEffectivelyDisabled) {
       semanticLabel = '$semanticLabel, disabled';
     }
-    
+
     return Semantics(
       button: true,
       enabled: !isEffectivelyDisabled,
@@ -154,11 +154,18 @@ class _PrimaryButtonState extends State<PrimaryButton>
                           ),
                           const SizedBox(width: 8),
                         ],
-                        Text(
-                          widget.text,
-                          style: AppTypography.labelLarge.copyWith(
-                            color: isDark ? colors.textPrimary : Colors.white,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              widget.text,
+                              style: AppTypography.labelLarge.copyWith(
+                                color:
+                                    isDark ? colors.textPrimary : Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
                           ),
                         ),
                       ],

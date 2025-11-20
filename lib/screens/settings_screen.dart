@@ -58,16 +58,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final isVerified = await _authService.isEmailVerified();
       if (isVerified && _currentUser != null) {
-        await _authService.updateEmailVerificationStatus(_currentUser!.id, true);
+        await _authService.updateEmailVerificationStatus(
+            _currentUser!.id, true);
         setState(() {
           _isEmailVerified = true;
         });
-        
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(Provider.of<LanguageProvider>(context, listen: false)
-                  .getText('email_verified')),
+              content: Text(
+                  Provider.of<LanguageProvider>(context, listen: false)
+                      .getText('email_verified')),
               backgroundColor: Colors.green,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
@@ -106,7 +108,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     try {
       await _authService.sendEmailVerification();
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -154,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final colors = AppColors(isDark: isDark);
-    
+
     return Scaffold(
       appBar: AppBarWidget(
         title: 'Ayarlar',
@@ -164,427 +166,431 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ScreenWrapper(
         child: Column(
           children: [
-              // Profile Section
-              if (_currentUser != null)
-                BaseCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.pushNamed(context, '/profile');
-                        },
-                        child: Row(
-                          children: [
-                            _currentUser!.photoURL != null
-                                ? CircleAvatar(
-                                    radius: 30,
-                                    backgroundColor: colors.primary.withValues(alpha: 0.1),
-                                    child: ClipOval(
-                                      child: Image.network(
-                                        _currentUser!.photoURL!,
-                                        width: 60,
-                                        height: 60,
-                                        fit: BoxFit.cover,
-                                        loadingBuilder: (context, child, loadingProgress) {
-                                          if (loadingProgress == null) return child;
-                                          return Center(
-                                            child: SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
-                                                value: loadingProgress.expectedTotalBytes != null
-                                                    ? loadingProgress.cumulativeBytesLoaded /
-                                                        loadingProgress.expectedTotalBytes!
-                                                    : null,
-                                              ),
+            // Profile Section
+            if (_currentUser != null)
+              BaseCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.pushNamed(context, '/profile');
+                      },
+                      child: Row(
+                        children: [
+                          _currentUser!.photoURL != null
+                              ? CircleAvatar(
+                                  radius: 30,
+                                  backgroundColor:
+                                      colors.primary.withValues(alpha: 0.1),
+                                  child: ClipOval(
+                                    child: Image.network(
+                                      _currentUser!.photoURL!,
+                                      width: 60,
+                                      height: 60,
+                                      fit: BoxFit.cover,
+                                      loadingBuilder:
+                                          (context, child, loadingProgress) {
+                                        if (loadingProgress == null)
+                                          return child;
+                                        return Center(
+                                          child: SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              valueColor:
+                                                  AlwaysStoppedAnimation<Color>(
+                                                      colors.primary),
+                                              value: loadingProgress
+                                                          .expectedTotalBytes !=
+                                                      null
+                                                  ? loadingProgress
+                                                          .cumulativeBytesLoaded /
+                                                      loadingProgress
+                                                          .expectedTotalBytes!
+                                                  : null,
                                             ),
-                                          );
-                                        },
-                                        errorBuilder: (context, error, stackTrace) {
-                                          print('Settings photo error: $error');
-                                          print('Photo URL: ${_currentUser!.photoURL}');
-                                          return Icon(
-                                            Icons.person_rounded,
-                                            size: 30,
-                                            color: colors.primary,
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                  )
-                                : CircleAvatar(
-                                    radius: 30,
-                                    backgroundColor: colors.primary.withValues(alpha: 0.1),
-                                    child: Icon(
-                                      Icons.person_rounded,
-                                      size: 30,
-                                      color: colors.primary,
+                                          ),
+                                        );
+                                      },
+                                      errorBuilder:
+                                          (context, error, stackTrace) {
+                                        print('Settings photo error: $error');
+                                        print(
+                                            'Photo URL: ${_currentUser!.photoURL}');
+                                        return Icon(
+                                          Icons.person_rounded,
+                                          size: 30,
+                                          color: colors.primary,
+                                        );
+                                      },
                                     ),
                                   ),
-                            const SizedBox(width: AppSpacing.lg),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _currentUser!.displayName,
-                                    style: AppTypography.headingMedium.copyWith(
-                                      color: colors.textPrimary,
-                                    ),
+                                )
+                              : CircleAvatar(
+                                  radius: 30,
+                                  backgroundColor:
+                                      colors.primary.withValues(alpha: 0.1),
+                                  child: Icon(
+                                    Icons.person_rounded,
+                                    size: 30,
+                                    color: colors.primary,
                                   ),
-                                  const SizedBox(height: AppSpacing.xs),
-                                  Text(
-                                    _currentUser!.email,
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
+                                ),
+                          const SizedBox(width: AppSpacing.lg),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _currentUser!.displayName,
+                                  style: AppTypography.headingMedium.copyWith(
+                                    color: colors.textPrimary,
                                   ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  _currentUser!.email,
+                                  style: AppTypography.bodyMedium.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              size: 16,
-                              color: colors.textTertiary,
-                            ),
-                          ],
-                        ),
-                      ),
-                      
-                      const SizedBox(height: AppSpacing.lg),
-                      
-                      // Email Verification Status
-                      Container(
-                        padding: EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: _isEmailVerified
-                              ? colors.success.withValues(alpha: 0.1)
-                              : colors.warning.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: _isEmailVerified
-                                ? colors.success.withValues(alpha: 0.3)
-                                : colors.warning.withValues(alpha: 0.3),
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _isEmailVerified
-                                  ? Icons.verified_rounded
-                                  : Icons.warning_rounded,
-                              color: _isEmailVerified ? colors.success : colors.warning,
-                              size: 24,
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _isEmailVerified
-                                        ? languageProvider.getText('email_verified')
-                                        : languageProvider.getText('email_not_verified'),
-                                    style: AppTypography.bodyLarge.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.xs),
-                                  Text(
-                                    _isEmailVerified
-                                        ? languageProvider.getText('email_verified_desc')
-                                        : languageProvider.getText('email_not_verified_desc'),
-                                    style: AppTypography.bodySmall.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 16,
+                            color: colors.textTertiary,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // Email Verification Status
+                    Container(
+                      padding: EdgeInsets.all(AppSpacing.lg),
+                      decoration: BoxDecoration(
+                        color: _isEmailVerified
+                            ? colors.success.withValues(alpha: 0.1)
+                            : colors.warning.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _isEmailVerified
+                              ? colors.success.withValues(alpha: 0.3)
+                              : colors.warning.withValues(alpha: 0.3),
                         ),
                       ),
-                      
-                      if (!_isEmailVerified) ...[
-                        const SizedBox(height: AppSpacing.lg),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: PrimaryButton(
-                                text: languageProvider.getText('resend_verification'),
-                                onPressed: _isLoading ? null : () => _resendVerificationEmail(),
-                                icon: Icons.email_outlined,
-                                height: 44,
-                                isLoading: _isLoading,
-                              ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _isEmailVerified
+                                ? Icons.verified_rounded
+                                : Icons.warning_rounded,
+                            color: _isEmailVerified
+                                ? colors.success
+                                : colors.warning,
+                            size: 24,
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _isEmailVerified
+                                      ? languageProvider
+                                          .getText('email_verified')
+                                      : languageProvider
+                                          .getText('email_not_verified'),
+                                  style: AppTypography.bodyLarge.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  _isEmailVerified
+                                      ? languageProvider
+                                          .getText('email_verified_desc')
+                                      : languageProvider
+                                          .getText('email_not_verified_desc'),
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: PrimaryButton(
-                                text: languageProvider.getText('check_email'),
-                                onPressed: _isLoading ? null : () => _checkEmailVerification(),
-                                icon: Icons.refresh_rounded,
-                                height: 44,
-                                isLoading: _isLoading,
-                              ),
-                            ),
-                          ],
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    if (!_isEmailVerified) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      SizedBox(
+                        width: double.infinity,
+                        child: PrimaryButton(
+                          text: languageProvider.getText('resend_verification'),
+                          onPressed: _isLoading
+                              ? null
+                              : () => _resendVerificationEmail(),
+                          icon: Icons.email_outlined,
+                          height: 44,
+                          isLoading: _isLoading,
                         ),
-                      ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+            if (_currentUser != null) const SizedBox(height: AppSpacing.xxl),
+
+            // Language Section
+            BaseCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.language_rounded,
+                        color: colors.primary,
+                        size: 24,
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Text(
+                        languageProvider.getText('select_language'),
+                        style: AppTypography.headingMedium.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
                     ],
                   ),
-                ),
-              
-              if (_currentUser != null) const SizedBox(height: AppSpacing.xxl),
-              
-              // Language Section
-              BaseCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.language_rounded,
-                          color: colors.primary,
-                          size: 24,
+
+                  const SizedBox(height: AppSpacing.xl),
+
+                  // System Language Option
+                  _buildLanguageOption(
+                    language: 'system',
+                    flag: '🌐',
+                    name: 'Sistem Dili',
+                    isSelected: languageProvider.useSystemLanguage,
+                    onTap: () {
+                      languageProvider.setUseSystemLanguage(true);
+                    },
+                    colors: colors,
+                    fullWidth: true,
+                  ),
+
+                  const SizedBox(height: AppSpacing.lg),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildLanguageOption(
+                          language: 'tr',
+                          flag: '🇹🇷',
+                          name: languageProvider.getText('turkish'),
+                          isSelected: !languageProvider.useSystemLanguage &&
+                              languageProvider.currentLanguage == 'tr',
+                          onTap: () {
+                            languageProvider.setUseSystemLanguage(false);
+                            languageProvider.setLanguage('tr');
+                          },
+                          colors: colors,
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Text(
-                          languageProvider.getText('select_language'),
-                          style: AppTypography.headingMedium.copyWith(
-                            color: colors.textPrimary,
-                          ),
+                      ),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(
+                        child: _buildLanguageOption(
+                          language: 'en',
+                          flag: '🇺🇸',
+                          name: languageProvider.getText('english'),
+                          isSelected: !languageProvider.useSystemLanguage &&
+                              languageProvider.currentLanguage == 'en',
+                          onTap: () {
+                            languageProvider.setUseSystemLanguage(false);
+                            languageProvider.setLanguage('en');
+                          },
+                          colors: colors,
                         ),
-                      ],
-                    ),
-                    
-                    const SizedBox(height: AppSpacing.xl),
-                    
-                    // System Language Option
-                    _buildLanguageOption(
-                      language: 'system',
-                      flag: '🌐',
-                      name: 'Sistem Dili',
-                      isSelected: languageProvider.useSystemLanguage,
-                      onTap: () {
-                        languageProvider.setUseSystemLanguage(true);
-                      },
-                      colors: colors,
-                      fullWidth: true,
-                    ),
-                    
-                    const SizedBox(height: AppSpacing.lg),
-                    
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildLanguageOption(
-                            language: 'tr',
-                            flag: '🇹🇷',
-                            name: languageProvider.getText('turkish'),
-                            isSelected: !languageProvider.useSystemLanguage && languageProvider.currentLanguage == 'tr',
-                            onTap: () {
-                              languageProvider.setUseSystemLanguage(false);
-                              languageProvider.setLanguage('tr');
-                            },
-                            colors: colors,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.lg),
-                        Expanded(
-                          child: _buildLanguageOption(
-                            language: 'en',
-                            flag: '🇺🇸',
-                            name: languageProvider.getText('english'),
-                            isSelected: !languageProvider.useSystemLanguage && languageProvider.currentLanguage == 'en',
-                            onTap: () {
-                              languageProvider.setUseSystemLanguage(false);
-                              languageProvider.setLanguage('en');
-                            },
-                            colors: colors,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              
-              const SizedBox(height: AppSpacing.xxl),
-              
-              // Theme Section
-              BaseCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.palette_rounded,
-                          color: colors.primary,
-                          size: 24,
+            ),
+
+            const SizedBox(height: AppSpacing.xxl),
+
+            // Theme Section
+            BaseCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.palette_rounded,
+                        color: colors.primary,
+                        size: 24,
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Text(
+                        languageProvider.getText('select_theme'),
+                        style: AppTypography.headingMedium.copyWith(
+                          color: colors.textPrimary,
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Text(
-                          languageProvider.getText('select_theme'),
-                          style: AppTypography.headingMedium.copyWith(
-                            color: colors.textPrimary,
-                          ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: AppSpacing.xl),
+
+                  // System Theme Option
+                  _buildThemeOption(
+                    icon: Icons.brightness_auto_rounded,
+                    name: 'Sistem Teması',
+                    isSelected: themeProvider.useSystemTheme,
+                    onTap: () {
+                      themeProvider.setUseSystemTheme(true);
+                    },
+                    colors: colors,
+                    fullWidth: true,
+                  ),
+
+                  const SizedBox(height: AppSpacing.lg),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildThemeOption(
+                          icon: Icons.light_mode_rounded,
+                          name: languageProvider.getText('light_mode'),
+                          isSelected: !themeProvider.useSystemTheme && !isDark,
+                          onTap: () {
+                            themeProvider.setUseSystemTheme(false);
+                            if (isDark) themeProvider.toggleTheme();
+                          },
+                          colors: colors,
                         ),
-                      ],
-                    ),
-                    
-                    const SizedBox(height: AppSpacing.xl),
-                    
-                    // System Theme Option
-                    _buildThemeOption(
-                      icon: Icons.brightness_auto_rounded,
-                      name: 'Sistem Teması',
-                      isSelected: themeProvider.useSystemTheme,
-                      onTap: () {
-                        themeProvider.setUseSystemTheme(true);
-                      },
-                      colors: colors,
-                      fullWidth: true,
-                    ),
-                    
-                    const SizedBox(height: AppSpacing.lg),
-                    
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildThemeOption(
-                            icon: Icons.light_mode_rounded,
-                            name: languageProvider.getText('light_mode'),
-                            isSelected: !themeProvider.useSystemTheme && !isDark,
-                            onTap: () {
-                              themeProvider.setUseSystemTheme(false);
-                              if (isDark) themeProvider.toggleTheme();
-                            },
-                            colors: colors,
-                          ),
+                      ),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(
+                        child: _buildThemeOption(
+                          icon: Icons.dark_mode_rounded,
+                          name: languageProvider.getText('dark_mode'),
+                          isSelected: !themeProvider.useSystemTheme && isDark,
+                          onTap: () {
+                            themeProvider.setUseSystemTheme(false);
+                            if (!isDark) themeProvider.toggleTheme();
+                          },
+                          colors: colors,
                         ),
-                        const SizedBox(width: AppSpacing.lg),
-                        Expanded(
-                          child: _buildThemeOption(
-                            icon: Icons.dark_mode_rounded,
-                            name: languageProvider.getText('dark_mode'),
-                            isSelected: !themeProvider.useSystemTheme && isDark,
-                            onTap: () {
-                              themeProvider.setUseSystemTheme(false);
-                              if (!isDark) themeProvider.toggleTheme();
-                            },
-                            colors: colors,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              
-              const SizedBox(height: AppSpacing.xxl),
-              
-              // Other Settings
-              BaseCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.settings_rounded,
-                          color: colors.primary,
-                          size: 24,
+            ),
+
+            const SizedBox(height: AppSpacing.xxl),
+
+            // Other Settings
+            BaseCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.settings_rounded,
+                        color: colors.primary,
+                        size: 24,
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Text(
+                        'Diğer Ayarlar',
+                        style: AppTypography.headingMedium.copyWith(
+                          color: colors.textPrimary,
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Text(
-                          'Diğer Ayarlar',
-                          style: AppTypography.headingMedium.copyWith(
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    
-                    const SizedBox(height: AppSpacing.xl),
-                    
-                    _buildSettingItem(
-                      icon: Icons.privacy_tip_rounded,
-                      title: 'Gizlilik Ayarları',
-                      subtitle: 'Profil gizliliği, mesaj ve takip izinleri',
-                      onTap: () {
-                        Navigator.pushNamed(context, '/privacy-settings');
-                      },
-                      colors: colors,
-                    ),
-                    
-                    const SizedBox(height: AppSpacing.lg),
-                    
-                    _buildSettingItem(
-                      icon: Icons.help_rounded,
-                      title: 'Yardım',
-                      subtitle: 'Yardım ve destek',
-                      onTap: () {
-                        Navigator.pushNamed(context, '/help');
-                      },
-                      colors: colors,
-                    ),
-                    
-                    const SizedBox(height: AppSpacing.lg),
-                    
-                    _buildSettingItem(
-                      icon: Icons.info_rounded,
-                      title: 'Hakkında',
-                      subtitle: 'Uygulama bilgileri',
-                      onTap: () {
-                        Navigator.pushNamed(context, '/about');
-                      },
-                      colors: colors,
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  _buildSettingItem(
+                    icon: Icons.privacy_tip_rounded,
+                    title: 'Gizlilik Ayarları',
+                    subtitle: 'Profil gizliliği, mesaj ve takip izinleri',
+                    onTap: () {
+                      Navigator.pushNamed(context, '/privacy-settings');
+                    },
+                    colors: colors,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _buildSettingItem(
+                    icon: Icons.help_rounded,
+                    title: 'Yardım',
+                    subtitle: 'Yardım ve destek',
+                    onTap: () {
+                      Navigator.pushNamed(context, '/help');
+                    },
+                    colors: colors,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _buildSettingItem(
+                    icon: Icons.info_rounded,
+                    title: 'Hakkında',
+                    subtitle: 'Uygulama bilgileri',
+                    onTap: () {
+                      Navigator.pushNamed(context, '/about');
+                    },
+                    colors: colors,
+                  ),
+                ],
               ),
-              
-              const SizedBox(height: AppSpacing.huge),
-              
-              // Logout Button
-              PrimaryButton(
-                text: 'Çıkış Yap',
-                onPressed: () async {
-                  try {
-                    await _authService.signOut();
-                    if (mounted) {
-                      Navigator.pushReplacementNamed(context, '/home');
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(e.toString().replaceAll('Exception: ', '')),
-                          backgroundColor: colors.error,
-                          behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      );
-                    }
+            ),
+
+            const SizedBox(height: AppSpacing.huge),
+
+            // Logout Button
+            PrimaryButton(
+              text: 'Çıkış Yap',
+              onPressed: () async {
+                try {
+                  await _authService.signOut();
+                  if (mounted) {
+                    Navigator.pushReplacementNamed(context, '/home');
                   }
-                },
-                icon: Icons.logout_rounded,
-                width: double.infinity,
-              ),
-              
-              const SizedBox(height: AppSpacing.xl),
-            ],
-          ),
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content:
+                            Text(e.toString().replaceAll('Exception: ', '')),
+                        backgroundColor: colors.error,
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    );
+                  }
+                }
+              },
+              icon: Icons.logout_rounded,
+              width: double.infinity,
+            ),
+
+            const SizedBox(height: AppSpacing.xl),
+          ],
         ),
+      ),
     );
   }
 
@@ -604,14 +610,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Container(
           padding: EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            color: isSelected 
+            color: isSelected
                 ? colors.primary.withValues(alpha: 0.1)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isSelected 
-                  ? colors.primary
-                  : colors.border,
+              color: isSelected ? colors.primary : colors.border,
               width: isSelected ? 2 : 1,
             ),
           ),
@@ -671,14 +675,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Container(
           padding: EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            color: isSelected 
+            color: isSelected
                 ? colors.primary.withValues(alpha: 0.1)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isSelected 
-                  ? colors.primary
-                  : colors.border,
+              color: isSelected ? colors.primary : colors.border,
               width: isSelected ? 2 : 1,
             ),
           ),
@@ -689,9 +691,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Icon(
                       icon,
                       size: 24,
-                      color: isSelected 
-                          ? colors.primary
-                          : colors.textSecondary,
+                      color: isSelected ? colors.primary : colors.textSecondary,
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Text(
@@ -709,9 +709,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Icon(
                       icon,
                       size: 32,
-                      color: isSelected 
-                          ? colors.primary
-                          : colors.textSecondary,
+                      color: isSelected ? colors.primary : colors.textSecondary,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
@@ -762,9 +760,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: colors.primary,
               ),
             ),
-            
             const SizedBox(width: AppSpacing.lg),
-            
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -776,9 +772,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       color: colors.textPrimary,
                     ),
                   ),
-                  
                   const SizedBox(height: AppSpacing.xs),
-                  
                   Text(
                     subtitle,
                     style: AppTypography.bodySmall.copyWith(
@@ -788,7 +782,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
-            
             Icon(
               Icons.arrow_forward_ios_rounded,
               size: 16,

@@ -92,6 +92,8 @@ class ScreenWrapper extends StatelessWidget {
 
     // Apply background
     return Container(
+      width: double.infinity,
+      height: double.infinity,
       decoration: _buildBackgroundDecoration(isDark),
       child: content,
     );
@@ -109,7 +111,8 @@ class ScreenWrapper extends StatelessWidget {
     if (hasError) {
       return ErrorState(
         title: errorTitle ?? 'Something went wrong',
-        message: errorMessage ?? 'An unexpected error occurred. Please try again.',
+        message:
+            errorMessage ?? 'An unexpected error occurred. Please try again.',
         onRetry: onRetry,
       );
     }
@@ -253,6 +256,8 @@ class ListScreenWrapper extends StatelessWidget {
 
     // Apply background
     return Container(
+      width: double.infinity,
+      height: double.infinity,
       decoration: _buildBackgroundDecoration(isDark),
       child: content,
     );
@@ -270,7 +275,8 @@ class ListScreenWrapper extends StatelessWidget {
     if (hasError) {
       return ErrorState(
         title: errorTitle ?? 'Something went wrong',
-        message: errorMessage ?? 'An unexpected error occurred. Please try again.',
+        message:
+            errorMessage ?? 'An unexpected error occurred. Please try again.',
         onRetry: onRetry,
       );
     }

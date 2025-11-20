@@ -80,7 +80,7 @@ class PreferenceSetupScreen extends StatelessWidget {
                       trailing: Switch(
                         value: isDark,
                         onChanged: (_) => themeProvider.toggleTheme(),
-                        activeColor: Colors.white,
+                        activeThumbColor: Colors.white,
                         activeTrackColor: Colors.white.withOpacity(0.5),
                       ),
                     ),

@@ -25,6 +25,7 @@ class AppointmentModel {
   final bool isReminderSet;
   final DateTime? reminderTime;
   final bool requiresFollowRequest; // Takip isteği gerekli mi?
+  final List<String> deletedBy; // Randevuyu silen kullanıcıların ID'leri
 
   AppointmentModel({
     required this.id,
@@ -42,6 +43,7 @@ class AppointmentModel {
     this.isReminderSet = false,
     this.reminderTime,
     this.requiresFollowRequest = false,
+    this.deletedBy = const [],
   });
 
   factory AppointmentModel.fromMap(Map<String, dynamic> map) {
@@ -58,18 +60,19 @@ class AppointmentModel {
         orElse: () => AppointmentStatus.pending,
       ),
       createdAt: (map['createdAt'] as Timestamp).toDate(),
-      acceptedAt: map['acceptedAt'] != null 
-          ? (map['acceptedAt'] as Timestamp).toDate() 
+      acceptedAt: map['acceptedAt'] != null
+          ? (map['acceptedAt'] as Timestamp).toDate()
           : null,
-      rejectedAt: map['rejectedAt'] != null 
-          ? (map['rejectedAt'] as Timestamp).toDate() 
+      rejectedAt: map['rejectedAt'] != null
+          ? (map['rejectedAt'] as Timestamp).toDate()
           : null,
       message: map['message'],
       isReminderSet: map['isReminderSet'] ?? false,
-      reminderTime: map['reminderTime'] != null 
-          ? (map['reminderTime'] as Timestamp).toDate() 
+      reminderTime: map['reminderTime'] != null
+          ? (map['reminderTime'] as Timestamp).toDate()
           : null,
       requiresFollowRequest: map['requiresFollowRequest'] ?? false,
+      deletedBy: List<String>.from(map['deletedBy'] ?? []),
     );
   }
 
@@ -88,8 +91,10 @@ class AppointmentModel {
       'rejectedAt': rejectedAt != null ? Timestamp.fromDate(rejectedAt!) : null,
       'message': message,
       'isReminderSet': isReminderSet,
-      'reminderTime': reminderTime != null ? Timestamp.fromDate(reminderTime!) : null,
+      'reminderTime':
+          reminderTime != null ? Timestamp.fromDate(reminderTime!) : null,
       'requiresFollowRequest': requiresFollowRequest,
+      'deletedBy': deletedBy,
     };
   }
 
@@ -109,6 +114,7 @@ class AppointmentModel {
     bool? isReminderSet,
     DateTime? reminderTime,
     bool? requiresFollowRequest,
+    List<String>? deletedBy,
   }) {
     return AppointmentModel(
       id: id ?? this.id,
@@ -125,7 +131,9 @@ class AppointmentModel {
       message: message ?? this.message,
       isReminderSet: isReminderSet ?? this.isReminderSet,
       reminderTime: reminderTime ?? this.reminderTime,
-      requiresFollowRequest: requiresFollowRequest ?? this.requiresFollowRequest,
+      requiresFollowRequest:
+          requiresFollowRequest ?? this.requiresFollowRequest,
+      deletedBy: deletedBy ?? this.deletedBy,
     );
   }
 }

@@ -3,7 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/user_model.dart';
-import '../services/notification_service.dart';
+// import '../services/notification_service.dart'; // Circular dependency removed
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:io';
 
@@ -38,10 +38,9 @@ class AuthService {
         password: password,
       );
 
-      // Update last seen and clean photo URL if needed
+      // Update last seen
       if (result.user != null) {
         await _updateLastSeen(result.user!.uid);
-        await _cleanAndUpdatePhotoUrl(result.user!.uid);
       }
 
       return result;
@@ -151,40 +150,6 @@ class AuthService {
       UserCredential result = await _auth.signInWithCredential(credential);
 
       if (result.user != null) {
-        // Get high-quality photo URL from Google
-        String? photoURL = result.user!.photoURL;
-        
-        // Clean and optimize the photo URL
-        if (photoURL != null && photoURL.isNotEmpty) {
-          try {
-            // Parse the URL to ensure it's valid
-            final uri = Uri.parse(photoURL);
-            
-            if (uri.host.contains('googleusercontent.com')) {
-              // Remove all size parameters (=s96-c, =s400-c, etc.)
-              String cleanUrl = photoURL;
-              
-              // Remove everything after and including the first '=' character
-              // This handles cases like: url=s96-c or url=s96-c=s400-c
-              if (cleanUrl.contains('=')) {
-                cleanUrl = cleanUrl.substring(0, cleanUrl.indexOf('='));
-              }
-              
-              // Add the desired size parameter
-              photoURL = '$cleanUrl=s400-c';
-            }
-            
-            print('✅ Cleaned Photo URL: $photoURL');
-          } catch (e) {
-            print('⚠️ Error parsing photo URL: $e');
-            // Keep original URL if parsing fails
-          }
-        }
-        
-        print('Google Sign In - Photo URL: $photoURL');
-        print('Google Sign In - User Email: ${result.user!.email}');
-        print('Google Sign In - User Name: ${result.user!.displayName}');
-        
         // Check if user exists in Firestore
         DocumentSnapshot userDoc =
             await _firestore.collection('users').doc(result.user!.uid).get();
@@ -195,7 +160,7 @@ class AuthService {
             id: result.user!.uid,
             email: result.user!.email!,
             displayName: result.user!.displayName ?? 'Kullanıcı',
-            photoURL: photoURL,
+            photoURL: result.user!.photoURL,
             createdAt: DateTime.now(),
             lastSeen: DateTime.now(),
             emailVerified: result.user!.emailVerified,
@@ -205,30 +170,10 @@ class AuthService {
               .collection('users')
               .doc(result.user!.uid)
               .set(userModel.toMap());
-          
-          print('✅ New user created with photoURL: $photoURL');
         } else {
-          // Always update photoURL, displayName and other fields for existing user
-          final updateData = {
-            'lastSeen': Timestamp.now(),
-            'displayName': result.user!.displayName ?? 'Kullanıcı',
-            'emailVerified': result.user!.emailVerified,
-          };
-          
-          // Only update photoURL if it's not null and not empty
-          if (photoURL != null && photoURL.isNotEmpty) {
-            updateData['photoURL'] = photoURL;
-          }
-          
-          await _firestore.collection('users').doc(result.user!.uid).update(updateData);
-          
-          print('Existing user updated with photoURL: $photoURL');
+          // Update last seen for existing user
+          await _updateLastSeen(result.user!.uid);
         }
-        
-        // Force reload user to get updated photoURL
-        await result.user!.reload();
-        final updatedUser = _auth.currentUser;
-        print('After reload - Photo URL: ${updatedUser?.photoURL}');
       }
 
       return result;
@@ -321,40 +266,6 @@ class AuthService {
           .update({'lastSeen': Timestamp.now()});
     } catch (e) {
       print('Last seen güncellenemedi: $e');
-    }
-  }
-
-  // Clean and update photo URL if it's malformed
-  Future<void> _cleanAndUpdatePhotoUrl(String userId) async {
-    try {
-      final userData = await getUserData(userId);
-      if (userData?.photoURL != null && userData!.photoURL!.isNotEmpty) {
-        final photoUrl = userData.photoURL!;
-        
-        // Check if it's a Google photo URL that needs cleaning
-        if (photoUrl.contains('googleusercontent.com') && photoUrl.contains('=')) {
-          String cleanUrl = photoUrl;
-          
-          // Remove all size parameters
-          if (cleanUrl.contains('=')) {
-            cleanUrl = cleanUrl.substring(0, cleanUrl.indexOf('='));
-          }
-          
-          final newPhotoUrl = '$cleanUrl=s400-c';
-          
-          // Only update if the URL changed
-          if (newPhotoUrl != photoUrl) {
-            await _firestore
-                .collection('users')
-                .doc(userId)
-                .update({'photoURL': newPhotoUrl});
-            print('✅ Photo URL cleaned and updated: $newPhotoUrl');
-          }
-        }
-      }
-    } catch (e) {
-      print('⚠️ Photo URL temizlenemedi: $e');
-      // Don't throw, this is not critical
     }
   }
 
@@ -543,22 +454,6 @@ class AuthService {
     }
   }
 
-  // Update user privacy settings
-  Future<void> updateUserPrivacySettings(
-    String userId,
-    Map<String, dynamic> privacySettings,
-    Map<String, dynamic> appointmentSettings,
-  ) async {
-    try {
-      await _firestore.collection('users').doc(userId).update({
-        'privacySettings': privacySettings,
-        'appointmentSettings': appointmentSettings,
-      });
-    } catch (e) {
-      throw Exception('Gizlilik ayarları güncellenemedi: $e');
-    }
-  }
-
   // Update profile photo
   Future<void> updateProfilePhoto(File photoFile) async {
     try {
@@ -648,20 +543,6 @@ class AuthService {
     await _firestore.collection('users').doc(targetUserId).update({
       'followRequests': FieldValue.arrayUnion([currentUser.uid])
     });
-
-    // Send notification
-    try {
-      final currentUserData = await getUserData(currentUser.uid);
-      if (currentUserData != null) {
-        final notificationService = NotificationService();
-        await notificationService.createFollowRequestNotification(
-          targetUserId: targetUserId,
-          requesterName: currentUserData.displayName,
-        );
-      }
-    } catch (e) {
-      print('Bildirim gönderilemedi: $e');
-    }
   }
 
   // Accept follow request
@@ -691,20 +572,6 @@ class AuthService {
       await _firestore.collection('users').doc(requesterId).update({
         'following': FieldValue.arrayUnion([currentUser.uid])
       });
-
-      // Send notification
-      try {
-        final currentUserData = await getUserData(currentUser.uid);
-        if (currentUserData != null) {
-          final notificationService = NotificationService();
-          await notificationService.createFollowAcceptedNotification(
-            requesterId: requesterId,
-            accepterName: currentUserData.displayName,
-          );
-        }
-      } catch (e) {
-        print('Bildirim gönderilemedi: $e');
-      }
     } catch (e) {
       throw Exception('Takip isteği kabul edilemedi: $e');
     }
@@ -801,7 +668,6 @@ class AuthService {
     Map<String, String>? availableHours,
     int? maxAppointmentsPerDay,
     int? minNoticeHours,
-    List<String>? blockedDates,
   }) async {
     try {
       final user = _auth.currentUser;
@@ -813,161 +679,36 @@ class AuthService {
           (await getUserData(user.uid))?.appointmentSettings ?? {};
       final updatedSettings = Map<String, dynamic>.from(currentSettings);
 
-      if (isPrivateProfile != null)
+      if (isPrivateProfile != null) {
         updatedSettings['isPrivateProfile'] = isPrivateProfile;
-      if (autoAcceptAppointments != null)
+      }
+      if (autoAcceptAppointments != null) {
         updatedSettings['autoAcceptAppointments'] = autoAcceptAppointments;
-      if (availableDays != null)
+        print(
+            '🔧 autoAcceptAppointments güncelleniyor: $autoAcceptAppointments');
+      }
+      if (availableDays != null) {
         updatedSettings['availableDays'] = availableDays;
-      if (availableHours != null)
+      }
+      if (availableHours != null) {
         updatedSettings['availableHours'] = availableHours;
-      if (maxAppointmentsPerDay != null)
+      }
+      if (maxAppointmentsPerDay != null) {
         updatedSettings['maxAppointmentsPerDay'] = maxAppointmentsPerDay;
-      if (minNoticeHours != null)
+      }
+      if (minNoticeHours != null) {
         updatedSettings['minNoticeHours'] = minNoticeHours;
-      if (blockedDates != null)
-        updatedSettings['blockedDates'] = blockedDates;
+      }
 
+      print('💾 Firebase\'e kaydediliyor: $updatedSettings');
       await _firestore
           .collection('users')
           .doc(user.uid)
           .update({'appointmentSettings': updatedSettings});
+      print('✅ Firebase\'e kaydedildi');
     } catch (e) {
+      print('❌ Kaydetme hatası: $e');
       throw Exception('Randevu ayarları güncellenemedi: $e');
-    }
-  }
-
-  // Block a specific date
-  Future<void> blockDate(DateTime date) async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) {
-        throw Exception('Kullanıcı girişi yapılmamış');
-      }
-
-      final dateStr = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final userData = await getUserData(user.uid);
-      final blockedDates = List<String>.from(userData?.blockedDates ?? []);
-      
-      if (!blockedDates.contains(dateStr)) {
-        blockedDates.add(dateStr);
-        await updateAppointmentSettings(blockedDates: blockedDates);
-      }
-    } catch (e) {
-      throw Exception('Gün kapatılamadı: $e');
-    }
-  }
-
-  // Unblock a specific date
-  Future<void> unblockDate(DateTime date) async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) {
-        throw Exception('Kullanıcı girişi yapılmamış');
-      }
-
-      final dateStr = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final userData = await getUserData(user.uid);
-      final blockedDates = List<String>.from(userData?.blockedDates ?? []);
-      
-      blockedDates.remove(dateStr);
-      await updateAppointmentSettings(blockedDates: blockedDates);
-    } catch (e) {
-      throw Exception('Gün açılamadı: $e');
-    }
-  }
-
-  // Check if a date is blocked
-  Future<bool> isDateBlocked(DateTime date) async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) return false;
-
-      final dateStr = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final userData = await getUserData(user.uid);
-      return userData?.blockedDates.contains(dateStr) ?? false;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  // Block a specific time slot
-  Future<void> blockTimeSlot(DateTime dateTime) async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) {
-        throw Exception('Kullanıcı girişi yapılmamış');
-      }
-
-      final dateStr = '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')}';
-      final timeStr = '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
-      
-      final userData = await getUserData(user.uid);
-      final blockedTimeSlots = Map<String, dynamic>.from(userData?.blockedTimeSlots ?? {});
-      
-      if (!blockedTimeSlots.containsKey(dateStr)) {
-        blockedTimeSlots[dateStr] = [];
-      }
-      
-      final timeSlots = List<String>.from(blockedTimeSlots[dateStr] ?? []);
-      if (!timeSlots.contains(timeStr)) {
-        timeSlots.add(timeStr);
-        blockedTimeSlots[dateStr] = timeSlots;
-        
-        await _firestore.collection('users').doc(user.uid).update({
-          'appointmentSettings.blockedTimeSlots': blockedTimeSlots,
-        });
-      }
-    } catch (e) {
-      throw Exception('Saat kapatılamadı: $e');
-    }
-  }
-
-  // Unblock a specific time slot
-  Future<void> unblockTimeSlot(DateTime dateTime) async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) {
-        throw Exception('Kullanıcı girişi yapılmamış');
-      }
-
-      final dateStr = '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')}';
-      final timeStr = '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
-      
-      final userData = await getUserData(user.uid);
-      final blockedTimeSlots = Map<String, dynamic>.from(userData?.blockedTimeSlots ?? {});
-      
-      if (blockedTimeSlots.containsKey(dateStr)) {
-        final timeSlots = List<String>.from(blockedTimeSlots[dateStr] ?? []);
-        timeSlots.remove(timeStr);
-        
-        if (timeSlots.isEmpty) {
-          blockedTimeSlots.remove(dateStr);
-        } else {
-          blockedTimeSlots[dateStr] = timeSlots;
-        }
-        
-        await _firestore.collection('users').doc(user.uid).update({
-          'appointmentSettings.blockedTimeSlots': blockedTimeSlots,
-        });
-      }
-    } catch (e) {
-      throw Exception('Saat açılamadı: $e');
-    }
-  }
-
-  // Get blocked time slots for a specific date
-  Future<List<String>> getBlockedTimeSlotsForDate(DateTime date) async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) return [];
-
-      final dateStr = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final userData = await getUserData(user.uid);
-      final blockedTimeSlots = userData?.blockedTimeSlots ?? {};
-      return List<String>.from(blockedTimeSlots[dateStr] ?? []);
-    } catch (e) {
-      return [];
     }
   }
 
@@ -1037,51 +778,103 @@ class AuthService {
     }
   }
 
+  // Update user privacy settings
+  Future<void> updateUserPrivacySettings(
+    String userId,
+    Map<String, dynamic> privacySettings,
+    Map<String, dynamic> appointmentSettings,
+  ) async {
+    try {
+      await _firestore.collection('users').doc(userId).update({
+        'privacySettings': privacySettings,
+        'appointmentSettings': appointmentSettings,
+      });
+    } catch (e) {
+      throw Exception('Gizlilik ayarları güncellenemedi: $e');
+    }
+  }
+
   // Check if user can send message to another user
   Future<bool> canSendMessage(String targetUserId) async {
     try {
-      final currentUserId = _auth.currentUser?.uid;
-      if (currentUserId == null) return false;
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) return false;
 
-      final targetUser = await getUserProfile(targetUserId);
-      final whoCanMessage = targetUser.privacySettings['whoCanMessage'] ?? 'everyone';
+      // Get target user's privacy settings
+      final targetUserData = await getUserData(targetUserId);
+      if (targetUserData == null) return false;
 
-      switch (whoCanMessage) {
-        case 'everyone':
-          return true;
-        case 'followers':
-          return targetUser.followers.contains(currentUserId);
-        case 'nobody':
-          return false;
-        default:
-          return true;
+      final whoCanMessage =
+          targetUserData.privacySettings['whoCanMessage'] ?? 'everyone';
+
+      // Check based on privacy setting
+      if (whoCanMessage == 'everyone') {
+        return true;
+      } else if (whoCanMessage == 'followers') {
+        // Check if current user is following target user
+        return targetUserData.followers.contains(currentUser.uid);
+      } else if (whoCanMessage == 'nobody') {
+        return false;
       }
+
+      return true;
     } catch (e) {
+      print('Error checking message permission: $e');
       return false;
     }
   }
 
-  // Check if user can send follow request to another user
+  // Check if user can send follow request
   Future<bool> canSendFollowRequest(String targetUserId) async {
     try {
-      final currentUserId = _auth.currentUser?.uid;
-      if (currentUserId == null) return false;
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) return false;
 
-      final targetUser = await getUserProfile(targetUserId);
-      final whoCanFollow = targetUser.privacySettings['whoCanFollow'] ?? 'everyone';
+      // Can't follow yourself
+      if (currentUser.uid == targetUserId) return false;
 
-      switch (whoCanFollow) {
-        case 'everyone':
-          return true;
-        case 'followers':
-          return targetUser.followers.contains(currentUserId);
-        case 'nobody':
-          return false;
-        default:
-          return true;
+      // Check if already following
+      final isFollowing = await isFollowingUser(targetUserId);
+      if (isFollowing) return false;
+
+      // Check if follow request already sent
+      final hasRequestSent = await hasFollowRequestSent(targetUserId);
+      if (hasRequestSent) return false;
+
+      return true;
+    } catch (e) {
+      print('Error checking follow request permission: $e');
+      return false;
+    }
+  }
+
+  /// Migration: Set autoAcceptAppointments to false for current user if it's true
+  Future<void> migrateAutoAcceptToFalse() async {
+    try {
+      final user = currentUser;
+      if (user == null) return;
+
+      final userDoc = await _firestore.collection('users').doc(user.uid).get();
+      if (!userDoc.exists) return;
+
+      final data = userDoc.data();
+      if (data == null) return;
+
+      final appointmentSettings =
+          data['appointmentSettings'] as Map<String, dynamic>?;
+      if (appointmentSettings == null) return;
+
+      // Only update if it's currently true
+      if (appointmentSettings['autoAcceptAppointments'] == true) {
+        await _firestore.collection('users').doc(user.uid).update({
+          'appointmentSettings.autoAcceptAppointments': false,
+        });
+        print(
+            '✅ Migrated autoAcceptAppointments to false for user ${user.uid}');
       }
     } catch (e) {
-      return false;
+      print('❌ Migration error: $e');
+      // Don't throw - migration failure shouldn't break the app
     }
   }
 }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import '../lib/providers/theme_provider.dart';
-import '../lib/design_system/theme/app_theme.dart';
-import '../lib/design_system/tokens/app_colors.dart';
+import 'package:randeups/providers/theme_provider.dart';
+import 'package:randeups/design_system/theme/app_theme.dart';
+import 'package:randeups/design_system/tokens/app_colors.dart';
 
 void main() {
   group('Final Integration Tests - Theme Consistency', () {

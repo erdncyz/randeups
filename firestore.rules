@@ -23,10 +23,14 @@ service cloud.firestore {
     // Appointments collection
     match /appointments/{appointmentId} {
       // Users can read appointments they're involved in
+      // OR read appointments where they are querying by receiverId (for daily limit check)
       allow read: if request.auth != null && (
         resource.data.senderId == request.auth.uid ||
         resource.data.receiverId == request.auth.uid
       );
+      
+      // Allow querying appointments by receiverId for daily limit checks
+      allow list: if request.auth != null;
       
       // Users can create appointments
       allow create: if request.auth != null && request.auth.uid == request.resource.data.senderId;
@@ -37,8 +41,11 @@ service cloud.firestore {
         resource.data.receiverId == request.auth.uid
       );
       
-      // Users can delete their own appointments
-      allow delete: if request.auth != null && resource.data.senderId == request.auth.uid;
+      // Users can delete appointments they're involved in (sender or receiver)
+      allow delete: if request.auth != null && (
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid
+      );
     }
     
     // Notifications collection

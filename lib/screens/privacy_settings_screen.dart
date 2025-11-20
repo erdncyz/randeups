@@ -32,7 +32,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   String _whoCanSeeAvailability = 'everyone'; // everyone, followers, nobody
   bool _showOnlineStatus = true;
   bool _showLastSeen = true;
-  
+
   // Appointment availability settings
   List<int> _availableDays = [1, 2, 3, 4, 5]; // Monday to Friday by default
   TimeOfDay _startTime = const TimeOfDay(hour: 9, minute: 0);
@@ -56,13 +56,18 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
             _currentUser = userData;
             _isPrivateProfile = userData.isPrivateProfile;
             _autoAcceptAppointments = userData.autoAcceptAppointments;
-            _whoCanFollow = userData.privacySettings['whoCanFollow'] ?? 'everyone';
-            _whoCanMessage = userData.privacySettings['whoCanMessage'] ?? 'everyone';
-            _whoCanSendAppointment = userData.privacySettings['whoCanSendAppointment'] ?? 'everyone';
-            _whoCanSeeAvailability = userData.privacySettings['whoCanSeeAvailability'] ?? 'everyone';
-            _showOnlineStatus = userData.privacySettings['showOnlineStatus'] ?? true;
+            _whoCanFollow =
+                userData.privacySettings['whoCanFollow'] ?? 'everyone';
+            _whoCanMessage =
+                userData.privacySettings['whoCanMessage'] ?? 'everyone';
+            _whoCanSendAppointment =
+                userData.privacySettings['whoCanSendAppointment'] ?? 'everyone';
+            _whoCanSeeAvailability =
+                userData.privacySettings['whoCanSeeAvailability'] ?? 'everyone';
+            _showOnlineStatus =
+                userData.privacySettings['showOnlineStatus'] ?? true;
             _showLastSeen = userData.privacySettings['showLastSeen'] ?? true;
-            
+
             // Load appointment availability settings
             _availableDays = List<int>.from(userData.availableDays);
             final startTimeStr = userData.availableHours['start'] ?? '09:00';
@@ -71,7 +76,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
             _endTime = _parseTimeOfDay(endTimeStr);
             _maxAppointmentsPerDay = userData.maxAppointmentsPerDay;
             _minNoticeHours = userData.minNoticeHours;
-            
+
             _isLoading = false;
           });
         }
@@ -96,15 +101,18 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
 
     try {
       // Update appointment settings
-      final updatedAppointmentSettings = Map<String, dynamic>.from(_currentUser!.appointmentSettings);
+      final updatedAppointmentSettings =
+          Map<String, dynamic>.from(_currentUser!.appointmentSettings);
       updatedAppointmentSettings['isPrivateProfile'] = _isPrivateProfile;
-      updatedAppointmentSettings['autoAcceptAppointments'] = _autoAcceptAppointments;
+      updatedAppointmentSettings['autoAcceptAppointments'] =
+          _autoAcceptAppointments;
       updatedAppointmentSettings['availableDays'] = _availableDays;
       updatedAppointmentSettings['availableHours'] = {
         'start': _formatTimeOfDay(_startTime),
         'end': _formatTimeOfDay(_endTime),
       };
-      updatedAppointmentSettings['maxAppointmentsPerDay'] = _maxAppointmentsPerDay;
+      updatedAppointmentSettings['maxAppointmentsPerDay'] =
+          _maxAppointmentsPerDay;
       updatedAppointmentSettings['minNoticeHours'] = _minNoticeHours;
 
       // Update privacy settings
@@ -170,7 +178,8 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(colors.primary),
                       ),
                     )
                   : Text(
@@ -208,12 +217,12 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  
                   _buildSwitchTile(
                     title: 'Gizli Profil',
                     subtitle: 'Profilinizi sadece takipçileriniz görebilir',
                     value: _isPrivateProfile,
-                    onChanged: (value) => setState(() => _isPrivateProfile = value),
+                    onChanged: (value) =>
+                        setState(() => _isPrivateProfile = value),
                     colors: colors,
                   ),
                 ],
@@ -229,7 +238,8 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.event_available, color: colors.primary, size: 24),
+                      Icon(Icons.event_available,
+                          color: colors.primary, size: 24),
                       const SizedBox(width: AppSpacing.md),
                       Text(
                         'Randevu Ayarları',
@@ -241,12 +251,12 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  
                   _buildSwitchTile(
                     title: 'Otomatik Randevu Kabul',
                     subtitle: 'Randevu talepleri otomatik olarak kabul edilsin',
                     value: _autoAcceptAppointments,
-                    onChanged: (value) => setState(() => _autoAcceptAppointments = value),
+                    onChanged: (value) =>
+                        setState(() => _autoAcceptAppointments = value),
                     colors: colors,
                   ),
                 ],
@@ -262,7 +272,8 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.calendar_today, color: colors.primary, size: 24),
+                      Icon(Icons.calendar_today,
+                          color: colors.primary, size: 24),
                       const SizedBox(width: AppSpacing.md),
                       Text(
                         'Randevu Müsaitlik Ayarları',
@@ -274,7 +285,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  
+
                   // Available Days
                   Text(
                     'Randevu Kabul Edilen Günler',
@@ -285,9 +296,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   _buildDaySelector(colors),
-                  
+
                   const SizedBox(height: AppSpacing.lg),
-                  
+
                   // Available Hours
                   Text(
                     'Randevu Saatleri',
@@ -318,9 +329,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                       ),
                     ],
                   ),
-                  
+
                   const SizedBox(height: AppSpacing.lg),
-                  
+
                   // Max Appointments Per Day
                   Text(
                     'Günlük Maksimum Randevu Sayısı',
@@ -351,15 +362,19 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                         Row(
                           children: [
                             IconButton(
-                              icon: Icon(Icons.remove_circle_outline, color: colors.primary),
+                              icon: Icon(Icons.remove_circle_outline,
+                                  color: colors.primary),
                               onPressed: _maxAppointmentsPerDay > 1
-                                  ? () => setState(() => _maxAppointmentsPerDay--)
+                                  ? () =>
+                                      setState(() => _maxAppointmentsPerDay--)
                                   : null,
                             ),
                             IconButton(
-                              icon: Icon(Icons.add_circle_outline, color: colors.primary),
+                              icon: Icon(Icons.add_circle_outline,
+                                  color: colors.primary),
                               onPressed: _maxAppointmentsPerDay < 20
-                                  ? () => setState(() => _maxAppointmentsPerDay++)
+                                  ? () =>
+                                      setState(() => _maxAppointmentsPerDay++)
                                   : null,
                             ),
                           ],
@@ -367,9 +382,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                       ],
                     ),
                   ),
-                  
+
                   const SizedBox(height: AppSpacing.lg),
-                  
+
                   // Minimum Notice Hours
                   Text(
                     'Minimum Bildirim Süresi (Saat)',
@@ -412,13 +427,15 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                         Row(
                           children: [
                             IconButton(
-                              icon: Icon(Icons.remove_circle_outline, color: colors.primary),
+                              icon: Icon(Icons.remove_circle_outline,
+                                  color: colors.primary),
                               onPressed: _minNoticeHours > 1
                                   ? () => setState(() => _minNoticeHours--)
                                   : null,
                             ),
                             IconButton(
-                              icon: Icon(Icons.add_circle_outline, color: colors.primary),
+                              icon: Icon(Icons.add_circle_outline,
+                                  color: colors.primary),
                               onPressed: _minNoticeHours < 168
                                   ? () => setState(() => _minNoticeHours++)
                                   : null,
@@ -441,7 +458,8 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.person_add_outlined, color: colors.primary, size: 24),
+                      Icon(Icons.person_add_outlined,
+                          color: colors.primary, size: 24),
                       const SizedBox(width: AppSpacing.md),
                       Text(
                         'Takip İzinleri',
@@ -453,7 +471,6 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  
                   Text(
                     'Kimler takip isteği gönderebilir?',
                     style: AppTypography.bodyMedium.copyWith(
@@ -462,26 +479,28 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  
                   _buildRadioTile(
                     title: 'Herkes',
                     value: 'everyone',
                     groupValue: _whoCanFollow,
-                    onChanged: (value) => setState(() => _whoCanFollow = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanFollow = value!),
                     colors: colors,
                   ),
                   _buildRadioTile(
                     title: 'Sadece Takipçilerim',
                     value: 'followers',
                     groupValue: _whoCanFollow,
-                    onChanged: (value) => setState(() => _whoCanFollow = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanFollow = value!),
                     colors: colors,
                   ),
                   _buildRadioTile(
                     title: 'Kimse',
                     value: 'nobody',
                     groupValue: _whoCanFollow,
-                    onChanged: (value) => setState(() => _whoCanFollow = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanFollow = value!),
                     colors: colors,
                   ),
                 ],
@@ -509,7 +528,6 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  
                   Text(
                     'Kimler size randevu isteği gönderebilir?',
                     style: AppTypography.bodyMedium.copyWith(
@@ -518,26 +536,28 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  
                   _buildRadioTile(
                     title: 'Herkes',
                     value: 'everyone',
                     groupValue: _whoCanSendAppointment,
-                    onChanged: (value) => setState(() => _whoCanSendAppointment = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanSendAppointment = value!),
                     colors: colors,
                   ),
                   _buildRadioTile(
                     title: 'Sadece Takipçilerim',
                     value: 'followers',
                     groupValue: _whoCanSendAppointment,
-                    onChanged: (value) => setState(() => _whoCanSendAppointment = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanSendAppointment = value!),
                     colors: colors,
                   ),
                   _buildRadioTile(
                     title: 'Kimse',
                     value: 'nobody',
                     groupValue: _whoCanSendAppointment,
-                    onChanged: (value) => setState(() => _whoCanSendAppointment = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanSendAppointment = value!),
                     colors: colors,
                   ),
                 ],
@@ -553,7 +573,8 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.event_available_outlined, color: colors.primary, size: 24),
+                      Icon(Icons.event_available_outlined,
+                          color: colors.primary, size: 24),
                       const SizedBox(width: AppSpacing.md),
                       Text(
                         'Müsaitlik Bilgisi Görünürlüğü',
@@ -565,7 +586,6 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  
                   Text(
                     'Müsait günlerinizi ve saatlerinizi kimler görebilir?',
                     style: AppTypography.bodyMedium.copyWith(
@@ -574,26 +594,28 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  
                   _buildRadioTile(
                     title: 'Herkes',
                     value: 'everyone',
                     groupValue: _whoCanSeeAvailability,
-                    onChanged: (value) => setState(() => _whoCanSeeAvailability = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanSeeAvailability = value!),
                     colors: colors,
                   ),
                   _buildRadioTile(
                     title: 'Sadece Takipçilerim',
                     value: 'followers',
                     groupValue: _whoCanSeeAvailability,
-                    onChanged: (value) => setState(() => _whoCanSeeAvailability = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanSeeAvailability = value!),
                     colors: colors,
                   ),
                   _buildRadioTile(
                     title: 'Kimse',
                     value: 'nobody',
                     groupValue: _whoCanSeeAvailability,
-                    onChanged: (value) => setState(() => _whoCanSeeAvailability = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanSeeAvailability = value!),
                     colors: colors,
                   ),
                 ],
@@ -609,7 +631,8 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.message_outlined, color: colors.primary, size: 24),
+                      Icon(Icons.message_outlined,
+                          color: colors.primary, size: 24),
                       const SizedBox(width: AppSpacing.md),
                       Text(
                         'Mesaj İzinleri',
@@ -621,7 +644,6 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  
                   Text(
                     'Kimler size mesaj gönderebilir?',
                     style: AppTypography.bodyMedium.copyWith(
@@ -630,26 +652,28 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  
                   _buildRadioTile(
                     title: 'Herkes',
                     value: 'everyone',
                     groupValue: _whoCanMessage,
-                    onChanged: (value) => setState(() => _whoCanMessage = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanMessage = value!),
                     colors: colors,
                   ),
                   _buildRadioTile(
                     title: 'Sadece Takipçilerim',
                     value: 'followers',
                     groupValue: _whoCanMessage,
-                    onChanged: (value) => setState(() => _whoCanMessage = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanMessage = value!),
                     colors: colors,
                   ),
                   _buildRadioTile(
                     title: 'Kimse',
                     value: 'nobody',
                     groupValue: _whoCanMessage,
-                    onChanged: (value) => setState(() => _whoCanMessage = value!),
+                    onChanged: (value) =>
+                        setState(() => _whoCanMessage = value!),
                     colors: colors,
                   ),
                 ],
@@ -665,7 +689,8 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.visibility_outlined, color: colors.primary, size: 24),
+                      Icon(Icons.visibility_outlined,
+                          color: colors.primary, size: 24),
                       const SizedBox(width: AppSpacing.md),
                       Text(
                         'Aktivite Durumu',
@@ -677,20 +702,20 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  
                   _buildSwitchTile(
                     title: 'Çevrimiçi Durumunu Göster',
-                    subtitle: 'Diğer kullanıcılar çevrimiçi olduğunuzu görebilir',
+                    subtitle:
+                        'Diğer kullanıcılar çevrimiçi olduğunuzu görebilir',
                     value: _showOnlineStatus,
-                    onChanged: (value) => setState(() => _showOnlineStatus = value),
+                    onChanged: (value) =>
+                        setState(() => _showOnlineStatus = value),
                     colors: colors,
                   ),
-                  
                   const SizedBox(height: AppSpacing.md),
-                  
                   _buildSwitchTile(
                     title: 'Son Görülme Zamanını Göster',
-                    subtitle: 'Diğer kullanıcılar en son ne zaman aktif olduğunuzu görebilir',
+                    subtitle:
+                        'Diğer kullanıcılar en son ne zaman aktif olduğunuzu görebilir',
                     value: _showLastSeen,
                     onChanged: (value) => setState(() => _showLastSeen = value),
                     colors: colors,
@@ -783,7 +808,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
         margin: const EdgeInsets.only(bottom: AppSpacing.sm),
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: isSelected ? colors.primary.withValues(alpha: 0.1) : colors.surfaceVariant,
+          color: isSelected
+              ? colors.primary.withValues(alpha: 0.1)
+              : colors.surfaceVariant,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected ? colors.primary : colors.border,
@@ -823,39 +850,46 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
       {'value': 7, 'label': 'Paz'},
     ];
 
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
+    return Row(
       children: days.map((day) {
         final isSelected = _availableDays.contains(day['value']);
-        return GestureDetector(
-          onTap: () {
-            setState(() {
-              if (isSelected) {
-                _availableDays.remove(day['value']);
-              } else {
-                _availableDays.add(day['value'] as int);
-              }
-              _availableDays.sort();
-            });
-          },
-          child: Container(
-            width: 45,
-            height: 45,
-            decoration: BoxDecoration(
-              color: isSelected ? colors.primary : colors.surfaceVariant,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isSelected ? colors.primary : colors.border,
-                width: isSelected ? 2 : 1,
+        return Expanded(
+          child: GestureDetector(
+            onTap: () {
+              setState(() {
+                if (isSelected) {
+                  _availableDays.remove(day['value']);
+                } else {
+                  _availableDays.add(day['value'] as int);
+                }
+                _availableDays.sort();
+              });
+            },
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              height: 45,
+              decoration: BoxDecoration(
+                color: isSelected ? colors.primary : colors.surfaceVariant,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isSelected ? colors.primary : colors.border,
+                  width: isSelected ? 2 : 1,
+                ),
               ),
-            ),
-            child: Center(
-              child: Text(
-                day['label'] as String,
-                style: AppTypography.bodyMedium.copyWith(
-                  color: isSelected ? Colors.white : colors.textPrimary,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      day['label'] as String,
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: isSelected ? Colors.white : colors.textPrimary,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.normal,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -917,7 +951,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
         return Theme(
           data: Theme.of(context).copyWith(
             timePickerTheme: TimePickerThemeData(
-              backgroundColor: AppColors(isDark: Theme.of(context).brightness == Brightness.dark).surface,
+              backgroundColor: AppColors(
+                      isDark: Theme.of(context).brightness == Brightness.dark)
+                  .surface,
             ),
           ),
           child: child!,

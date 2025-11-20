@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
 import '../models/appointment_model.dart';
+import '../models/notification_model.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 
@@ -27,7 +28,20 @@ class AppointmentService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
+      // Check if receiver has auto-accept enabled BEFORE creating appointment
+      print('🔍 Alıcı profili çekiliyor: $receiverId');
+      final receiverProfile = await _authService.getUserProfile(receiverId);
+      print('👤 Alıcı: ${receiverProfile.displayName}');
+      print('⚙️ appointmentSettings: ${receiverProfile.appointmentSettings}');
+      final shouldAutoAccept = receiverProfile.autoAcceptAppointments;
+
+      print('🔍 Auto-accept ayarı: $shouldAutoAccept');
+
       final appointmentId = _uuid.v4();
+      // Initially set to auto-accept if enabled
+      // We'll check the limit after creation to handle race conditions
+      final willAutoAccept = shouldAutoAccept;
+
       final appointment = AppointmentModel(
         id: appointmentId,
         senderId: currentUser,
@@ -40,6 +54,11 @@ class AppointmentService {
         isReminderSet: isReminderSet,
         reminderTime: reminderTime,
         createdAt: DateTime.now(),
+        // Set status based on auto-accept setting and conflict check
+        status: willAutoAccept
+            ? AppointmentStatus.accepted
+            : AppointmentStatus.pending,
+        acceptedAt: willAutoAccept ? DateTime.now() : null,
       );
 
       await _firestore
@@ -49,28 +68,162 @@ class AppointmentService {
 
       print('✅ Randevu Firebase\'e kaydedildi: $appointmentId');
       print('📤 Gönderen: $currentUser, Alıcı: $receiverId');
+      print('📊 Durum: ${appointment.status}');
 
-      // Send notification to receiver
-      try {
-        final currentUser = await _getCurrentUserId();
-        if (currentUser != null) {
+      // Check daily limit AFTER creation to handle race conditions
+      bool hasReachedDailyLimit = false;
+      if (willAutoAccept) {
+        try {
+          print('📊 Günlük randevu limiti kontrol ediliyor...');
+
+          // Count accepted appointments for this receiver on this day
+          final startOfDay =
+              DateTime(dateTime.year, dateTime.month, dateTime.day);
+          final endOfDay = startOfDay.add(const Duration(days: 1));
+
+          // Query only accepted appointments for the receiver
+          final acceptedAppointmentsQuery = await _firestore
+              .collection('appointments')
+              .where('receiverId', isEqualTo: receiverId)
+              .where('status',
+                  isEqualTo:
+                      AppointmentStatus.accepted.toString().split('.').last)
+              .get();
+
+          // Filter by date in memory (to avoid complex index)
+          print('   Tarih aralığı: $startOfDay - $endOfDay');
+          print(
+              '   Toplam kabul edilmiş randevu: ${acceptedAppointmentsQuery.docs.length}');
+
+          final acceptedAppointments = acceptedAppointmentsQuery.docs
+              .map((doc) {
+                try {
+                  return AppointmentModel.fromMap(doc.data());
+                } catch (e) {
+                  return null;
+                }
+              })
+              .where((apt) => apt != null)
+              .cast<AppointmentModel>()
+              .toList();
+
+          final acceptedOnDay = acceptedAppointments.where((apt) {
+            final isInRange = apt.dateTime
+                    .isAfter(startOfDay.subtract(const Duration(seconds: 1))) &&
+                apt.dateTime.isBefore(endOfDay);
+            if (isInRange) {
+              print('   ✅ Bugünkü randevu: ${apt.title} - ${apt.dateTime}');
+            }
+            return isInRange;
+          }).length;
+
+          print('   Bugünkü kabul edilmiş randevu sayısı: $acceptedOnDay');
+          print('   Maksimum limit: ${receiverProfile.maxAppointmentsPerDay}');
+
+          // Check if limit exceeded (> not >=, because we just created one)
+          if (acceptedOnDay > receiverProfile.maxAppointmentsPerDay) {
+            print('⚠️ Günlük randevu limiti doldu! Otomatik reddediliyor...');
+            hasReachedDailyLimit = true;
+
+            // Automatically reject the appointment
+            await _firestore
+                .collection('appointments')
+                .doc(appointmentId)
+                .update({
+              'status': AppointmentStatus.rejected.toString().split('.').last,
+              'rejectedAt': Timestamp.fromDate(DateTime.now()),
+            });
+            print('✅ Randevu otomatik olarak reddedildi');
+
+            // Send rejection notification to sender
+            try {
+              final currentUserData =
+                  await _authService.getUserData(currentUser);
+              await _notificationService.createNotification(
+                userId: currentUser,
+                title: 'Randevu Reddedildi',
+                message:
+                    '${receiverProfile.displayName} randevunuzu reddetti. (Günlük randevu limiti doldu)',
+                type: NotificationType.appointmentRejected,
+                senderId: receiverId,
+                appointmentId: appointmentId,
+              );
+            } catch (e) {
+              print('Bildirim gönderilemedi: $e');
+            }
+          }
+        } catch (e) {
+          print('⚠️ Günlük limit kontrolü hatası: $e');
+          print('⚠️ Hata detayı: ${e.toString()}');
+          // If check fails, keep as accepted (better UX)
+        }
+      }
+
+      final finalWillAutoAccept = willAutoAccept && !hasReachedDailyLimit;
+
+      if (finalWillAutoAccept) {
+        // Auto-accepted - send acceptance notifications
+        try {
+          print('✅ Randevu otomatik olarak kabul edildi');
+
+          // Send acceptance notification to sender
           final currentUserData = await _authService.getUserData(currentUser);
           if (currentUserData != null) {
-            await _notificationService.createAppointmentRequestNotification(
-              receiverId: receiverId,
-              senderName: currentUserData.displayName,
+            await _notificationService.createAppointmentAcceptedNotification(
+              senderId: currentUser,
+              receiverName: receiverProfile.displayName,
               appointmentTitle: title,
               appointmentId: appointmentId,
             );
           }
+
+          // Send notification to receiver about new accepted appointment
+          await _notificationService.createNotification(
+            userId: receiverId,
+            title: 'Yeni Randevu',
+            message:
+                '${currentUserData?.displayName ?? "Bir kullanıcı"} ile randevunuz otomatik olarak kabul edildi.',
+            type: NotificationType.appointmentAccepted,
+            appointmentId: appointmentId,
+          );
+
+          // Auto-reject pending appointments if daily limit reached
+          await _autoRejectPendingAppointmentsIfLimitReached(
+              receiverId, dateTime);
+        } catch (e) {
+          print('❌ Bildirim gönderilemedi: $e');
         }
-      } catch (e) {
-        // Notification error shouldn't break the appointment creation
-        print('Bildirim gönderilemedi: $e');
+      } else {
+        // Send regular request notification
+        try {
+          final currentUserData = await _authService.getUserData(currentUser);
+          if (currentUserData != null) {
+            // Add info about why it wasn't auto-accepted
+            String notificationMessage =
+                '${currentUserData.displayName} size "$title" randevusu için talep gönderdi.';
+            if (shouldAutoAccept && hasReachedDailyLimit) {
+              notificationMessage +=
+                  ' (Günlük randevu limiti dolduğu için manuel onay gerekiyor)';
+            }
+
+            await _notificationService.createNotification(
+              userId: receiverId,
+              title: 'Yeni Randevu Talebi',
+              message: notificationMessage,
+              type: NotificationType.appointmentRequest,
+              senderId: currentUser,
+              appointmentId: appointmentId,
+            );
+          }
+        } catch (e) {
+          print('Bildirim gönderilemedi: $e');
+        }
       }
 
       return appointment;
     } catch (e) {
+      print('❌ Randevu oluşturma hatası: $e');
+      print('❌ Hata detayı: ${e.toString()}');
       throw Exception('Randevu oluşturulamadı: $e');
     }
   }
@@ -93,6 +246,10 @@ class AppointmentService {
       print('📅 Tarih: ${appointmentToAccept.dateTime}');
       print('👤 Alıcı: ${appointmentToAccept.receiverId}');
 
+      // Get user's appointment settings for daily limit
+      final userProfile = await _authService.getUserProfile(currentUser);
+      final maxAppointmentsPerDay = userProfile.maxAppointmentsPerDay;
+
       // Çakışma kontrolü - Direkt Firebase'den kabul edilmiş randevuları sorgula
       final acceptedAppointmentsQuery = await _firestore
           .collection('appointments')
@@ -103,6 +260,55 @@ class AppointmentService {
 
       print(
           '📊 Kabul edilmiş randevu sayısı: ${acceptedAppointmentsQuery.docs.length}');
+
+      // Check daily limit
+      final startOfDay = DateTime(appointmentToAccept.dateTime.year,
+          appointmentToAccept.dateTime.month, appointmentToAccept.dateTime.day);
+      final endOfDay = startOfDay.add(const Duration(days: 1));
+
+      int acceptedOnSameDay = 0;
+      for (var doc in acceptedAppointmentsQuery.docs) {
+        final appointment = AppointmentModel.fromMap(doc.data());
+        if (appointment.dateTime
+                .isAfter(startOfDay.subtract(const Duration(seconds: 1))) &&
+            appointment.dateTime.isBefore(endOfDay)) {
+          acceptedOnSameDay++;
+        }
+      }
+
+      print('📊 Aynı gün kabul edilmiş randevu: $acceptedOnSameDay');
+      print('📊 Maksimum limit: $maxAppointmentsPerDay');
+
+      if (acceptedOnSameDay >= maxAppointmentsPerDay) {
+        print('⚠️ Günlük limit doldu! Randevu otomatik reddediliyor...');
+
+        // Automatically reject the appointment
+        await _firestore.collection('appointments').doc(appointmentId).update({
+          'status': AppointmentStatus.rejected.toString().split('.').last,
+          'rejectedAt': Timestamp.fromDate(DateTime.now()),
+        });
+
+        // Send notification to sender
+        try {
+          final currentUserData = await _authService.getUserData(currentUser);
+          if (currentUserData != null) {
+            await _notificationService.createNotification(
+              userId: appointmentToAccept.senderId,
+              title: 'Randevu Reddedildi',
+              message:
+                  '${currentUserData.displayName} randevunuzu reddetti. (Günlük randevu limiti doldu)',
+              type: NotificationType.appointmentRejected,
+              senderId: currentUser,
+              appointmentId: appointmentId,
+            );
+          }
+        } catch (e) {
+          print('Bildirim gönderilemedi: $e');
+        }
+
+        throw Exception(
+            'Günlük randevu limitine ulaştınız ($maxAppointmentsPerDay randevu). Randevu otomatik olarak reddedildi.');
+      }
 
       final conflictingAppointments = <AppointmentModel>[];
 
@@ -162,6 +368,10 @@ class AppointmentService {
         // Notification error shouldn't break the appointment acceptance
         print('Bildirim gönderilemedi: $e');
       }
+
+      // Auto-reject pending appointments if daily limit reached
+      await _autoRejectPendingAppointmentsIfLimitReached(
+          currentUser, appointmentToAccept.dateTime);
     } catch (e) {
       throw Exception('Randevu kabul edilemedi: $e');
     }
@@ -271,7 +481,10 @@ class AppointmentService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
-      await _firestore.collection('appointments').doc(appointmentId).delete();
+      // Soft delete: Add user to deletedBy array
+      await _firestore.collection('appointments').doc(appointmentId).update({
+        'deletedBy': FieldValue.arrayUnion([currentUser]),
+      });
     } catch (e) {
       throw Exception('Randevu silinemedi: $e');
     }
@@ -361,12 +574,18 @@ class AppointmentService {
       allAppointments.addAll(receivedQuerySnapshot.docs
           .map((doc) => AppointmentModel.fromMap(doc.data())));
 
+      // Filter out appointments deleted by current user
+      final filteredAppointments = allAppointments
+          .where((appointment) => !appointment.deletedBy.contains(currentUser))
+          .toList();
+
       // Sort by createdAt descending in memory
-      allAppointments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      filteredAppointments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-      print('📊 Toplam randevu: ${allAppointments.length} adet');
+      print(
+          '📊 Toplam randevu: ${filteredAppointments.length} adet (${allAppointments.length - filteredAppointments.length} silindi)');
 
-      return allAppointments;
+      return filteredAppointments;
     } catch (e) {
       print('❌ Randevular yüklenirken hata: $e');
       throw Exception('Randevular yüklenemedi: $e');
@@ -492,7 +711,8 @@ class AppointmentService {
       final receiver = await _authService.getUserProfile(receiverId);
 
       // Check if date is blocked
-      final dateStr = '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')}';
+      final dateStr =
+          '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')}';
       if (receiver.blockedDates.contains(dateStr)) {
         return {
           'canCreate': false,
@@ -509,8 +729,9 @@ class AppointmentService {
       }
 
       // Check appointment request permissions
-      final whoCanSendAppointment = receiver.privacySettings['whoCanSendAppointment'] ?? 'everyone';
-      
+      final whoCanSendAppointment =
+          receiver.privacySettings['whoCanSendAppointment'] ?? 'everyone';
+
       if (whoCanSendAppointment == 'nobody') {
         return {
           'canCreate': false,
@@ -521,7 +742,8 @@ class AppointmentService {
         if (!isFollowing) {
           return {
             'canCreate': false,
-            'reason': 'Bu kullanıcıya randevu isteği göndermek için takip etmeniz gerekiyor',
+            'reason':
+                'Bu kullanıcıya randevu isteği göndermek için takip etmeniz gerekiyor',
             'requiresFollow': true
           };
         }
@@ -751,6 +973,124 @@ class AppointmentService {
       };
     } catch (e) {
       throw Exception('Randevu istatistikleri yüklenemedi: $e');
+    }
+  }
+
+  // Auto-reject pending appointments if daily limit reached
+  Future<void> _autoRejectPendingAppointmentsIfLimitReached(
+      String receiverId, DateTime appointmentDate) async {
+    try {
+      print('🔍 Günlük limit kontrolü yapılıyor...');
+
+      // Get receiver's profile for daily limit
+      final receiverProfile = await _authService.getUserProfile(receiverId);
+      final maxAppointmentsPerDay = receiverProfile.maxAppointmentsPerDay;
+
+      // Count accepted appointments for this day
+      final startOfDay = DateTime(
+          appointmentDate.year, appointmentDate.month, appointmentDate.day);
+      final endOfDay = startOfDay.add(const Duration(days: 1));
+
+      final acceptedAppointmentsQuery = await _firestore
+          .collection('appointments')
+          .where('receiverId', isEqualTo: receiverId)
+          .where('status',
+              isEqualTo: AppointmentStatus.accepted.toString().split('.').last)
+          .get();
+
+      final acceptedAppointments = acceptedAppointmentsQuery.docs
+          .map((doc) {
+            try {
+              return AppointmentModel.fromMap(doc.data());
+            } catch (e) {
+              return null;
+            }
+          })
+          .where((apt) => apt != null)
+          .cast<AppointmentModel>()
+          .toList();
+
+      final acceptedOnDay = acceptedAppointments.where((apt) {
+        return apt.dateTime
+                .isAfter(startOfDay.subtract(const Duration(seconds: 1))) &&
+            apt.dateTime.isBefore(endOfDay);
+      }).length;
+
+      print('📊 Bugünkü kabul edilmiş randevu: $acceptedOnDay');
+      print('📊 Maksimum limit: $maxAppointmentsPerDay');
+
+      // If limit reached, auto-reject all pending appointments for that day
+      if (acceptedOnDay >= maxAppointmentsPerDay) {
+        print('⚠️ Günlük limit doldu! Bekleyen randevular reddediliyor...');
+
+        // Query pending appointments for the same day
+        final pendingAppointmentsQuery = await _firestore
+            .collection('appointments')
+            .where('receiverId', isEqualTo: receiverId)
+            .where('status',
+                isEqualTo: AppointmentStatus.pending.toString().split('.').last)
+            .get();
+
+        final pendingAppointments = pendingAppointmentsQuery.docs
+            .map((doc) {
+              try {
+                return AppointmentModel.fromMap(doc.data());
+              } catch (e) {
+                return null;
+              }
+            })
+            .where((apt) => apt != null)
+            .cast<AppointmentModel>()
+            .toList();
+
+        // Filter pending appointments for the same day
+        final pendingOnDay = pendingAppointments.where((apt) {
+          return apt.dateTime
+                  .isAfter(startOfDay.subtract(const Duration(seconds: 1))) &&
+              apt.dateTime.isBefore(endOfDay);
+        }).toList();
+
+        print(
+            '📋 Reddedilecek bekleyen randevu sayısı: ${pendingOnDay.length}');
+
+        // Batch reject all pending appointments
+        for (var appointment in pendingOnDay) {
+          try {
+            await _firestore
+                .collection('appointments')
+                .doc(appointment.id)
+                .update({
+              'status': AppointmentStatus.rejected.toString().split('.').last,
+              'rejectedAt': Timestamp.fromDate(DateTime.now()),
+            });
+
+            print('✅ Randevu reddedildi: ${appointment.title}');
+
+            // Send rejection notification to sender
+            final receiverData = await _authService.getUserData(receiverId);
+            if (receiverData != null) {
+              await _notificationService.createNotification(
+                userId: appointment.senderId,
+                title: 'Randevu Reddedildi',
+                message:
+                    '${receiverData.displayName} randevunuzu reddetti. (Günlük randevu limiti doldu)',
+                type: NotificationType.appointmentRejected,
+                senderId: receiverId,
+                appointmentId: appointment.id,
+              );
+            }
+          } catch (e) {
+            print('❌ Randevu reddedilemedi: ${appointment.id}, Hata: $e');
+          }
+        }
+
+        print('✅ Tüm bekleyen randevular otomatik olarak reddedildi');
+      } else {
+        print('✅ Günlük limit dolmadı, bekleyen randevular korunuyor');
+      }
+    } catch (e) {
+      print('⚠️ Auto-reject kontrolü hatası: $e');
+      // Don't throw, just log the error
     }
   }
 

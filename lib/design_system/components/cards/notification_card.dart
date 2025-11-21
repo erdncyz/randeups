@@ -11,6 +11,8 @@ class NotificationCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onDismiss;
   final bool compact;
+  final VoidCallback? onAccept;
+  final VoidCallback? onReject;
 
   const NotificationCard({
     super.key,
@@ -18,6 +20,8 @@ class NotificationCard extends StatelessWidget {
     this.onTap,
     this.onDismiss,
     this.compact = false,
+    this.onAccept,
+    this.onReject,
   });
 
   Color _getTypeColor(BuildContext context, NotificationType type) {
@@ -93,105 +97,190 @@ class NotificationCard extends StatelessWidget {
       child: BaseCard(
         onTap: onTap,
         padding: EdgeInsets.all(compact ? AppSpacing.md : AppSpacing.lg),
-        backgroundColor: notification.isRead 
-            ? null 
+        backgroundColor: notification.isRead
+            ? null
             : theme.colorScheme.primaryContainer.withValues(alpha: 0.05),
         child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Icon
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: typeColor.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Icon with gradient
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    typeColor.withValues(alpha: 0.2),
+                    typeColor.withValues(alpha: 0.1),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: typeColor.withValues(alpha: 0.3),
+                  width: 1,
+                ),
+              ),
+              child: Icon(
+                _getTypeIcon(notification.type),
+                color: typeColor,
+                size: 22,
+              ),
             ),
-            child: Icon(
-              _getTypeIcon(notification.type),
-              color: typeColor,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          
-          // Content
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Title and timestamp
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        notification.title,
-                        style: (compact 
-                            ? textTheme.bodyLarge 
-                            : textTheme.headlineSmall)?.copyWith(
-                          fontWeight: notification.isRead 
-                              ? FontWeight.w500 
-                              : FontWeight.w600,
+            const SizedBox(width: AppSpacing.md),
+
+            // Content
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Title and timestamp
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          notification.title,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: notification.isRead
+                                ? FontWeight.w600
+                                : FontWeight.w700,
+                            color: notification.isRead
+                                ? theme.colorScheme.onSurface
+                                : theme.colorScheme.onSurface,
+                            letterSpacing: -0.2,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceVariant,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          _getRelativeTime(notification.timestamp),
+                          style: textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+
+                  // Message
+                  Text(
+                    notification.message,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: notification.isRead
+                          ? theme.colorScheme.onSurfaceVariant
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                      height: 1.4,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      _getRelativeTime(notification.timestamp),
-                      style: textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    maxLines: compact ? 2 : 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+
+                  // Follow request action buttons
+                  if (notification.type == NotificationType.followRequest &&
+                      onAccept != null &&
+                      onReject != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 40,
+                            child: ElevatedButton(
+                              onPressed: onAccept,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: theme.colorScheme.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Kabul Et',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: SizedBox(
+                            height: 40,
+                            child: OutlinedButton(
+                              onPressed: onReject,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: theme.colorScheme.error,
+                                backgroundColor: Colors.transparent,
+                                side: BorderSide(
+                                    color: theme.colorScheme.error, width: 1.5),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Reddet',
+                                  style: TextStyle(
+                                    color: theme.colorScheme.error,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                
-                // Message
-                Text(
-                  notification.message,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: notification.isRead 
-                        ? theme.colorScheme.onSurfaceVariant 
-                        : theme.colorScheme.onSurface,
-                  ),
-                  maxLines: compact ? 2 : 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                
-                // Unread indicator
-                if (!notification.isRead && !compact) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
                 ],
-              ],
-            ),
-          ),
-          
-          // Dismiss button
-          if (onDismiss != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            IconButton(
-              icon: const Icon(Icons.close, size: 20),
-              onPressed: onDismiss,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(
-                minWidth: 32,
-                minHeight: 32,
               ),
-              color: theme.colorScheme.onSurfaceVariant,
             ),
+
+            // Dismiss button
+            if (onDismiss != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              IconButton(
+                icon: const Icon(Icons.close, size: 20),
+                onPressed: onDismiss,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 32,
+                ),
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
           ],
-        ],
-      ),
+        ),
       ),
     );
   }

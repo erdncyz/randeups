@@ -57,17 +57,21 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
 
   Future<void> _loadUsers() async {
     try {
-      final users = await _authService.getAllUsers();
+      final users = await _authService.getFollowingUsers();
       setState(() {
         _users = users;
         _isLoading = false;
       });
 
-      if (widget.receiverId != null) {
-        _selectedUser = users.firstWhere(
-          (user) => user.id == widget.receiverId,
-          orElse: () => users.first,
-        );
+      if (widget.receiverId != null && users.isNotEmpty) {
+        try {
+          _selectedUser = users.firstWhere(
+            (user) => user.id == widget.receiverId,
+          );
+        } catch (e) {
+          // If receiverId not found in following users, don't set selected user
+          _selectedUser = null;
+        }
       }
     } catch (e) {
       setState(() {
@@ -685,7 +689,10 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                         GestureDetector(
                           onTap: _selectDate,
                           child: Container(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.lg,
+                            ),
                             decoration: BoxDecoration(
                               color: theme.colorScheme.surface,
                               borderRadius: BorderRadius.circular(16),
@@ -696,13 +703,14 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                               ),
                             ),
                             child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(
                                   Icons.calendar_today,
                                   color: theme.colorScheme.primary,
                                   size: 20,
                                 ),
-                                const SizedBox(width: AppSpacing.md),
+                                const SizedBox(width: AppSpacing.sm),
                                 Text(
                                   '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
                                   style: textTheme.bodyLarge,
@@ -714,7 +722,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.lg),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -727,7 +735,10 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                         GestureDetector(
                           onTap: _selectTime,
                           child: Container(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.lg,
+                            ),
                             decoration: BoxDecoration(
                               color: theme.colorScheme.surface,
                               borderRadius: BorderRadius.circular(16),
@@ -738,13 +749,14 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                               ),
                             ),
                             child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(
                                   Icons.access_time,
                                   color: theme.colorScheme.primary,
                                   size: 20,
                                 ),
-                                const SizedBox(width: AppSpacing.md),
+                                const SizedBox(width: AppSpacing.sm),
                                 Text(
                                   _selectedTime.format(context),
                                   style: textTheme.bodyLarge,

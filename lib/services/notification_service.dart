@@ -57,9 +57,15 @@ class NotificationService {
         .where('userId', isEqualTo: currentUser)
         .snapshots()
         .map((snapshot) {
-      final notifications = snapshot.docs
-          .map((doc) => NotificationModel.fromMap(doc.data()))
-          .toList();
+      final notifications = snapshot.docs.map((doc) {
+        final data = doc.data();
+        data['id'] = doc.id; // Add document ID to data
+        // Handle both 'timestamp' and 'createdAt' fields
+        if (data['createdAt'] != null && data['timestamp'] == null) {
+          data['timestamp'] = data['createdAt'];
+        }
+        return NotificationModel.fromMap(data);
+      }).toList();
 
       // Sort by timestamp descending in memory
       notifications.sort((a, b) => b.timestamp.compareTo(a.timestamp));

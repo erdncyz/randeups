@@ -15,6 +15,8 @@ class AuthService {
     clientId: kIsWeb
         ? '194399373985-mhptfmnk0vsilbfq4jetusg3jc5kqlgu.apps.googleusercontent.com' // Web client ID
         : null, // Mobile will use default configuration
+    serverClientId:
+        '194399373985-mhptfmnk0vsilbfq4jetusg3jc5kqlgu.apps.googleusercontent.com', // Required for Android
     scopes: [
       'email',
       'profile',
@@ -126,11 +128,14 @@ class AuthService {
   // Sign in with Google
   Future<UserCredential> signInWithGoogle() async {
     try {
+      print('🔵 Starting Google Sign-In...');
       // Sign out first to clear any existing session
       await _googleSignIn.signOut();
+      print('🔵 Cleared previous session');
 
       // Trigger the authentication flow
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      print('🔵 Google user: ${googleUser?.email}');
 
       if (googleUser == null) {
         throw Exception('Google girişi iptal edildi');
@@ -139,6 +144,7 @@ class AuthService {
       // Obtain the auth details from the request
       final GoogleSignInAuthentication googleAuth =
           await googleUser.authentication;
+      print('🔵 Got authentication tokens');
 
       // Create a new credential
       final credential = GoogleAuthProvider.credential(
@@ -178,6 +184,8 @@ class AuthService {
 
       return result;
     } catch (e) {
+      print('❌ Google Sign-In Error: $e');
+      print('❌ Error Type: ${e.runtimeType}');
       String errorMessage = 'Google girişi başarısız';
 
       if (e.toString().contains('invalid-credential')) {
@@ -525,6 +533,27 @@ class AuthService {
     await _firestore.collection('users').doc(targetUserId).update({
       'followers': FieldValue.arrayUnion([currentUser.uid])
     });
+
+    // Create notification for new follower
+    try {
+      final currentUserData = await getUserData(currentUser.uid);
+      if (currentUserData != null) {
+        await _firestore.collection('notifications').add({
+          'userId': targetUserId,
+          'type': 'newFollower',
+          'title': 'Yeni Takipçi',
+          'message': '${currentUserData.displayName} sizi takip etti',
+          'senderId': currentUser.uid,
+          'senderName': currentUserData.displayName,
+          'senderPhoto': currentUserData.photoURL,
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e) {
+      print('Error creating new follower notification: $e');
+      // Don't throw - notification failure shouldn't break the follow
+    }
   }
 
   // Send follow request (for private profiles)
@@ -543,6 +572,27 @@ class AuthService {
     await _firestore.collection('users').doc(targetUserId).update({
       'followRequests': FieldValue.arrayUnion([currentUser.uid])
     });
+
+    // Create notification for follow request
+    try {
+      final currentUserData = await getUserData(currentUser.uid);
+      if (currentUserData != null) {
+        await _firestore.collection('notifications').add({
+          'userId': targetUserId,
+          'type': 'followRequest',
+          'title': 'Yeni Takip İsteği',
+          'message': '${currentUserData.displayName} sizi takip etmek istiyor',
+          'senderId': currentUser.uid,
+          'senderName': currentUserData.displayName,
+          'senderPhoto': currentUserData.photoURL,
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e) {
+      print('Error creating follow request notification: $e');
+      // Don't throw - notification failure shouldn't break the follow request
+    }
   }
 
   // Accept follow request
@@ -572,6 +622,44 @@ class AuthService {
       await _firestore.collection('users').doc(requesterId).update({
         'following': FieldValue.arrayUnion([currentUser.uid])
       });
+
+      // Create notifications for both users
+      try {
+        final currentUserData = await getUserData(currentUser.uid);
+        final requesterData = await getUserData(requesterId);
+
+        if (currentUserData != null && requesterData != null) {
+          // Notification for the person who sent the request (they got accepted)
+          await _firestore.collection('notifications').add({
+            'userId': requesterId,
+            'type': 'followAccepted',
+            'title': 'Takip İsteği Kabul Edildi',
+            'message':
+                '${currentUserData.displayName} takip isteğinizi kabul etti',
+            'senderId': currentUser.uid,
+            'senderName': currentUserData.displayName,
+            'senderPhoto': currentUserData.photoURL,
+            'isRead': false,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+
+          // Notification for the person who accepted (new follower)
+          await _firestore.collection('notifications').add({
+            'userId': currentUser.uid,
+            'type': 'newFollower',
+            'title': 'Yeni Takipçi',
+            'message': '${requesterData.displayName} sizi takip etti',
+            'senderId': requesterId,
+            'senderName': requesterData.displayName,
+            'senderPhoto': requesterData.photoURL,
+            'isRead': false,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+      } catch (e) {
+        print('Error creating follow accepted notifications: $e');
+        // Don't throw - notification failure shouldn't break the accept
+      }
     } catch (e) {
       throw Exception('Takip isteği kabul edilemedi: $e');
     }
@@ -875,6 +963,32 @@ class AuthService {
     } catch (e) {
       print('❌ Migration error: $e');
       // Don't throw - migration failure shouldn't break the app
+    }
+  }
+
+  // Get users that current user is following
+  Future<List<UserModel>> getFollowingUsers() async {
+    try {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) return [];
+
+      // Get current user's data to access following list
+      final userData = await getUserData(currentUser.uid);
+      if (userData == null || userData.following.isEmpty) return [];
+
+      // Get all users that are in the following list
+      final followingUsers = <UserModel>[];
+      for (final userId in userData.following) {
+        final user = await getUserData(userId);
+        if (user != null) {
+          followingUsers.add(user);
+        }
+      }
+
+      return followingUsers;
+    } catch (e) {
+      print('Error getting following users: $e');
+      return [];
     }
   }
 }

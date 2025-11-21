@@ -22,7 +22,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // Clean Google photo URL
   String? _cleanPhotoUrl(String? photoUrl) {
     if (photoUrl == null || photoUrl.isEmpty) return null;
-    
+
     try {
       final uri = Uri.parse(photoUrl);
       if (uri.host.contains('googleusercontent.com')) {
@@ -38,11 +38,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return photoUrl;
     }
   }
+
   final _formKey = GlobalKey<FormState>();
-  
+
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
-  
+
   UserModel? _user;
   bool _isLoading = true;
   bool _isSaving = false;
@@ -83,13 +84,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         await _loadUserProfile();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Profil fotoğrafı güncellendi'), backgroundColor: Colors.green),
+            const SnackBar(
+                content: Text('Profil fotoğrafı güncellendi'),
+                backgroundColor: Colors.green),
           );
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
+            SnackBar(
+                content: Text('Hata: ${e.toString()}'),
+                backgroundColor: Colors.red),
           );
         }
       } finally {
@@ -109,17 +114,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         interests: _user?.interests,
         socialMediaLinks: _user?.socialMediaLinks,
       );
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profil güncellendi'), backgroundColor: Colors.green),
+          const SnackBar(
+              content: Text('Profil güncellendi'),
+              backgroundColor: Colors.green),
         );
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Hata: ${e.toString()}'),
+              backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -136,7 +145,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: colors.surface,
-          title: Text('İlgi Alanları', style: TextStyle(color: colors.textPrimary)),
+          title: Text('İlgi Alanları',
+              style: TextStyle(color: colors.textPrimary)),
           content: SizedBox(
             width: double.maxFinite,
             child: Column(
@@ -192,7 +202,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text('İptal', style: TextStyle(color: colors.textSecondary)),
+              child:
+                  Text('İptal', style: TextStyle(color: colors.textSecondary)),
             ),
             TextButton(
               onPressed: () {
@@ -218,7 +229,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: colors.surface,
-          title: Text('Sosyal Medya Linkleri', style: TextStyle(color: colors.textPrimary)),
+          title: Text('Sosyal Medya Linkleri',
+              style: TextStyle(color: colors.textPrimary)),
           content: SizedBox(
             width: double.maxFinite,
             child: Column(
@@ -256,10 +268,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ...currentLinks.map((link) {
                     return ListTile(
                       dense: true,
-                      leading: Icon(Icons.link, color: colors.primary, size: 20),
+                      leading:
+                          Icon(Icons.link, color: colors.primary, size: 20),
                       title: Text(
                         link,
-                        style: TextStyle(color: colors.textPrimary, fontSize: 14),
+                        style:
+                            TextStyle(color: colors.textPrimary, fontSize: 14),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -279,7 +293,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text('İptal', style: TextStyle(color: colors.textSecondary)),
+              child:
+                  Text('İptal', style: TextStyle(color: colors.textSecondary)),
             ),
             TextButton(
               onPressed: () {
@@ -306,28 +321,52 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return Scaffold(
         backgroundColor: colors.background,
         appBar: AppBar(
-          backgroundColor: colors.background,
+          backgroundColor: colors.surface,
           elevation: 0,
           leading: IconButton(
             icon: Icon(Icons.close, color: colors.textPrimary),
             onPressed: () => Navigator.pop(context),
           ),
-          title: Text('Profili Düzenle', style: AppTypography.headingMedium.copyWith(color: colors.textPrimary)),
+          title: Text('Profili Düzenle',
+              style: AppTypography.headingMedium
+                  .copyWith(color: colors.textPrimary)),
         ),
-        body: Center(child: CircularProgressIndicator(color: colors.primary)),
+        body: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: isDark
+                  ? [
+                      colors.background,
+                      colors.background,
+                    ]
+                  : [
+                      const Color(0xFFE8E8EA),
+                      const Color(0xFFD4C5F9),
+                    ],
+            ),
+          ),
+          child:
+              Center(child: CircularProgressIndicator(color: colors.primary)),
+        ),
       );
     }
 
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: colors.background,
+        backgroundColor: colors.surface,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.close, color: colors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Profili Düzenle', style: AppTypography.headingMedium.copyWith(color: colors.textPrimary)),
+        title: Text('Profili Düzenle',
+            style: AppTypography.headingMedium
+                .copyWith(color: colors.textPrimary)),
         actions: [
           TextButton(
             onPressed: _isSaving ? null : _saveProfile,
@@ -335,7 +374,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ? SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: colors.primary),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: colors.primary),
                   )
                 : Text(
                     'Bitti',
@@ -347,120 +387,145 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
         ],
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          children: [
-            const SizedBox(height: AppSpacing.lg),
-            
-            // Profile Photo
-            Center(
-              child: GestureDetector(
-                onTap: _pickImage,
-                child: Stack(
-                  children: [
-                    Container(
-                      width: 90,
-                      height: 90,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors.border, width: 1),
-                      ),
-                      child: ClipOval(
-                        child: _user?.photoURL != null && _user!.photoURL!.isNotEmpty
-                            ? CachedNetworkImage(
-                                imageUrl: _cleanPhotoUrl(_user!.photoURL) ?? _user!.photoURL!,
-                                fit: BoxFit.cover,
-                                width: 90,
-                                height: 90,
-                                placeholder: (context, url) => Container(
-                                  color: colors.surfaceVariant,
-                                  child: Center(
-                                    child: CircularProgressIndicator(
-                                      color: colors.primary,
-                                      strokeWidth: 2,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: isDark
+                ? [
+                    colors.background,
+                    colors.background,
+                  ]
+                : [
+                    const Color(0xFFE8E8EA),
+                    const Color(0xFFD4C5F9),
+                  ],
+          ),
+        ),
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            children: [
+              const SizedBox(height: AppSpacing.lg),
+
+              // Profile Photo
+              Center(
+                child: GestureDetector(
+                  onTap: _pickImage,
+                  child: Stack(
+                    children: [
+                      Container(
+                        width: 90,
+                        height: 90,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.border, width: 1),
+                        ),
+                        child: ClipOval(
+                          child: _user?.photoURL != null &&
+                                  _user!.photoURL!.isNotEmpty
+                              ? CachedNetworkImage(
+                                  imageUrl: _cleanPhotoUrl(_user!.photoURL) ??
+                                      _user!.photoURL!,
+                                  fit: BoxFit.cover,
+                                  width: 90,
+                                  height: 90,
+                                  placeholder: (context, url) => Container(
+                                    color: colors.surfaceVariant,
+                                    child: Center(
+                                      child: CircularProgressIndicator(
+                                        color: colors.primary,
+                                        strokeWidth: 2,
+                                      ),
                                     ),
                                   ),
+                                  errorWidget: (context, url, error) {
+                                    print('Edit profile photo error: $error');
+                                    print('Photo URL: $url');
+                                    return Container(
+                                      color: colors.surfaceVariant,
+                                      child: Icon(Icons.person,
+                                          size: 45, color: colors.textTertiary),
+                                    );
+                                  },
+                                )
+                              : Container(
+                                  color: colors.surfaceVariant,
+                                  child: Icon(Icons.person,
+                                      size: 45, color: colors.textTertiary),
                                 ),
-                                errorWidget: (context, url, error) {
-                                  print('Edit profile photo error: $error');
-                                  print('Photo URL: $url');
-                                  return Container(
-                                    color: colors.surfaceVariant,
-                                    child: Icon(Icons.person, size: 45, color: colors.textTertiary),
-                                  );
-                                },
-                              )
-                            : Container(
-                                color: colors.surfaceVariant,
-                                child: Icon(Icons.person, size: 45, color: colors.textTertiary),
-                              ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            
-            const SizedBox(height: AppSpacing.md),
-            
-            Center(
-              child: TextButton(
-                onPressed: _pickImage,
-                child: Text(
-                  'Profil fotoğrafını değiştir',
-                  style: AppTypography.labelLarge.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w600,
+                    ],
                   ),
                 ),
               ),
-            ),
-            
-            const SizedBox(height: AppSpacing.xl),
-            
-            // Form Fields
-            _buildTextField(
-              controller: _nameController,
-              label: 'İsim',
-              colors: colors,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'İsim gerekli';
-                }
-                return null;
-              },
-            ),
-            
-            _buildTextField(
-              controller: _bioController,
-              label: 'Biyografi',
-              colors: colors,
-              maxLines: 3,
-              maxLength: 150,
-            ),
-            
-            const SizedBox(height: AppSpacing.lg),
-            
-            // Additional Options
-            _buildListTile(
-              title: 'İlgi Alanları',
-              subtitle: _user?.interests.isEmpty ?? true ? 'Ekle' : _user!.interests.join(', '),
-              colors: colors,
-              onTap: () => _showInterestsDialog(colors),
-            ),
-            
-            Divider(height: 1, color: colors.border),
-            
-            _buildListTile(
-              title: 'Sosyal Medya Linkleri',
-              subtitle: _user?.socialMediaLinks.isEmpty ?? true ? 'Ekle' : '${_user!.socialMediaLinks.length} link',
-              colors: colors,
-              onTap: () => _showSocialLinksDialog(colors),
-            ),
-            
-            const SizedBox(height: AppSpacing.xxl),
-          ],
+
+              const SizedBox(height: AppSpacing.md),
+
+              Center(
+                child: TextButton(
+                  onPressed: _pickImage,
+                  child: Text(
+                    'Profil fotoğrafını değiştir',
+                    style: AppTypography.labelLarge.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: AppSpacing.xl),
+
+              // Form Fields
+              _buildTextField(
+                controller: _nameController,
+                label: 'İsim',
+                colors: colors,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'İsim gerekli';
+                  }
+                  return null;
+                },
+              ),
+
+              _buildTextField(
+                controller: _bioController,
+                label: 'Biyografi',
+                colors: colors,
+                maxLines: 3,
+                maxLength: 150,
+              ),
+
+              const SizedBox(height: AppSpacing.lg),
+
+              // Additional Options
+              _buildListTile(
+                title: 'İlgi Alanları',
+                subtitle: _user?.interests.isEmpty ?? true
+                    ? 'Ekle'
+                    : _user!.interests.join(', '),
+                colors: colors,
+                onTap: () => _showInterestsDialog(colors),
+              ),
+
+              _buildListTile(
+                title: 'Sosyal Medya Linkleri',
+                subtitle: _user?.socialMediaLinks.isEmpty ?? true
+                    ? 'Ekle'
+                    : '${_user!.socialMediaLinks.length} link',
+                colors: colors,
+                onTap: () => _showSocialLinksDialog(colors),
+              ),
+
+              const SizedBox(height: AppSpacing.xxl),
+            ],
+          ),
         ),
       ),
     );
@@ -474,19 +539,42 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     int? maxLength,
     String? Function(String?)? validator,
   }) {
-    return Column(
-      children: [
-        Divider(height: 1, color: colors.border),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border:
+              Border.all(color: colors.border.withValues(alpha: 0.3), width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: maxLines > 1 ? AppSpacing.md : AppSpacing.sm),
           child: Row(
-            crossAxisAlignment: maxLines > 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+            crossAxisAlignment: maxLines > 1
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
             children: [
               SizedBox(
-                width: 100,
-                child: Text(
-                  label,
-                  style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
+                width: 80,
+                child: Padding(
+                  padding: EdgeInsets.only(top: maxLines > 1 ? 4 : 0),
+                  child: Text(
+                    label,
+                    style: AppTypography.bodyMedium.copyWith(
+                        color: colors.textSecondary,
+                        fontWeight: FontWeight.w500),
+                  ),
                 ),
               ),
               Expanded(
@@ -495,19 +583,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   maxLines: maxLines,
                   maxLength: maxLength,
                   validator: validator,
-                  style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
+                  style: AppTypography.bodyMedium
+                      .copyWith(color: colors.textPrimary),
                   decoration: InputDecoration(
                     border: InputBorder.none,
                     hintText: label,
-                    hintStyle: AppTypography.bodyMedium.copyWith(color: colors.textTertiary),
+                    hintStyle: AppTypography.bodyMedium
+                        .copyWith(color: colors.textTertiary),
                     counterText: '',
+                    contentPadding: EdgeInsets.symmetric(
+                      vertical: maxLines > 1 ? 4 : 0,
+                    ),
                   ),
                 ),
               ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -517,29 +610,59 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     required AppColors colors,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 100,
-              child: Text(
-                title,
-                style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
-              ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border:
+              Border.all(color: colors.border.withValues(alpha: 0.3), width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
-            Expanded(
-              child: Text(
-                subtitle,
-                style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary),
-                textAlign: TextAlign.right,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Icon(Icons.chevron_right, color: colors.textTertiary, size: 20),
           ],
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md, vertical: AppSpacing.md),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    title,
+                    style: AppTypography.bodyMedium.copyWith(
+                        color: colors.textSecondary,
+                        fontWeight: FontWeight.w500),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    subtitle,
+                    style: AppTypography.bodyMedium
+                        .copyWith(color: colors.textPrimary),
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Icon(Icons.chevron_right, color: colors.textTertiary, size: 20),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 /// Light mode color palette
 class LightColors {
   // Primary Colors
-  static const primary = Color(0xFF4F46E5); // Indigo - darker for better contrast
+  static const primary =
+      Color(0xFF4F46E5); // Indigo - darker for better contrast
   static const primaryLight = Color(0xFF6366F1);
   static const primaryDark = Color(0xFF4338CA);
 
@@ -40,7 +41,8 @@ class LightColors {
 /// Dark mode color palette
 class DarkColors {
   // Primary Colors
-  static const primary = Color(0xFF6366F1); // Adjusted for better contrast with light text
+  static const primary =
+      Color(0xFF6366F1); // Adjusted for better contrast with light text
   static const primaryLight = Color(0xFF818CF8);
   static const primaryDark = Color(0xFF4F46E5);
 

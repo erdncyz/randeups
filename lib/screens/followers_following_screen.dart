@@ -82,52 +82,74 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
     final colors = AppColors(isDark: isDark);
 
     return Scaffold(
-      appBar: AppBarWidget(
-        title: _user?.displayName ?? 'User',
-        showBackButton: true,
-      ),
-      body: Column(
-        children: [
-          // Tab Bar
-          Container(
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: colors.border,
-                  width: 1,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? [
+                    DarkColors.background,
+                    DarkColors.background,
+                    DarkColors.surface.withValues(alpha: 0.3),
+                  ]
+                : [
+                    LightColors.background,
+                    LightColors.background,
+                    LightColors.primary.withValues(alpha: 0.02),
+                  ],
+          ),
+        ),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBarWidget(
+            title: _user?.displayName ?? 'User',
+            showBackButton: true,
+          ),
+          body: Column(
+            children: [
+              // Tab Bar
+              Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: colors.border,
+                      width: 1,
+                    ),
+                  ),
+                ),
+                child: TabBar(
+                  controller: _tabController,
+                  indicatorColor: colors.primary,
+                  labelColor: colors.primary,
+                  unselectedLabelColor: colors.textSecondary,
+                  labelStyle: theme.textTheme.labelLarge,
+                  tabs: [
+                    Tab(text: 'Takipçiler (${_followers.length})'),
+                    Tab(text: 'Takip Edilenler (${_following.length})'),
+                  ],
                 ),
               ),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: colors.primary,
-              labelColor: colors.primary,
-              unselectedLabelColor: colors.textSecondary,
-              labelStyle: theme.textTheme.labelLarge,
-              tabs: [
-                Tab(text: 'Followers (${_followers.length})'),
-                Tab(text: 'Following (${_following.length})'),
-              ],
-            ),
-          ),
 
-          // Tab Views
-          Expanded(
-            child: _isLoading
-                ? ListScreenWrapper(
-                    isLoading: true,
-                    loadingMessage: 'Yükleniyor...',
-                    child: const SizedBox.shrink(),
-                  )
-                : TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildUserList(_followers),
-                      _buildUserList(_following),
-                    ],
-                  ),
+              // Tab Views
+              Expanded(
+                child: _isLoading
+                    ? ListScreenWrapper(
+                        isLoading: true,
+                        loadingMessage: 'Yükleniyor...',
+                        child: const SizedBox.shrink(),
+                      )
+                    : TabBarView(
+                        controller: _tabController,
+                        children: [
+                          _buildUserList(_followers),
+                          _buildUserList(_following),
+                        ],
+                      ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -136,8 +158,8 @@ class _FollowersFollowingScreenState extends State<FollowersFollowingScreen>
     if (users.isEmpty) {
       return EmptyState(
         icon: Icons.people_outline,
-        title: 'No users yet',
-        message: 'This list is empty',
+        title: 'Henüz kimse yok',
+        message: 'Bu liste boş',
       );
     }
 

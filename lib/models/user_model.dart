@@ -36,7 +36,7 @@ class UserModel {
     this.privacySettings = const {},
     this.appointmentSettings = const {
       'isPrivateProfile': false, // Profil gizli mi?
-      'autoAcceptAppointments': true, // Randevular otomatik onaylansın mı?
+      'autoAcceptAppointments': false, // Randevular otomatik onaylansın mı?
       'availableDays': [1, 2, 3, 4, 5, 6, 7], // 1=Pazartesi, 7=Pazar
       'availableHours': {
         'start': '09:00',
@@ -45,7 +45,8 @@ class UserModel {
       'maxAppointmentsPerDay': 5,
       'minNoticeHours': 2, // En az kaç saat önceden randevu alınabilir
       'blockedDates': [], // Kapalı günler (ISO 8601 format: 'yyyy-MM-dd')
-      'blockedTimeSlots': {}, // Kapalı saatler (Map<String, List<String>> - 'yyyy-MM-dd': ['09:00', '10:00'])
+      'blockedTimeSlots':
+          {}, // Kapalı saatler (Map<String, List<String>> - 'yyyy-MM-dd': ['09:00', '10:00'])
     },
     required this.createdAt,
     required this.lastSeen,
@@ -69,18 +70,20 @@ class UserModel {
       followRequests: List<String>.from(map['followRequests'] ?? []),
       sentFollowRequests: List<String>.from(map['sentFollowRequests'] ?? []),
       privacySettings: Map<String, dynamic>.from(map['privacySettings'] ?? {}),
-      appointmentSettings: Map<String, dynamic>.from(map['appointmentSettings'] ?? {
-        'isPrivateProfile': false,
-        'autoAcceptAppointments': true,
-        'availableDays': [1, 2, 3, 4, 5, 6, 7],
-        'availableHours': {
-          'start': '09:00',
-          'end': '18:00',
-        },
-        'maxAppointmentsPerDay': 5,
-        'minNoticeHours': 2,
-        'blockedDates': [],
-      }),
+      appointmentSettings:
+          Map<String, dynamic>.from(map['appointmentSettings'] ??
+              {
+                'isPrivateProfile': false,
+                'autoAcceptAppointments': false,
+                'availableDays': [1, 2, 3, 4, 5, 6, 7],
+                'availableHours': {
+                  'start': '09:00',
+                  'end': '18:00',
+                },
+                'maxAppointmentsPerDay': 5,
+                'minNoticeHours': 2,
+                'blockedDates': [],
+              }),
       createdAt: (map['createdAt'] as Timestamp).toDate(),
       lastSeen: (map['lastSeen'] as Timestamp).toDate(),
       timezone: map['timezone'],
@@ -160,23 +163,32 @@ class UserModel {
 
   // Yardımcı metodlar
   bool get isPrivateProfile => appointmentSettings['isPrivateProfile'] ?? false;
-  bool get autoAcceptAppointments => appointmentSettings['autoAcceptAppointments'] ?? true;
-  List<int> get availableDays => List<int>.from(appointmentSettings['availableDays'] ?? [1, 2, 3, 4, 5, 6, 7]);
-  Map<String, String> get availableHours => Map<String, String>.from(appointmentSettings['availableHours'] ?? {'start': '09:00', 'end': '18:00'});
-  int get maxAppointmentsPerDay => appointmentSettings['maxAppointmentsPerDay'] ?? 5;
+  bool get autoAcceptAppointments =>
+      appointmentSettings['autoAcceptAppointments'] ?? false;
+  List<int> get availableDays => List<int>.from(
+      appointmentSettings['availableDays'] ?? [1, 2, 3, 4, 5, 6, 7]);
+  Map<String, String> get availableHours =>
+      Map<String, String>.from(appointmentSettings['availableHours'] ??
+          {'start': '09:00', 'end': '18:00'});
+  int get maxAppointmentsPerDay =>
+      appointmentSettings['maxAppointmentsPerDay'] ?? 5;
   int get minNoticeHours => appointmentSettings['minNoticeHours'] ?? 2;
-  List<String> get blockedDates => List<String>.from(appointmentSettings['blockedDates'] ?? []);
+  List<String> get blockedDates =>
+      List<String>.from(appointmentSettings['blockedDates'] ?? []);
   Map<String, List<String>> get blockedTimeSlots {
     final slots = appointmentSettings['blockedTimeSlots'] ?? {};
     return Map<String, List<String>>.from(
-      slots.map((key, value) => MapEntry(key.toString(), List<String>.from(value ?? []))),
+      slots.map((key, value) =>
+          MapEntry(key.toString(), List<String>.from(value ?? []))),
     );
   }
-  
+
   // Belirli bir tarih ve saatin kapalı olup olmadığını kontrol et
   bool isTimeSlotBlocked(DateTime dateTime) {
-    final dateStr = '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')}';
-    final timeStr = '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+    final dateStr =
+        '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')}';
+    final timeStr =
+        '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
     final blockedSlots = blockedTimeSlots[dateStr] ?? [];
     return blockedSlots.contains(timeStr);
   }

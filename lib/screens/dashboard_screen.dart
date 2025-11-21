@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:async';
@@ -100,7 +101,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           _isLoading = false;
         });
       });
-      
+
       // Load notification and message counts
       _loadNotificationCount();
       _loadMessageCount();
@@ -119,7 +120,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _loadNotificationCount() async {
     try {
       // Stream ile gerçek zamanlı bildirim sayısını dinle
-      _notificationCountSubscription = _notificationService.getUnreadCount().listen((count) {
+      _notificationCountSubscription =
+          _notificationService.getUnreadCount().listen((count) {
         if (mounted) {
           setState(() {
             _unreadNotificationsCount = count;
@@ -202,7 +204,8 @@ class _DashboardScreenState extends State<DashboardScreen>
             Text(
               title,
               style: AppTypography.labelLarge.copyWith(
-                color: isDark ? DarkColors.textPrimary : LightColors.textPrimary,
+                color:
+                    isDark ? DarkColors.textPrimary : LightColors.textPrimary,
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -226,23 +229,97 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildInlineStatItem(String value, String label, AppColors colors, {VoidCallback? onTap}) {
+  Widget _buildStatColumn(String value, String label, AppColors colors,
+      {VoidCallback? onTap}) {
     return GestureDetector(
       onTap: onTap,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             value,
-            style: AppTypography.headingMedium.copyWith(
-              fontWeight: FontWeight.w600,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
               color: colors.textPrimary,
+              fontSize: 20,
             ),
           ),
+          const SizedBox(height: 4),
           Text(
             label,
-            style: AppTypography.bodySmall.copyWith(
+            style: TextStyle(
               color: colors.textSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactStat(String value, String label, AppColors colors,
+      {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: colors.textPrimary,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: colors.textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInlineStatItem(String value, String label, AppColors colors,
+      {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: AppTypography.headingMedium.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colors.textPrimary,
+                fontSize: 20,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: AppTypography.bodySmall.copyWith(
+                color: colors.textSecondary,
+                fontSize: 12,
+              ),
+              textAlign: TextAlign.center,
             ),
           ),
         ],
@@ -273,196 +350,285 @@ class _DashboardScreenState extends State<DashboardScreen>
               child: FadeTransition(
                 opacity: _fadeAnimation,
                 child: BaseCard(
-                  padding: const EdgeInsets.all(AppSpacing.xxl),
-                  child: Row(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
                     children: [
-                      // Profile Photo
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.pushNamed(context, '/profile');
-                        },
-                        child: Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              colors: [
-                                appColors.primary,
-                                appColors.secondary,
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+                      // Profile Photo and Name
+                      Row(
+                        children: [
+                          // Profile Photo
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.pushNamed(context, '/profile');
+                            },
+                            child: Container(
+                              width: 60,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: LinearGradient(
+                                  colors: [
+                                    appColors.primary,
+                                    appColors.secondary,
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                boxShadow: AppShadows.getShadowMD(isDark),
+                              ),
+                              child: Container(
+                                margin: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: appColors.surface,
+                                ),
+                                child: ClipOval(
+                                  child: _user?.photoURL != null &&
+                                          _user!.photoURL!.isNotEmpty
+                                      ? Image.network(
+                                          _cleanPhotoUrl(_user!.photoURL!),
+                                          fit: BoxFit.cover,
+                                          width: 60,
+                                          height: 60,
+                                          loadingBuilder: (context, child,
+                                              loadingProgress) {
+                                            if (loadingProgress == null)
+                                              return child;
+                                            return Container(
+                                              color: appColors.surfaceVariant,
+                                              child: Center(
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  color: appColors.primary,
+                                                  strokeWidth: 2,
+                                                  value: loadingProgress
+                                                              .expectedTotalBytes !=
+                                                          null
+                                                      ? loadingProgress
+                                                              .cumulativeBytesLoaded /
+                                                          loadingProgress
+                                                              .expectedTotalBytes!
+                                                      : null,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          errorBuilder:
+                                              (context, error, stackTrace) {
+                                            print(
+                                                'Dashboard photo error: $error');
+                                            print(
+                                                'Photo URL: ${_user!.photoURL}');
+                                            return Container(
+                                              color: appColors.surfaceVariant,
+                                              child: Icon(
+                                                Icons.person,
+                                                size: 40,
+                                                color: appColors.textSecondary,
+                                              ),
+                                            );
+                                          },
+                                        )
+                                      : Icon(
+                                          Icons.person,
+                                          size: 40,
+                                          color: appColors.textSecondary,
+                                        ),
+                                ),
+                              ),
                             ),
-                            boxShadow: AppShadows.getShadowMD(isDark),
                           ),
-                          child: Container(
-                            margin: const EdgeInsets.all(3),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: appColors.surface,
-                            ),
-                            child: ClipOval(
-                              child: _user?.photoURL != null &&
-                                      _user!.photoURL!.isNotEmpty
-                                  ? Image.network(
-                                      _cleanPhotoUrl(_user!.photoURL!),
-                                      fit: BoxFit.cover,
-                                      width: 80,
-                                      height: 80,
-                                      loadingBuilder: (context, child, loadingProgress) {
-                                        if (loadingProgress == null) return child;
-                                        return Container(
-                                          color: appColors.surfaceVariant,
-                                          child: Center(
-                                            child: CircularProgressIndicator(
-                                              color: appColors.primary,
-                                              strokeWidth: 2,
-                                              value: loadingProgress.expectedTotalBytes != null
-                                                  ? loadingProgress.cumulativeBytesLoaded /
-                                                      loadingProgress.expectedTotalBytes!
-                                                  : null,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      errorBuilder: (context, error, stackTrace) {
-                                        print('Dashboard photo error: $error');
-                                        print('Photo URL: ${_user!.photoURL}');
-                                        return Container(
-                                          color: appColors.surfaceVariant,
-                                          child: Icon(
-                                            Icons.person,
-                                            size: 40,
-                                            color: appColors.textSecondary,
-                                          ),
-                                        );
-                                      },
-                                    )
-                                  : Icon(
-                                      Icons.person,
-                                      size: 40,
-                                      color: appColors.textSecondary,
-                                    ),
-                            ),
-                          ),
-                        ),
-                      ),
 
-                      const SizedBox(width: AppSpacing.xl),
+                          const SizedBox(width: 12),
 
-                      // Welcome Text and Stats
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            GestureDetector(
+                          // Welcome Text
+                          Expanded(
+                            child: GestureDetector(
                               onTap: () {
                                 Navigator.pushNamed(context, '/profile');
                               },
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    'Hoş Geldiniz! 👋',
-                                    style: AppTypography.labelMedium.copyWith(
+                                    'Merhaba 👋',
+                                    style: TextStyle(
                                       color: appColors.textSecondary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
-                                  const SizedBox(height: AppSpacing.xs),
+                                  const SizedBox(height: 2),
                                   Text(
                                     _user?.displayName ?? 'Kullanıcı',
-                                    style: AppTypography.displaySmall.copyWith(
+                                    style: TextStyle(
                                       color: appColors.textPrimary,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: -0.3,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: AppSpacing.md),
-                            // Stats Row
-                            Row(
-                              children: [
-                                _buildInlineStatItem(
-                                  '${_user?.followers.length ?? 0}',
-                                  'Takipçi',
-                                  appColors,
-                                  onTap: () {
-                                    if (_user != null) {
-                                      Navigator.pushNamed(
-                                        context,
-                                        '/followers-following',
-                                        arguments: {
-                                          'userId': _user!.id,
-                                          'initialTab': 0,
-                                        },
-                                      );
-                                    }
-                                  },
-                                ),
-                                const SizedBox(width: AppSpacing.xl),
-                                _buildInlineStatItem(
-                                  '${_user?.following.length ?? 0}',
-                                  'Takip',
-                                  appColors,
-                                  onTap: () {
-                                    if (_user != null) {
-                                      Navigator.pushNamed(
-                                        context,
-                                        '/followers-following',
-                                        arguments: {
-                                          'userId': _user!.id,
-                                          'initialTab': 1,
-                                        },
-                                      );
-                                    }
-                                  },
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                          ),
 
-                      // Action Buttons
-                      Row(
-                        children: [
-                          IconButton(
-                            onPressed: () => Navigator.pushNamed(context, '/discover'),
-                            icon: Icon(
-                              Icons.explore_rounded,
-                              color: appColors.textPrimary,
-                              size: 22,
-                            ),
-                            style: IconButton.styleFrom(
-                              backgroundColor: appColors.surfaceVariant,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                          // Action Icons
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, '/discover'),
+                                icon: Icon(
+                                  Icons.explore_rounded,
+                                  color: appColors.textPrimary,
+                                  size: 22,
+                                ),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: appColors.surfaceVariant,
+                                  padding: const EdgeInsets.all(8),
+                                  minimumSize: const Size(36, 36),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          _buildIconButtonWithBadge(
-                            icon: Icons.notifications_rounded,
-                            count: _unreadNotificationsCount,
-                            onPressed: () async {
-                              await Navigator.pushNamed(context, '/notifications');
-                              _loadNotificationCount(); // Refresh count after returning
-                            },
-                            colors: appColors,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          _buildIconButtonWithBadge(
-                            icon: Icons.message_rounded,
-                            count: _unreadMessagesCount,
-                            onPressed: () async {
-                              await Navigator.pushNamed(context, '/messages');
-                              _loadMessageCount(); // Refresh count after returning
-                            },
-                            colors: appColors,
+                              const SizedBox(width: 8),
+                              _buildIconButtonWithBadge(
+                                icon: Icons.message_rounded,
+                                count: _unreadMessagesCount,
+                                onPressed: () async {
+                                  await Navigator.pushNamed(
+                                      context, '/messages');
+                                  _loadMessageCount();
+                                },
+                                colors: appColors,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildIconButtonWithBadge(
+                                icon: Icons.notifications_rounded,
+                                count: _unreadNotificationsCount,
+                                onPressed: () async {
+                                  await Navigator.pushNamed(
+                                      context, '/notifications');
+                                  _loadNotificationCount();
+                                },
+                                colors: appColors,
+                              ),
+                            ],
                           ),
                         ],
                       ),
+
+                      const SizedBox(height: 16),
+
+                      // Stats Row at Bottom
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          Expanded(
+                            child: _buildStatColumn(
+                              '${_user?.followers.length ?? 0}',
+                              'Takipçi',
+                              appColors,
+                              onTap: () {
+                                if (_user != null) {
+                                  Navigator.pushNamed(
+                                    context,
+                                    '/followers-following',
+                                    arguments: {
+                                      'userId': _user!.id,
+                                      'initialTab': 0,
+                                    },
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                          Container(
+                            width: 1.5,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  appColors.border.withValues(alpha: 0.1),
+                                  appColors.border.withValues(alpha: 0.6),
+                                  appColors.border.withValues(alpha: 0.1),
+                                ],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: _buildStatColumn(
+                              '${_user?.following.length ?? 0}',
+                              'Takip',
+                              appColors,
+                              onTap: () {
+                                if (_user != null) {
+                                  Navigator.pushNamed(
+                                    context,
+                                    '/followers-following',
+                                    arguments: {
+                                      'userId': _user!.id,
+                                      'initialTab': 1,
+                                    },
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // Action Buttons (Web only)
+                      if (kIsWeb) ...[
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            IconButton(
+                              onPressed: () =>
+                                  Navigator.pushNamed(context, '/discover'),
+                              icon: Icon(
+                                Icons.explore_rounded,
+                                color: appColors.textPrimary,
+                                size: 22,
+                              ),
+                              style: IconButton.styleFrom(
+                                backgroundColor: appColors.surfaceVariant,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            _buildIconButtonWithBadge(
+                              icon: Icons.notifications_rounded,
+                              count: _unreadNotificationsCount,
+                              onPressed: () async {
+                                await Navigator.pushNamed(
+                                    context, '/notifications');
+                                _loadNotificationCount();
+                              },
+                              colors: appColors,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            _buildIconButtonWithBadge(
+                              icon: Icons.message_rounded,
+                              count: _unreadMessagesCount,
+                              onPressed: () async {
+                                await Navigator.pushNamed(context, '/messages');
+                                _loadMessageCount();
+                              },
+                              colors: appColors,
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -540,9 +706,10 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
 
             const SizedBox(height: AppSpacing.xxxl),
-            
+
             // Extra bottom padding for safe area
-            SizedBox(height: MediaQuery.of(context).padding.bottom + AppSpacing.xl),
+            SizedBox(
+                height: MediaQuery.of(context).padding.bottom + AppSpacing.xl),
           ],
         ),
       ),
@@ -550,56 +717,56 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 }
 
-  Widget _buildIconButtonWithBadge({
-    required IconData icon,
-    required int count,
-    required VoidCallback onPressed,
-    required AppColors colors,
-  }) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        IconButton(
-          onPressed: onPressed,
-          icon: Icon(
-            icon,
-            color: colors.textPrimary,
-            size: 22,
-          ),
-          style: IconButton.styleFrom(
-            backgroundColor: colors.surfaceVariant,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+Widget _buildIconButtonWithBadge({
+  required IconData icon,
+  required int count,
+  required VoidCallback onPressed,
+  required AppColors colors,
+}) {
+  return Stack(
+    clipBehavior: Clip.none,
+    children: [
+      IconButton(
+        onPressed: onPressed,
+        icon: Icon(
+          icon,
+          color: colors.textPrimary,
+          size: 22,
         ),
-        if (count > 0)
-          Positioned(
-            right: 6,
-            top: 6,
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: colors.error,
-                shape: BoxShape.circle,
-                border: Border.all(color: colors.surface, width: 2),
-              ),
-              constraints: const BoxConstraints(
-                minWidth: 18,
-                minHeight: 18,
-              ),
-              child: Center(
-                child: Text(
-                  count > 99 ? '99+' : count.toString(),
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
+        style: IconButton.styleFrom(
+          backgroundColor: colors.surfaceVariant,
+          padding: const EdgeInsets.all(8),
+          minimumSize: const Size(36, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
+      if (count > 0)
+        Positioned(
+          right: 2,
+          top: 2,
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: colors.error,
+              shape: BoxShape.circle,
+              border: Border.all(color: colors.surface, width: 1.5),
+            ),
+            constraints: const BoxConstraints(
+              minWidth: 16,
+              minHeight: 16,
+            ),
+            child: Center(
+              child: Text(
+                count > 99 ? '99+' : count.toString(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ),
           ),
-      ],
-    );
-  }
+        ),
+    ],
+  );
+}

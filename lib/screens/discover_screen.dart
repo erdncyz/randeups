@@ -3,12 +3,9 @@ import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../design_system/patterns/screen_wrapper.dart';
 import '../design_system/components/cards/user_card.dart';
-import '../design_system/components/buttons/primary_button.dart';
-import '../design_system/components/buttons/secondary_button.dart';
 import '../design_system/components/inputs/text_field_widget.dart';
 import '../design_system/components/navigation/app_bar_widget.dart';
 import '../design_system/components/feedback/empty_state.dart';
-import '../design_system/tokens/app_spacing.dart';
 import '../design_system/tokens/app_colors.dart';
 import '../design_system/tokens/app_animations.dart';
 
@@ -69,12 +66,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   Future<void> _loadUsers() async {
     try {
+      final users = await _authService.getAllUsers();
       final currentUser = await _authService.getCurrentUserProfile();
-      final allUsers = await _authService.getAllUsers();
 
       if (mounted) {
         setState(() {
-          _users = allUsers;
+          _users = users;
           _followingUsers = currentUser.following;
           _isLoading = false;
         });
@@ -106,21 +103,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           });
         }
       } else {
-        // Takip izni kontrolü
-        final canFollow = await _authService.canSendFollowRequest(user.id);
-        if (!canFollow) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Bu kullanıcı takip isteklerini kabul etmiyor'),
-                backgroundColor: Colors.orange,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          }
-          return;
-        }
-
         await _authService.followUser(user.id);
         if (mounted) {
           setState(() {
@@ -133,7 +115,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: ${e.toString()}'),
+            content: Text('Hata: ${e.toString()}'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -142,7 +124,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   List<UserModel> get _filteredUsers {
-    var filteredList = _users;
+    // Filter out current user
+    final currentUserId = _authService.currentUser?.uid;
+    var filteredList =
+        _users.where((user) => user.id != currentUserId).toList();
 
     // Apply search filter if query is not empty
     if (_searchQuery.isNotEmpty) {
@@ -168,25 +153,25 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
     return Scaffold(
       appBar: AppBarWidget(
-        title: 'Kullanıcı Ara',
+        title: 'Kullanıcıları Keşfet',
         showBackButton: true,
       ),
       body: ListScreenWrapper(
         isLoading: _isLoading,
-        loadingMessage: 'Loading users...',
+        loadingMessage: 'Kullanıcılar yükleniyor...',
         onRefresh: _loadUsers,
         child: Column(
           children: [
             // Search Bar
             Padding(
-              padding: AppSpacing.screenPaddingHorizontal,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: SlideTransition(
                 position: _slideAnimation,
                 child: FadeTransition(
                   opacity: _fadeAnimation,
                   child: TextFieldWidget(
                     controller: _searchController,
-                    hint: 'İsim, bio veya ilgi alanlarına göre ara...',
+                    hint: 'İsim, biyografi veya ilgi alanlarına göre ara...',
                     prefixIcon: Icon(
                       Icons.search,
                       color: colors.primary,
@@ -215,11 +200,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               ),
             ),
 
-            const SizedBox(height: AppSpacing.md),
-
             // User count
             Padding(
-              padding: AppSpacing.screenPaddingHorizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: FadeTransition(
                 opacity: _fadeAnimation,
                 child: Align(
@@ -233,8 +216,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                 ),
               ),
             ),
-
-            const SizedBox(height: AppSpacing.lg),
 
             // Users List
             Expanded(
@@ -251,13 +232,13 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                               ? 'Henüz kullanıcı yok'
                               : 'Sonuç bulunamadı',
                           message: _searchQuery.isEmpty
-                              ? 'Kullanıcılar katıldıkça burada görünecek'
+                              ? 'Kullanıcılar katıldıklarında burada görünecek'
                               : 'Arama terimlerinizi değiştirmeyi deneyin',
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xxl,
-                            vertical: AppSpacing.sm,
+                            horizontal: 16,
+                            vertical: 8,
                           ),
                           itemCount: _filteredUsers.length,
                           // Add cache extent for better scrolling performance
@@ -268,9 +249,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                                 _followingUsers.contains(user.id);
 
                             return Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppSpacing.lg,
-                              ),
+                              padding: const EdgeInsets.only(bottom: 12),
                               child: UserCard(
                                 user: user,
                                 onTap: () {
@@ -280,19 +259,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                                     arguments: user.id,
                                   );
                                 },
-                                trailing: SizedBox(
-                                  height: 40,
-                                  child: isFollowing
-                                      ? SecondaryButton(
-                                          text: 'Takip Ediliyor',
-                                          onPressed: () => _toggleFollow(user),
-                                          icon: Icons.check,
-                                        )
-                                      : PrimaryButton(
-                                          text: 'Takip Et',
-                                          onPressed: () => _toggleFollow(user),
-                                          icon: Icons.person_add,
-                                        ),
+                                trailing: IconButton(
+                                  onPressed: () => _toggleFollow(user),
+                                  icon: Icon(
+                                    isFollowing
+                                        ? Icons.check_circle
+                                        : Icons.person_add,
+                                    color: isFollowing
+                                        ? Colors.green
+                                        : const Color(0xFF667eea),
+                                    size: 28,
+                                  ),
+                                  tooltip: isFollowing ? 'Takipte' : 'Takip Et',
                                 ),
                               ),
                             );

@@ -11,12 +11,6 @@ import '../design_system/components/inputs/text_field_widget.dart';
 import '../design_system/components/buttons/primary_button.dart';
 import '../design_system/components/navigation/app_bar_widget.dart';
 import '../design_system/tokens/app_spacing.dart';
-import '../design_system/tokens/app_colors.dart';
-import '../design_system/tokens/app_typography.dart';
-import '../widgets/mini_calendar_widget.dart';
-import '../design_system/tokens/app_colors.dart';
-import '../design_system/tokens/app_typography.dart';
-import '../widgets/mini_calendar_widget.dart';
 
 class CreateAppointmentScreen extends StatefulWidget {
   final String? receiverId;
@@ -36,20 +30,15 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
   final _descriptionController = TextEditingController();
   final _locationController = TextEditingController();
   final _messageController = TextEditingController();
-  final _searchController = TextEditingController();
 
   List<UserModel> _users = [];
-  List<UserModel> _filteredUsers = [];
   UserModel? _selectedUser;
-  String _searchQuery = '';
   DateTime _selectedDate = DateTime.now();
-  DateTime _selectedMonth = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
   bool _isLoading = true;
   bool _isCreating = false;
   bool _isReminderSet = false;
   DateTime? _reminderTime;
-  Map<int, List<AppointmentModel>> _selectedUserAppointmentsByDay = {};
 
   @override
   void initState() {
@@ -63,106 +52,27 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
     _descriptionController.dispose();
     _locationController.dispose();
     _messageController.dispose();
-    _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _loadUsers() async {
     try {
-      final currentUser = await _authService.getCurrentUserProfile();
-      final allUsers = await _authService.getAllUsers();
-      
-      // Sadece takip edilen kullanıcıları filtrele
-      final followingUsers = allUsers.where((user) => 
-        currentUser.following.contains(user.id)
-      ).toList();
-      
+      final users = await _authService.getAllUsers();
       setState(() {
-        _users = followingUsers;
-        _filteredUsers = followingUsers;
+        _users = users;
         _isLoading = false;
       });
 
-      if (widget.receiverId != null && followingUsers.isNotEmpty) {
-        try {
-          _selectedUser = followingUsers.firstWhere(
-            (user) => user.id == widget.receiverId,
-          );
-          _loadSelectedUserAppointments();
-        } catch (e) {
-          _selectedUser = followingUsers.first;
-          _loadSelectedUserAppointments();
-        }
+      if (widget.receiverId != null) {
+        _selectedUser = users.firstWhere(
+          (user) => user.id == widget.receiverId,
+          orElse: () => users.first,
+        );
       }
     } catch (e) {
       setState(() {
         _isLoading = false;
       });
-    }
-  }
-
-  Future<void> _loadSelectedUserAppointments() async {
-    if (_selectedUser == null) return;
-    
-    try {
-      final allAppointments = await _appointmentService.getAllAppointments();
-      
-      // Seçili kullanıcının randevularını filtrele (detay göstermeden sadece sayı için)
-      final userAppointments = allAppointments.where((appointment) {
-        final isUserInvolved = appointment.senderId == _selectedUser!.id ||
-            appointment.receiverId == _selectedUser!.id;
-        final isActiveStatus = appointment.status == AppointmentStatus.pending ||
-            appointment.status == AppointmentStatus.accepted;
-        final isSameMonth = appointment.dateTime.year == _selectedMonth.year &&
-            appointment.dateTime.month == _selectedMonth.month;
-        return isUserInvolved && isActiveStatus && isSameMonth;
-      }).toList();
-
-      // Günlere göre grupla
-      final Map<int, List<AppointmentModel>> appointmentsByDay = {};
-      for (var appointment in userAppointments) {
-        final day = appointment.dateTime.day;
-        if (!appointmentsByDay.containsKey(day)) {
-          appointmentsByDay[day] = [];
-        }
-        appointmentsByDay[day]!.add(appointment);
-      }
-
-      setState(() {
-        _selectedUserAppointmentsByDay = appointmentsByDay;
-      });
-    } catch (e) {
-      print('Error loading user appointments: $e');
-    }
-  }
-
-  void _changeMonth(int delta) {
-    setState(() {
-      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + delta);
-    });
-    _loadSelectedUserAppointments();
-  }
-
-  void _onDayTap(int day) {
-    // Tarihi seç ve takvimi güncelle
-    setState(() {
-      _selectedDate = DateTime(_selectedMonth.year, _selectedMonth.month, day);
-    });
-  }
-
-  String _cleanPhotoUrl(String photoUrl) {
-    try {
-      final uri = Uri.parse(photoUrl);
-      if (uri.host.contains('googleusercontent.com')) {
-        String cleanUrl = photoUrl;
-        if (cleanUrl.contains('=')) {
-          cleanUrl = cleanUrl.substring(0, cleanUrl.indexOf('='));
-        }
-        return '$cleanUrl=s400-c';
-      }
-      return photoUrl;
-    } catch (e) {
-      return photoUrl;
     }
   }
 
@@ -178,20 +88,6 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
         _selectedDate = picked;
       });
     }
-  }
-
-  void _filterUsers(String query) {
-    setState(() {
-      _searchQuery = query;
-      if (query.isEmpty) {
-        _filteredUsers = _users;
-      } else {
-        _filteredUsers = _users.where((user) {
-          return user.displayName.toLowerCase().contains(query.toLowerCase()) ||
-              user.email.toLowerCase().contains(query.toLowerCase());
-        }).toList();
-      }
-    });
   }
 
   Future<void> _selectTime() async {
@@ -235,7 +131,14 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
   }
 
   Future<void> _createAppointment() async {
-    if (!_formKey.currentState!.validate()) return;
+    print('Creating appointment, validating form...'); // Debug
+    final isValid = _formKey.currentState!.validate();
+    print('Form valid: $isValid'); // Debug
+    if (!isValid) {
+      // Force rebuild to show errors
+      setState(() {});
+      return;
+    }
     if (_selectedUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -259,7 +162,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
         _selectedTime.minute,
       );
 
-      // Check if date is in the past
+      // Check if appointment is in the past
       if (dateTime.isBefore(DateTime.now())) {
         if (mounted) {
           setState(() {
@@ -267,33 +170,79 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
           });
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Geçmiş tarihe randevu oluşturamazsınız'),
+              content: Text('Geçmiş bir tarihe randevu oluşturamazsınız'),
               backgroundColor: Theme.of(context).colorScheme.error,
               behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 3),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
             ),
           );
         }
         return;
       }
 
-      // Check if user can create appointment
-      final canCreateResult = await _appointmentService.canCreateAppointment(
-        receiverId: _selectedUser!.id,
-        dateTime: dateTime,
-      );
+      // Check if selected day is in receiver's available days
+      final selectedWeekday = dateTime.weekday; // 1=Monday, 7=Sunday
+      if (!_selectedUser!.availableDays.contains(selectedWeekday)) {
+        if (mounted) {
+          setState(() {
+            _isCreating = false;
+          });
+          final dayNames = [
+            'Pazartesi',
+            'Salı',
+            'Çarşamba',
+            'Perşembe',
+            'Cuma',
+            'Cumartesi',
+            'Pazar'
+          ];
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                  '${_selectedUser!.displayName} ${dayNames[selectedWeekday - 1]} günü müsait değil'),
+              backgroundColor: Theme.of(context).colorScheme.error,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+          );
+        }
+        return;
+      }
 
-      if (!canCreateResult['canCreate']) {
+      // Check if selected time is within receiver's available hours
+      final selectedHour = _selectedTime.hour;
+      final selectedMinute = _selectedTime.minute;
+      final selectedTimeInMinutes = selectedHour * 60 + selectedMinute;
+
+      final availableStart = _selectedUser!.availableHours['start'] as String;
+      final availableEnd = _selectedUser!.availableHours['end'] as String;
+
+      final startParts = availableStart.split(':');
+      final startMinutes =
+          int.parse(startParts[0]) * 60 + int.parse(startParts[1]);
+
+      final endParts = availableEnd.split(':');
+      final endMinutes = int.parse(endParts[0]) * 60 + int.parse(endParts[1]);
+
+      if (selectedTimeInMinutes < startMinutes ||
+          selectedTimeInMinutes > endMinutes) {
         if (mounted) {
           setState(() {
             _isCreating = false;
           });
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(canCreateResult['reason'] ?? 'Randevu oluşturulamıyor'),
+              content: Text(
+                  '${_selectedUser!.displayName} sadece $availableStart - $availableEnd saatleri arasında müsait'),
               backgroundColor: Theme.of(context).colorScheme.error,
               behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
             ),
           );
         }
@@ -544,229 +493,139 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                   style: textTheme.headlineSmall,
                 ),
                 const SizedBox(height: AppSpacing.md),
-                // Search Field
-                TextFieldWidget(
-                  controller: _searchController,
-                  hint: 'Kullanıcı ara...',
-                  prefixIcon: Icon(Icons.search, color: theme.colorScheme.primary),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            _searchController.clear();
-                            _filterUsers('');
-                          },
-                        )
-                      : null,
-                  onChanged: _filterUsers,
-                ),
-                const SizedBox(height: AppSpacing.md),
                 SizedBox(
-                  height: 140,
-                  child: _filteredUsers.isEmpty
-                      ? Center(
+                  height: 110,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _users.length,
+                    itemBuilder: (context, index) {
+                      final user = _users[index];
+                      final isSelected = _selectedUser?.id == user.id;
+
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedUser = user;
+                          });
+                        },
+                        child: Container(
+                          width: 90,
+                          margin: const EdgeInsets.only(right: AppSpacing.md),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.md,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: isSelected
+                                ? LinearGradient(
+                                    colors: [
+                                      theme.colorScheme.primary
+                                          .withValues(alpha: 0.2),
+                                      theme.colorScheme.primary
+                                          .withValues(alpha: 0.1),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  )
+                                : null,
+                            color: isSelected
+                                ? null
+                                : theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isSelected
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.outline
+                                      .withValues(alpha: 0.2),
+                              width: isSelected ? 2 : 1,
+                            ),
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: theme.colorScheme.primary
+                                          .withValues(alpha: 0.3),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
+                          ),
                           child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                Icons.person_search,
-                                size: 48,
-                                color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              Text(
-                                'Kullanıcı bulunamadı',
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                          itemCount: _filteredUsers.length,
-                          itemBuilder: (context, index) {
-                            final user = _filteredUsers[index];
-                            final isSelected = _selectedUser?.id == user.id;
-
-                            return GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _selectedUser = user;
-                                  _selectedMonth = DateTime.now();
-                                });
-                                _loadSelectedUserAppointments();
-                              },
-                              child: Container(
-                                width: 110,
-                                margin: const EdgeInsets.only(right: AppSpacing.md),
-                                padding: const EdgeInsets.all(AppSpacing.md),
+                              Container(
+                                width: 48,
+                                height: 48,
                                 decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? theme.colorScheme.primary.withValues(alpha: 0.15)
-                                      : theme.colorScheme.surfaceVariant,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? theme.colorScheme.primary
-                                        : theme.colorScheme.outline.withValues(alpha: 0.2),
-                                    width: isSelected ? 2.5 : 1.5,
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      theme.colorScheme.primary,
+                                      theme.colorScheme.primary
+                                          .withValues(alpha: 0.8),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
                                   ),
-                                  boxShadow: isSelected
-                                      ? [
-                                          BoxShadow(
-                                            color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                                            blurRadius: 12,
-                                            offset: const Offset(0, 4),
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Stack(
-                                      children: [
-                                        Container(
-                                          width: 60,
-                                          height: 60,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            gradient: LinearGradient(
-                                              colors: isSelected
-                                                  ? [
-                                                      theme.colorScheme.primary,
-                                                      theme.colorScheme.secondary,
-                                                    ]
-                                                  : [
-                                                      theme.colorScheme.primary.withValues(alpha: 0.7),
-                                                      theme.colorScheme.primary.withValues(alpha: 0.5),
-                                                    ],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                                                blurRadius: 8,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
-                                          ),
-                                          child: Container(
-                                            margin: const EdgeInsets.all(2.5),
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: theme.colorScheme.surface,
-                                            ),
-                                            child: ClipOval(
-                                              child: user.photoURL != null &&
-                                                      user.photoURL!.isNotEmpty
-                                                  ? CachedNetworkImage(
-                                                      imageUrl: _cleanPhotoUrl(user.photoURL!),
-                                                      fit: BoxFit.cover,
-                                                      placeholder: (context, url) => Container(
-                                                        color: theme.colorScheme.surfaceVariant,
-                                                        child: Icon(
-                                                          Icons.person,
-                                                          size: 28,
-                                                          color: theme.colorScheme.onSurfaceVariant,
-                                                        ),
-                                                      ),
-                                                      errorWidget: (context, url, error) =>
-                                                          Container(
-                                                        color: theme.colorScheme.surfaceVariant,
-                                                        child: Icon(
-                                                          Icons.person,
-                                                          size: 28,
-                                                          color: theme.colorScheme.onSurfaceVariant,
-                                                        ),
-                                                      ),
-                                                    )
-                                                  : Container(
-                                                      color: theme.colorScheme.surfaceVariant,
-                                                      child: Icon(
-                                                        Icons.person,
-                                                        size: 28,
-                                                        color: theme.colorScheme.onSurfaceVariant,
-                                                      ),
-                                                    ),
-                                            ),
-                                          ),
-                                        ),
-                                        if (isSelected)
-                                          Positioned(
-                                            right: 0,
-                                            bottom: 0,
-                                            child: Container(
-                                              padding: const EdgeInsets.all(4),
-                                              decoration: BoxDecoration(
-                                                color: theme.colorScheme.primary,
-                                                shape: BoxShape.circle,
-                                                border: Border.all(
-                                                  color: theme.colorScheme.surface,
-                                                  width: 2,
-                                                ),
-                                              ),
-                                              child: Icon(
-                                                Icons.check,
-                                                size: 14,
-                                                color: theme.colorScheme.onPrimary,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: AppSpacing.md),
-                                    Text(
-                                      user.displayName,
-                                      style: textTheme.bodySmall?.copyWith(
-                                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                        color: isSelected
-                                            ? theme.colorScheme.primary
-                                            : theme.colorScheme.onSurface,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: theme.colorScheme.primary
+                                          .withValues(alpha: 0.3),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
                                     ),
                                   ],
                                 ),
+                                child: ClipOval(
+                                  child: user.photoURL != null &&
+                                          user.photoURL!.isNotEmpty
+                                      ? CachedNetworkImage(
+                                          imageUrl: user.photoURL!,
+                                          fit: BoxFit.cover,
+                                          placeholder: (context, url) => Icon(
+                                            Icons.person,
+                                            size: 24,
+                                            color: theme.colorScheme.onPrimary,
+                                          ),
+                                          errorWidget: (context, url, error) =>
+                                              Icon(
+                                            Icons.person,
+                                            size: 24,
+                                            color: theme.colorScheme.onPrimary,
+                                          ),
+                                        )
+                                      : Icon(
+                                          Icons.person,
+                                          size: 24,
+                                          color: theme.colorScheme.onPrimary,
+                                        ),
+                                ),
                               ),
-                            );
-                          },
+                              const SizedBox(height: 8),
+                              Text(
+                                user.displayName,
+                                style: textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                            ],
+                          ),
                         ),
-                ),
-                const SizedBox(height: AppSpacing.xxl),
-              ],
-
-              // Calendar - Seçili kullanıcının müsaitliği
-              if (_selectedUser != null) ...[
-                Text(
-                  'Müsait Günler',
-                  style: textTheme.headlineSmall,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                MiniCalendarWidget(
-                  key: ValueKey('${_selectedUser!.id}_${_selectedMonth.year}_${_selectedMonth.month}'),
-                  selectedMonth: _selectedMonth,
-                  selectedDay: _selectedDate,
-                  appointmentsByDay: _selectedUserAppointmentsByDay,
-                  blockedDates: _selectedUser!.blockedDates.toSet(),
-                  onMonthChange: _changeMonth,
-                  onDayTap: _onDayTap,
-                  showBlockedDates: true,
-                  availableDays: _selectedUser!.availableDays,
-                  blockedTimeSlots: _selectedUser!.blockedTimeSlots,
+                      );
+                    },
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
               ],
 
               // Title Field
               TextFieldWidget(
-                label: 'Başlık',
+                label: 'Başlık *',
                 hint: 'Randevu başlığı',
                 controller: _titleController,
                 prefixIcon: Icon(
@@ -774,13 +633,22 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                   color: theme.colorScheme.primary,
                   size: 20,
                 ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Başlık zorunludur';
+                  }
+                  if (value.trim().length < 3) {
+                    return 'Başlık en az 3 karakter olmalıdır';
+                  }
+                  return null;
+                },
               ),
 
               const SizedBox(height: AppSpacing.lg),
 
               // Description Field
               TextFieldWidget(
-                label: 'Açıklama',
+                label: 'Açıklama *',
                 hint: 'Randevu açıklaması',
                 controller: _descriptionController,
                 maxLines: 3,
@@ -789,6 +657,15 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                   color: theme.colorScheme.primary,
                   size: 20,
                 ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Açıklama zorunludur';
+                  }
+                  if (value.trim().length < 10) {
+                    return 'Açıklama en az 10 karakter olmalıdır';
+                  }
+                  return null;
+                },
               ),
 
               const SizedBox(height: AppSpacing.lg),
@@ -813,7 +690,8 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                               color: theme.colorScheme.surface,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                                color: theme.colorScheme.outline
+                                    .withValues(alpha: 0.2),
                                 width: 1.5,
                               ),
                             ),
@@ -854,7 +732,8 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                               color: theme.colorScheme.surface,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                                color: theme.colorScheme.outline
+                                    .withValues(alpha: 0.2),
                                 width: 1.5,
                               ),
                             ),
@@ -884,7 +763,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
 
               // Location Field
               TextFieldWidget(
-                label: 'Konum',
+                label: 'Konum *',
                 hint: 'Randevu konumu',
                 controller: _locationController,
                 prefixIcon: Icon(
@@ -892,6 +771,15 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                   color: theme.colorScheme.primary,
                   size: 20,
                 ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Konum zorunludur';
+                  }
+                  if (value.trim().length < 3) {
+                    return 'Konum en az 3 karakter olmalıdır';
+                  }
+                  return null;
+                },
               ),
 
               const SizedBox(height: AppSpacing.lg),
@@ -915,7 +803,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceVariant,
+                  color: theme.colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: theme.colorScheme.outline.withValues(alpha: 0.2),
@@ -949,7 +837,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                               }
                             });
                           },
-                          activeColor: theme.colorScheme.primary,
+                          activeThumbColor: theme.colorScheme.primary,
                         ),
                       ],
                     ),
@@ -963,7 +851,8 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                             color: theme.colorScheme.surface,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                              color: theme.colorScheme.outline
+                                  .withValues(alpha: 0.2),
                             ),
                           ),
                           child: Row(

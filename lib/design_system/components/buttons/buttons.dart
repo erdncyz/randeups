@@ -5,6 +5,7 @@
 /// - Loading and disabled states
 /// - Theme-aware styling
 /// - Accessibility support (minimum 44x44 touch targets)
+library;
 
 export 'primary_button.dart';
 export 'secondary_button.dart';

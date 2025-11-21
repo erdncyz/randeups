@@ -42,17 +42,17 @@ class AppointmentCard extends StatelessWidget {
   String _getStatusText(AppointmentStatus status) {
     switch (status) {
       case AppointmentStatus.accepted:
-        return 'Accepted';
+        return 'Kabul Edildi';
       case AppointmentStatus.pending:
-        return 'Pending';
+        return 'Bekliyor';
       case AppointmentStatus.rejected:
-        return 'Rejected';
+        return 'Reddedildi';
       case AppointmentStatus.cancelled:
-        return 'Cancelled';
+        return 'İptal Edildi';
       case AppointmentStatus.completed:
-        return 'Completed';
+        return 'Tamamlandı';
       case AppointmentStatus.followRequestRequired:
-        return 'Follow Required';
+        return 'Takip Gerekli';
     }
   }
 
@@ -84,157 +84,158 @@ class AppointmentCard extends StatelessWidget {
         onTap: onTap,
         padding: EdgeInsets.all(compact ? AppSpacing.md : AppSpacing.lg),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header with title and status
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  appointment.title,
-                  style: compact 
-                      ? textTheme.headlineSmall 
-                      : textTheme.headlineMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (showStatus) ...[
-                const SizedBox(width: AppSpacing.sm),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _getStatusIcon(appointment.status),
-                        size: 16,
-                        color: statusColor,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        _getStatusText(appointment.status),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: statusColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-          
-          if (!compact) ...[
-            const SizedBox(height: AppSpacing.md),
-            
-            // Description
-            if (appointment.description.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: Text(
-                  appointment.description,
-                  style: textTheme.bodyMedium,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-          ],
-          
-          const SizedBox(height: AppSpacing.sm),
-          
-          // Date and Time
-          Row(
-            children: [
-              Icon(
-                Icons.calendar_today_outlined,
-                size: 16,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                DateFormat('MMM dd, yyyy').format(appointment.dateTime),
-                style: textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Icon(
-                Icons.access_time,
-                size: 16,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                DateFormat('HH:mm').format(appointment.dateTime),
-                style: textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-          
-          // Location
-          if (appointment.location.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header with title and status
             Row(
               children: [
-                Icon(
-                  Icons.location_on_outlined,
-                  size: 16,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
-                    appointment.location,
-                    style: textTheme.bodySmall,
+                    appointment.title,
+                    style: compact
+                        ? textTheme.headlineSmall
+                        : textTheme.headlineMedium,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (showStatus) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _getStatusIcon(appointment.status),
+                          size: 16,
+                          color: statusColor,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          _getStatusText(appointment.status),
+                          style: textTheme.labelSmall?.copyWith(
+                            color: statusColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
-          ],
-          
-          // Reminder indicator
-          if (appointment.isReminderSet) ...[
+
+            if (!compact) ...[
+              const SizedBox(height: AppSpacing.md),
+
+              // Description
+              if (appointment.description.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: Text(
+                    appointment.description,
+                    style: textTheme.bodyMedium,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+
             const SizedBox(height: AppSpacing.sm),
+
+            // Date and Time
             Row(
               children: [
                 Icon(
-                  Icons.notifications_active_outlined,
+                  Icons.calendar_today_outlined,
                   size: 16,
-                  color: theme.colorScheme.secondary,
+                  color: theme.colorScheme.primary,
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Text(
-                  'Reminder set',
+                  DateFormat('dd MMMM yyyy', 'tr_TR')
+                      .format(appointment.dateTime),
                   style: textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.secondary,
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Icon(
+                  Icons.access_time,
+                  size: 16,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  DateFormat('HH:mm').format(appointment.dateTime),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
+
+            // Location
+            if (appointment.location.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Icon(
+                    Icons.location_on_outlined,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      appointment.location,
+                      style: textTheme.bodySmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+
+            // Reminder indicator
+            if (appointment.isReminderSet) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Icon(
+                    Icons.notifications_active_outlined,
+                    size: 16,
+                    color: theme.colorScheme.secondary,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    'Hatırlatıcı ayarlandı',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.secondary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+
+            // Actions
+            if (actions != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              actions!,
+            ],
           ],
-          
-          // Actions
-          if (actions != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            actions!,
-          ],
-        ],
-      ),
+        ),
       ),
     );
   }

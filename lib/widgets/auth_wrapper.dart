@@ -5,6 +5,7 @@ import '../screens/onboarding_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/preference_setup_screen.dart';
+import '../services/auth_service.dart';
 import 'page_with_floating_settings.dart';
 
 class AuthWrapper extends StatefulWidget {
@@ -72,16 +73,16 @@ class _AuthWrapperState extends State<AuthWrapper> {
           // Preferences setup yapılmamışsa
           if (!_prefSetupDone) {
             return const PageWithFloatingSettings(
-              child: PreferenceSetupScreen(),
               showFloatingSettings: false,
+              child: PreferenceSetupScreen(),
             );
           }
 
           // Onboarding görülmemişse
           if (!_hasSeenOnboarding) {
             return const PageWithFloatingSettings(
-              child: OnboardingScreen(),
               showFloatingSettings: false,
+              child: OnboardingScreen(),
             );
           }
 

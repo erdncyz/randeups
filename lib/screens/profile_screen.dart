@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:async';
 import '../models/user_model.dart';
@@ -33,7 +34,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Clean Google photo URL
   String? _cleanPhotoUrl(String? photoUrl) {
     if (photoUrl == null || photoUrl.isEmpty) return null;
-    
+
     try {
       final uri = Uri.parse(photoUrl);
       if (uri.host.contains('googleusercontent.com')) {
@@ -67,7 +68,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final userId = widget.userId ?? _authService.currentUser?.uid;
       if (userId != null) {
-        _userSubscription = _authService.streamUser(userId).listen((user) async {
+        _userSubscription =
+            _authService.streamUser(userId).listen((user) async {
           if (!mounted) return;
           setState(() {
             _user = user;
@@ -93,7 +95,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _checkFollowStatus() async {
     if (_user != null && !_isOwnProfile) {
       final isFollowing = await _authService.isFollowingUser(_user!.id);
-      final hasFollowRequestSent = await _authService.hasFollowRequestSent(_user!.id);
+      final hasFollowRequestSent =
+          await _authService.hasFollowRequestSent(_user!.id);
       setState(() {
         _isFollowing = isFollowing;
         _hasFollowRequestSent = hasFollowRequestSent;
@@ -127,7 +130,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         await _authService.followUser(_user!.id);
         final isFollowing = await _authService.isFollowingUser(_user!.id);
-        final hasFollowRequestSent = await _authService.hasFollowRequestSent(_user!.id);
+        final hasFollowRequestSent =
+            await _authService.hasFollowRequestSent(_user!.id);
         setState(() {
           _isFollowing = isFollowing;
           _hasFollowRequestSent = hasFollowRequestSent;
@@ -136,7 +140,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Hata: ${e.toString()}'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -145,25 +151,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadAppointmentsForMonth() async {
     try {
       // Kendi profiliyse kendi ID'sini, değilse görüntülenen kullanıcının ID'sini kullan
-      final userId = _isOwnProfile 
-          ? _authService.currentUser?.uid 
-          : widget.userId;
-      
+      final userId =
+          _isOwnProfile ? _authService.currentUser?.uid : widget.userId;
+
       if (userId == null) return;
 
       final firstDay = DateTime(_selectedMonth.year, _selectedMonth.month, 1);
-      final lastDay = DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0);
+      final lastDay =
+          DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0);
 
       final appointments = <int, List<AppointmentModel>>{};
 
+      // Seçili ay için randevuları yükle
       for (int day = 1; day <= lastDay.day; day++) {
         final date = DateTime(_selectedMonth.year, _selectedMonth.month, day);
         // Başka kullanıcının randevularını yüklerken özel metodu kullan
         final dayAppointments = _isOwnProfile
             ? await _appointmentService.getAppointmentsForDate(date)
-            : await _appointmentService.getAppointmentsForDateWithUserId(userId, date);
+            : await _appointmentService.getAppointmentsForDateWithUserId(
+                userId, date);
         if (dayAppointments.isNotEmpty) {
           appointments[day] = dayAppointments;
+        }
+      }
+
+      // Kendi profiliyse, bugün ve yarın için de randevuları yükle (1 saat içindeki randevular için)
+      if (_isOwnProfile) {
+        final today = DateTime.now();
+        final tomorrow = today.add(Duration(days: 1));
+
+        // Bugünün randevuları (eğer farklı aysa)
+        if (today.month != _selectedMonth.month ||
+            today.year != _selectedMonth.year) {
+          final todayAppointments =
+              await _appointmentService.getAppointmentsForDate(today);
+          if (todayAppointments.isNotEmpty) {
+            appointments[-1] = todayAppointments;
+          }
+        }
+
+        // Yarının randevuları (eğer farklı aysa)
+        if (tomorrow.month != _selectedMonth.month ||
+            tomorrow.year != _selectedMonth.year) {
+          final tomorrowAppointments =
+              await _appointmentService.getAppointmentsForDate(tomorrow);
+          if (tomorrowAppointments.isNotEmpty) {
+            appointments[-2] = tomorrowAppointments;
+          }
         }
       }
 
@@ -179,7 +213,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _changeMonth(int delta) {
     setState(() {
-      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + delta, 1);
+      _selectedMonth =
+          DateTime(_selectedMonth.year, _selectedMonth.month + delta, 1);
     });
     _loadAppointmentsForMonth();
   }
@@ -223,11 +258,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Column(
                     children: [
-                      Icon(Icons.event_busy, size: 48, color: colors.textTertiary),
+                      Icon(Icons.event_busy,
+                          size: 48, color: colors.textTertiary),
                       const SizedBox(height: AppSpacing.md),
                       Text(
                         'Bu gün için randevu yok',
-                        style: AppTypography.bodyLarge.copyWith(color: colors.textSecondary),
+                        style: AppTypography.bodyLarge
+                            .copyWith(color: colors.textSecondary),
                       ),
                     ],
                   ),
@@ -235,64 +272,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
               )
             else
               ...appointments.map((appointment) => Container(
-                margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: colors.surfaceVariant,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.border),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 4,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: appointment.status == AppointmentStatus.accepted
-                            ? colors.primary
-                            : colors.secondary,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceVariant,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: colors.border),
                     ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            appointment.title,
-                            style: AppTypography.bodyLarge.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.textPrimary,
-                            ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 4,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            color:
+                                appointment.status == AppointmentStatus.accepted
+                                    ? colors.primary
+                                    : colors.secondary,
+                            borderRadius: BorderRadius.circular(2),
                           ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Row(
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.access_time, size: 16, color: colors.textSecondary),
-                              const SizedBox(width: AppSpacing.xs),
                               Text(
-                                '${appointment.dateTime.hour}:${appointment.dateTime.minute.toString().padLeft(2, '0')}',
-                                style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
-                              ),
-                              const SizedBox(width: AppSpacing.md),
-                              Icon(Icons.location_on, size: 16, color: colors.textSecondary),
-                              const SizedBox(width: AppSpacing.xs),
-                              Expanded(
-                                child: Text(
-                                  appointment.location,
-                                  style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
-                                  overflow: TextOverflow.ellipsis,
+                                appointment.title,
+                                style: AppTypography.bodyLarge.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textPrimary,
                                 ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Row(
+                                children: [
+                                  Icon(Icons.access_time,
+                                      size: 16, color: colors.textSecondary),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Text(
+                                    '${appointment.dateTime.hour}:${appointment.dateTime.minute.toString().padLeft(2, '0')}',
+                                    style: AppTypography.bodySmall
+                                        .copyWith(color: colors.textSecondary),
+                                  ),
+                                  const SizedBox(width: AppSpacing.md),
+                                  Icon(Icons.location_on,
+                                      size: 16, color: colors.textSecondary),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Expanded(
+                                    child: Text(
+                                      appointment.location,
+                                      style: AppTypography.bodySmall.copyWith(
+                                          color: colors.textSecondary),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              )),
+                  )),
           ],
         ),
       ),
@@ -301,10 +343,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _canSeeAvailability() {
     if (_isOwnProfile || _user == null) return true;
-    
-    final whoCanSee = _user!.privacySettings['whoCanSeeAvailability'] ?? 'everyone';
+
+    final whoCanSee =
+        _user!.privacySettings['whoCanSeeAvailability'] ?? 'everyone';
     final currentUserId = _authService.currentUser?.uid;
-    
+
     switch (whoCanSee) {
       case 'everyone':
         return true;
@@ -344,11 +387,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
     }
-    
+
     final availableDays = _user!.availableDays;
     final availableHours = _user!.availableHours;
     final dayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-    
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -399,49 +442,118 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          
+
           // Müsait günler
-          Row(
-            children: [
-              Icon(Icons.calendar_today, size: 16, color: colors.textSecondary),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                'Müsait Günler: ',
-                style: AppTypography.bodySmall.copyWith(
-                  color: colors.textSecondary,
+          if (kIsWeb)
+            // Web için: Tek satırda
+            Row(
+              children: [
+                Icon(Icons.calendar_today,
+                    size: 16, color: colors.textSecondary),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'Müsait Günler: ',
+                  style: AppTypography.bodySmall.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Wrap(
-                  spacing: AppSpacing.xs,
-                  children: availableDays.map((day) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: colors.primary.withValues(alpha: 0.3),
+                Expanded(
+                  child: Wrap(
+                    spacing: AppSpacing.xs,
+                    children: availableDays.map((day) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
                         ),
+                        decoration: BoxDecoration(
+                          color: colors.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: colors.primary.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Text(
+                          dayNames[day - 1],
+                          style: AppTypography.labelSmall.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            )
+          else
+            // iOS ve Android için: İki satırda, daha büyük ve modern
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.calendar_today,
+                        size: 16, color: colors.textSecondary),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      'Müsait Günler:',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: colors.textSecondary,
+                        fontWeight: FontWeight.w600,
                       ),
-                      child: Text(
-                        dayNames[day - 1],
-                        style: AppTypography.labelSmall.copyWith(
-                          color: colors.primary,
-                          fontWeight: FontWeight.w600,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: availableDays.map((day) {
+                    return Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              colors.primary.withValues(alpha: 0.15),
+                              colors.primary.withValues(alpha: 0.08),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: colors.primary.withValues(alpha: 0.4),
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: colors.primary.withValues(alpha: 0.1),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Text(
+                            dayNames[day - 1],
+                            style: AppTypography.bodySmall.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
                         ),
                       ),
                     );
                   }).toList(),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: AppSpacing.sm),
-          
+
           // Müsait saatler
           Row(
             children: [
@@ -470,7 +582,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildOtherUserContent(AppColors colors) {
     // Kullanıcı gizli profil mi kontrol et
     final isPrivate = _user!.isPrivateProfile;
-    
+
     // Takip durumunu kontrol et
     final canViewContent = !isPrivate || _isFollowing;
 
@@ -488,7 +600,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: colors.surfaceVariant,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.lock_outline, size: 40, color: colors.textTertiary),
+                child: Icon(Icons.lock_outline,
+                    size: 40, color: colors.textTertiary),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
@@ -501,7 +614,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'Bu kullanıcının takvimini ve randevularını görmek için takip edin',
-                style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary),
+                style: AppTypography.bodyMedium
+                    .copyWith(color: colors.textSecondary),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -563,7 +677,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         body: Center(
-          child: Text('Kullanıcı bulunamadı', style: AppTypography.bodyLarge.copyWith(color: colors.textSecondary)),
+          child: Text('Kullanıcı bulunamadı',
+              style: AppTypography.bodyLarge
+                  .copyWith(color: colors.textSecondary)),
         ),
       );
     }
@@ -579,7 +695,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         title: Text(
           _user!.displayName,
-          style: AppTypography.headingMedium.copyWith(color: colors.textPrimary),
+          style:
+              AppTypography.headingMedium.copyWith(color: colors.textPrimary),
         ),
         actions: [
           if (_isOwnProfile)
@@ -599,10 +716,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   // Profile Photo
                   GestureDetector(
-                    onTap: _isOwnProfile ? () async {
-                      await Navigator.pushNamed(context, '/edit-profile');
-                      // Profil otomatik güncellenecek çünkü stream kullanıyoruz
-                    } : null,
+                    onTap: _isOwnProfile
+                        ? () async {
+                            await Navigator.pushNamed(context, '/edit-profile');
+                            // Profil otomatik güncellenecek çünkü stream kullanıyoruz
+                          }
+                        : null,
                     child: Container(
                       width: 90,
                       height: 90,
@@ -611,13 +730,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         border: Border.all(color: colors.border, width: 1),
                       ),
                       child: ClipOval(
-                        child: _user!.photoURL != null && _user!.photoURL!.isNotEmpty
+                        child: _user!.photoURL != null &&
+                                _user!.photoURL!.isNotEmpty
                             ? Image.network(
-                                _cleanPhotoUrl(_user!.photoURL) ?? _user!.photoURL!,
+                                _cleanPhotoUrl(_user!.photoURL) ??
+                                    _user!.photoURL!,
                                 fit: BoxFit.cover,
                                 width: 90,
                                 height: 90,
-                                loadingBuilder: (context, child, loadingProgress) {
+                                loadingBuilder:
+                                    (context, child, loadingProgress) {
                                   if (loadingProgress == null) return child;
                                   return Container(
                                     color: colors.surfaceVariant,
@@ -634,37 +756,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   print('Photo URL: ${_user!.photoURL}');
                                   return Container(
                                     color: colors.surfaceVariant,
-                                    child: Icon(Icons.person, size: 45, color: colors.textTertiary),
+                                    child: Icon(Icons.person,
+                                        size: 45, color: colors.textTertiary),
                                   );
                                 },
                               )
                             : Container(
                                 color: colors.surfaceVariant,
-                                child: Icon(Icons.person, size: 45, color: colors.textTertiary),
+                                child: Icon(Icons.person,
+                                    size: 45, color: colors.textTertiary),
                               ),
                       ),
                     ),
                   ),
-                  
+
                   const SizedBox(width: AppSpacing.xl),
-                  
+
                   // Stats
                   Expanded(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         _buildStatColumn('0', 'Gönderiler', colors),
-                        _buildStatColumn('${_user!.followers.length}', 'Takipçi', colors, onTap: () {
-                          Navigator.pushNamed(context, '/followers-following', arguments: {
-                            'userId': _user!.id,
-                            'initialTab': 0,
-                          });
+                        _buildStatColumn(
+                            '${_user!.followers.length}', 'Takipçi', colors,
+                            onTap: () {
+                          Navigator.pushNamed(context, '/followers-following',
+                              arguments: {
+                                'userId': _user!.id,
+                                'initialTab': 0,
+                              });
                         }),
-                        _buildStatColumn('${_user!.following.length}', 'Takip', colors, onTap: () {
-                          Navigator.pushNamed(context, '/followers-following', arguments: {
-                            'userId': _user!.id,
-                            'initialTab': 1,
-                          });
+                        _buildStatColumn(
+                            '${_user!.following.length}', 'Takip', colors,
+                            onTap: () {
+                          Navigator.pushNamed(context, '/followers-following',
+                              arguments: {
+                                'userId': _user!.id,
+                                'initialTab': 1,
+                              });
                         }),
                       ],
                     ),
@@ -672,7 +802,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-            
+
             // Name and Bio
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -690,24 +820,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       _user!.bio!,
-                      style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
+                      style: AppTypography.bodyMedium
+                          .copyWith(color: colors.textPrimary),
                     ),
                   ],
                 ],
               ),
             ),
-            
+
             const SizedBox(height: AppSpacing.lg),
-            
+
             // Action Buttons (only for other profiles)
             if (!_isOwnProfile)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                 child: _buildOtherProfileButtons(colors),
               ),
-            
+
             if (!_isOwnProfile) const SizedBox(height: AppSpacing.lg),
-            
+
             // Interests
             if (_user!.interests.isNotEmpty) ...[
               Padding(
@@ -728,7 +859,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   runSpacing: AppSpacing.sm,
                   children: _user!.interests.map((interest) {
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md, vertical: AppSpacing.xs),
                       decoration: BoxDecoration(
                         color: colors.surfaceVariant,
                         borderRadius: BorderRadius.circular(6),
@@ -736,7 +868,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       child: Text(
                         interest,
-                        style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+                        style: AppTypography.bodySmall
+                            .copyWith(color: colors.textSecondary),
                       ),
                     );
                   }).toList(),
@@ -744,7 +877,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
-            
+
             // Social Media Links
             if (_user!.socialMediaLinks.isNotEmpty) ...[
               Padding(
@@ -789,7 +922,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
-            
+
             // Edit Profile Button (for own profile, after social media links)
             if (_isOwnProfile) ...[
               Padding(
@@ -798,10 +931,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
-            
+
             // Divider
             Divider(height: 1, color: colors.border),
-            
+
             // Availability Info and Calendar Section
             if (_isOwnProfile) ...[
               // Müsaitlik Bilgisi
@@ -822,7 +955,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              
+
               // Yaklaşan Randevular
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
@@ -840,7 +973,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         TextButton(
-                          onPressed: () => Navigator.pushNamed(context, '/appointments'),
+                          onPressed: () =>
+                              Navigator.pushNamed(context, '/appointments'),
                           child: Text(
                             'Tümünü Gör',
                             style: AppTypography.labelMedium.copyWith(
@@ -864,7 +998,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildStatColumn(String value, String label, AppColors colors, {VoidCallback? onTap}) {
+  Widget _buildStatColumn(String value, String label, AppColors colors,
+      {VoidCallback? onTap}) {
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -879,7 +1014,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: AppSpacing.xs),
           Text(
             label,
-            style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+            style:
+                AppTypography.bodySmall.copyWith(color: colors.textSecondary),
           ),
         ],
       ),
@@ -904,7 +1040,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       children: [
         Expanded(
           child: _buildButton(
-            _isFollowing ? 'Takip Ediliyor' : (_hasFollowRequestSent ? 'İstek Gönderildi' : 'Takip Et'),
+            _isFollowing
+                ? 'Takip Ediliyor'
+                : (_hasFollowRequestSent ? 'İstek Gönderildi' : 'Takip Et'),
             colors,
             _toggleFollow,
             isPrimary: !_isFollowing && !_hasFollowRequestSent,
@@ -946,7 +1084,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildButton(String text, AppColors colors, VoidCallback onPressed, {IconData? icon, bool isIconOnly = false, bool isPrimary = false}) {
+  Widget _buildButton(String text, AppColors colors, VoidCallback onPressed,
+      {IconData? icon, bool isIconOnly = false, bool isPrimary = false}) {
     return SizedBox(
       height: 32,
       child: ElevatedButton(
@@ -955,7 +1094,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           backgroundColor: isPrimary ? colors.primary : colors.surfaceVariant,
           foregroundColor: isPrimary ? Colors.white : colors.textPrimary,
           elevation: 0,
-          padding: EdgeInsets.symmetric(horizontal: isIconOnly ? 0 : AppSpacing.md),
+          padding:
+              EdgeInsets.symmetric(horizontal: isIconOnly ? 0 : AppSpacing.md),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: BorderSide(color: isPrimary ? colors.primary : colors.border),
@@ -976,8 +1116,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildMiniCalendar(AppColors colors) {
     final now = DateTime.now();
-    final firstDayOfMonth = DateTime(_selectedMonth.year, _selectedMonth.month, 1);
-    final lastDayOfMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0);
+    final firstDayOfMonth =
+        DateTime(_selectedMonth.year, _selectedMonth.month, 1);
+    final lastDayOfMonth =
+        DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0);
     final daysInMonth = lastDayOfMonth.day;
     final firstWeekday = firstDayOfMonth.weekday;
 
@@ -1016,7 +1158,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          
+
           // Weekday Headers
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -1038,9 +1180,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             }),
           ),
           const SizedBox(height: AppSpacing.sm),
-          
+
           // Calendar Grid
-          ...List.generate((daysInMonth + firstWeekday - 1) ~/ 7 + 1, (weekIndex) {
+          ...List.generate((daysInMonth + firstWeekday - 1) ~/ 7 + 1,
+              (weekIndex) {
             return Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.xs),
               child: Row(
@@ -1048,13 +1191,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: List.generate(7, (dayIndex) {
                   final dayNumber = weekIndex * 7 + dayIndex - firstWeekday + 2;
                   final isValidDay = dayNumber > 0 && dayNumber <= daysInMonth;
-                  final isToday = isValidDay && 
-                      dayNumber == now.day && 
-                      _selectedMonth.month == now.month && 
+                  final isToday = isValidDay &&
+                      dayNumber == now.day &&
+                      _selectedMonth.month == now.month &&
                       _selectedMonth.year == now.year;
-                  final hasAppointments = isValidDay && _appointmentsByDay.containsKey(dayNumber);
+                  final hasAppointments =
+                      isValidDay && _appointmentsByDay.containsKey(dayNumber);
                   final isWeekend = dayIndex >= 5; // Cumartesi ve Pazar
-                  final appointmentCount = hasAppointments ? _appointmentsByDay[dayNumber]!.length : 0;
+                  final appointmentCount = hasAppointments
+                      ? _appointmentsByDay[dayNumber]!.length
+                      : 0;
 
                   return SizedBox(
                     width: 36,
@@ -1066,22 +1212,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               children: [
                                 Container(
                                   decoration: BoxDecoration(
-                                    color: isToday 
-                                        ? colors.primary 
+                                    color: isToday
+                                        ? colors.primary
                                         : hasAppointments
-                                            ? colors.primary.withValues(alpha: 0.15)
+                                            ? colors.primary
+                                                .withValues(alpha: 0.15)
                                             : isWeekend
-                                                ? colors.error.withValues(alpha: 0.05)
+                                                ? colors.error
+                                                    .withValues(alpha: 0.05)
                                                 : Colors.transparent,
                                     shape: BoxShape.circle,
                                     border: hasAppointments && !isToday
                                         ? Border.all(
-                                            color: colors.primary.withValues(alpha: 0.5), 
+                                            color: colors.primary
+                                                .withValues(alpha: 0.5),
                                             width: 2,
                                           )
                                         : isWeekend && !hasAppointments
                                             ? Border.all(
-                                                color: colors.error.withValues(alpha: 0.2),
+                                                color: colors.error
+                                                    .withValues(alpha: 0.2),
                                                 width: 1,
                                               )
                                             : null,
@@ -1090,12 +1240,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     child: Text(
                                       '$dayNumber',
                                       style: AppTypography.bodySmall.copyWith(
-                                        color: isToday 
-                                            ? Colors.white 
+                                        color: isToday
+                                            ? Colors.white
                                             : isWeekend
                                                 ? colors.error
                                                 : colors.textPrimary,
-                                        fontWeight: isToday || hasAppointments ? FontWeight.w600 : FontWeight.normal,
+                                        fontWeight: isToday || hasAppointments
+                                            ? FontWeight.w600
+                                            : FontWeight.normal,
                                       ),
                                     ),
                                   ),
@@ -1109,11 +1261,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       width: 14,
                                       height: 14,
                                       decoration: BoxDecoration(
-                                        color: isToday ? Colors.white : colors.primary,
+                                        color: isToday
+                                            ? Colors.white
+                                            : colors.primary,
                                         shape: BoxShape.circle,
                                         boxShadow: [
                                           BoxShadow(
-                                            color: Colors.black.withValues(alpha: 0.2),
+                                            color: Colors.black
+                                                .withValues(alpha: 0.2),
                                             blurRadius: 2,
                                             offset: const Offset(0, 1),
                                           ),
@@ -1123,7 +1278,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         child: Text(
                                           '$appointmentCount',
                                           style: TextStyle(
-                                            color: isToday ? colors.primary : Colors.white,
+                                            color: isToday
+                                                ? colors.primary
+                                                : Colors.white,
                                             fontSize: 9,
                                             fontWeight: FontWeight.bold,
                                           ),
@@ -1140,9 +1297,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             );
           }),
-          
+
           const SizedBox(height: AppSpacing.md),
-          
+
           // Quick Actions
           if (_isOwnProfile)
             _buildButton('Randevularım', colors, () {
@@ -1163,133 +1320,168 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   String _getMonthName(int month) {
     const months = [
-      'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
-      'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+      'Ocak',
+      'Şubat',
+      'Mart',
+      'Nisan',
+      'Mayıs',
+      'Haziran',
+      'Temmuz',
+      'Ağustos',
+      'Eylül',
+      'Ekim',
+      'Kasım',
+      'Aralık'
     ];
     return months[month - 1];
   }
 
   Widget _buildUpcomingAppointments(AppColors colors) {
-    // Tüm randevuları al ve yaklaşan olanları filtrele
-    final now = DateTime.now();
-    final upcomingAppointments = _appointmentsByDay.values
-        .expand((list) => list)
-        .where((appointment) => 
-            appointment.dateTime.isAfter(now) &&
-            (appointment.status == AppointmentStatus.accepted ||
-             appointment.status == AppointmentStatus.pending))
-        .toList()
-      ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
+    return FutureBuilder<List<AppointmentModel>>(
+      future: _appointmentService.getAllAppointments(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return Center(
+              child: CircularProgressIndicator(color: colors.primary));
+        }
 
-    if (upcomingAppointments.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        decoration: BoxDecoration(
-          color: colors.surfaceVariant,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colors.border),
-        ),
-        child: Column(
-          children: [
-            Icon(Icons.event_busy, size: 48, color: colors.textTertiary),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Yaklaşan randevu yok',
-              style: AppTypography.bodyLarge.copyWith(
-                color: colors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Takvim ekranından randevularınızı görüntüleyin',
-              style: AppTypography.bodySmall.copyWith(
-                color: colors.textTertiary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      );
-    }
+        // Tüm randevuları al ve 24 saat içinde olanları filtrele
+        final now = DateTime.now();
+        final twentyFourHoursLater = now.add(Duration(hours: 24));
+        final upcomingAppointments = snapshot.data!
+            .where((appointment) =>
+                appointment.dateTime.isAfter(now) &&
+                appointment.dateTime.isBefore(twentyFourHoursLater) &&
+                (appointment.status == AppointmentStatus.accepted ||
+                    appointment.status == AppointmentStatus.pending))
+            .toList()
+          ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
 
-    return Column(
-      children: upcomingAppointments.take(3).map((appointment) {
-        return Container(
-          margin: const EdgeInsets.only(bottom: AppSpacing.md),
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: colors.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 4,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: appointment.status == AppointmentStatus.accepted
-                      ? colors.primary
-                      : colors.secondary,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+        if (upcomingAppointments.isEmpty) {
+          return Center(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              decoration: BoxDecoration(
+                color: colors.surfaceVariant,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: colors.border),
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      appointment.title,
-                      style: AppTypography.bodyLarge.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(Icons.event_busy, size: 56, color: colors.textTertiary),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Yaklaşan randevu yok',
+                    style: AppTypography.bodyLarge.copyWith(
+                      color: colors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 18,
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Row(
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Takvim ekranından randevularınızı görüntüleyin',
+                    style: AppTypography.bodySmall.copyWith(
+                      color: colors.textTertiary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return Column(
+          children: upcomingAppointments.take(3).map((appointment) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: AppSpacing.md),
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colors.border),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: appointment.status == AppointmentStatus.accepted
+                          ? colors.primary
+                          : colors.secondary,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.calendar_today, size: 14, color: colors.textSecondary),
-                        const SizedBox(width: AppSpacing.xs),
                         Text(
-                          '${appointment.dateTime.day}/${appointment.dateTime.month}/${appointment.dateTime.year}',
-                          style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+                          appointment.title,
+                          style: AppTypography.bodyLarge.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
+                          ),
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Icon(Icons.access_time, size: 14, color: colors.textSecondary),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          '${appointment.dateTime.hour}:${appointment.dateTime.minute.toString().padLeft(2, '0')}',
-                          style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+                        const SizedBox(height: AppSpacing.xs),
+                        Row(
+                          children: [
+                            Icon(Icons.calendar_today,
+                                size: 14, color: colors.textSecondary),
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              '${appointment.dateTime.day}/${appointment.dateTime.month}/${appointment.dateTime.year}',
+                              style: AppTypography.bodySmall
+                                  .copyWith(color: colors.textSecondary),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Icon(Icons.access_time,
+                                size: 14, color: colors.textSecondary),
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              '${appointment.dateTime.hour}:${appointment.dateTime.minute.toString().padLeft(2, '0')}',
+                              style: AppTypography.bodySmall
+                                  .copyWith(color: colors.textSecondary),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: appointment.status == AppointmentStatus.accepted
-                      ? colors.primary.withValues(alpha: 0.1)
-                      : colors.secondary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  appointment.status == AppointmentStatus.accepted ? 'Kabul' : 'Bekliyor',
-                  style: AppTypography.labelSmall.copyWith(
-                    color: appointment.status == AppointmentStatus.accepted
-                        ? colors.primary
-                        : colors.secondary,
-                    fontWeight: FontWeight.w600,
                   ),
-                ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: appointment.status == AppointmentStatus.accepted
+                          ? colors.primary.withValues(alpha: 0.1)
+                          : colors.secondary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      appointment.status == AppointmentStatus.accepted
+                          ? 'Kabul'
+                          : 'Bekliyor',
+                      style: AppTypography.labelSmall.copyWith(
+                        color: appointment.status == AppointmentStatus.accepted
+                            ? colors.primary
+                            : colors.secondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          }).toList(),
         );
-      }).toList(),
+      },
     );
   }
 

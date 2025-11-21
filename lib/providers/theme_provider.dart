@@ -30,14 +30,9 @@ class ThemeProvider extends ChangeNotifier {
         // Cihazın sistem temasını al - binding hazır olduğunda
         try {
           final binding = SchedulerBinding.instance;
-          if (binding != null) {
-            final brightness = binding.platformDispatcher.platformBrightness;
-            _isDarkMode = brightness == Brightness.dark;
-          } else {
-            // Binding hazır değilse varsayılan light mode
-            _isDarkMode = false;
-          }
-        } catch (e) {
+          final brightness = binding.platformDispatcher.platformBrightness;
+          _isDarkMode = brightness == Brightness.dark;
+                } catch (e) {
           // Hata durumunda varsayılan light mode
           _isDarkMode = false;
         }
@@ -75,11 +70,9 @@ class ThemeProvider extends ChangeNotifier {
       // Sistem temasını kullan
       try {
         final binding = SchedulerBinding.instance;
-        if (binding != null) {
-          final brightness = binding.platformDispatcher.platformBrightness;
-          _isDarkMode = brightness == Brightness.dark;
-        }
-      } catch (e) {
+        final brightness = binding.platformDispatcher.platformBrightness;
+        _isDarkMode = brightness == Brightness.dark;
+            } catch (e) {
         // Hata durumunda mevcut değeri koru
         print('Error getting system theme: $e');
       }

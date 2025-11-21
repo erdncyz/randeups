@@ -18,7 +18,7 @@ class LightColors {
   static const accentLight = Color(0xFFF472B6);
 
   // Neutral Colors
-  static const background = Color(0xFFFAFAFA);
+  static const background = Color(0xFFE8E8EA); // Daha koyu gri ton
   static const surface = Color(0xFFFFFFFF);
   static const surfaceVariant = Color(0xFFF5F5F5);
 

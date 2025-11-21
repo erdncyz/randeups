@@ -15,6 +15,8 @@ class AuthService {
     clientId: kIsWeb
         ? '194399373985-mhptfmnk0vsilbfq4jetusg3jc5kqlgu.apps.googleusercontent.com' // Web client ID
         : null, // Mobile will use default configuration
+    serverClientId:
+        '194399373985-mhptfmnk0vsilbfq4jetusg3jc5kqlgu.apps.googleusercontent.com', // Required for Android
     scopes: [
       'email',
       'profile',
@@ -126,11 +128,14 @@ class AuthService {
   // Sign in with Google
   Future<UserCredential> signInWithGoogle() async {
     try {
+      print('🔵 Starting Google Sign-In...');
       // Sign out first to clear any existing session
       await _googleSignIn.signOut();
+      print('🔵 Cleared previous session');
 
       // Trigger the authentication flow
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      print('🔵 Google user: ${googleUser?.email}');
 
       if (googleUser == null) {
         throw Exception('Google girişi iptal edildi');
@@ -139,6 +144,7 @@ class AuthService {
       // Obtain the auth details from the request
       final GoogleSignInAuthentication googleAuth =
           await googleUser.authentication;
+      print('🔵 Got authentication tokens');
 
       // Create a new credential
       final credential = GoogleAuthProvider.credential(
@@ -178,6 +184,8 @@ class AuthService {
 
       return result;
     } catch (e) {
+      print('❌ Google Sign-In Error: $e');
+      print('❌ Error Type: ${e.runtimeType}');
       String errorMessage = 'Google girişi başarısız';
 
       if (e.toString().contains('invalid-credential')) {

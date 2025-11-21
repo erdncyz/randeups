@@ -1,4 +1,4 @@
-package com.example.randeups
+package com.example.randeupps
 
 import io.flutter.embedding.android.FlutterActivity
 

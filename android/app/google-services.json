@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "194399373985",
+    "firebase_url": "https://randevups-852ad-default-rtdb.firebaseio.com",
+    "project_id": "randevups-852ad",
+    "storage_bucket": "randevups-852ad.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:194399373985:android:c3983f40a8aa60b1487ee0",
+        "android_client_info": {
+          "package_name": "com.example.randeupps"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "194399373985-ep9okfrhvfm92a402a16ss04r2co2l3d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.randeupps",
+            "certificate_hash": "5d267aefb5e8b0744a18807b5f473b03ceb3bb85"
+          }
+        },
+        {
+          "client_id": "194399373985-mhptfmnk0vsilbfq4jetusg3jc5kqlgu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCaqOpQmqj4PExnfUON3SzUkh-C_wua928"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "194399373985-mhptfmnk0vsilbfq4jetusg3jc5kqlgu.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "194399373985-ociq4s3qo9lo19bnkbnifr1venfctsje.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.randeups"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

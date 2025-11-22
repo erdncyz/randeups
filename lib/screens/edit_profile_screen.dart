@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../design_system/tokens/app_colors.dart';
 import '../design_system/tokens/app_typography.dart';
 import '../design_system/tokens/app_spacing.dart';
+import '../widgets/profile_image_widget.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -368,12 +369,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                       child: ClipOval(
                         child: _user?.photoURL != null && _user!.photoURL!.isNotEmpty
-                            ? CachedNetworkImage(
+                            ? ProfileImageWidget(
                                 imageUrl: _cleanPhotoUrl(_user!.photoURL) ?? _user!.photoURL!,
                                 fit: BoxFit.cover,
                                 width: 90,
                                 height: 90,
-                                placeholder: (context, url) => Container(
+                                placeholder: Container(
                                   color: colors.surfaceVariant,
                                   child: Center(
                                     child: CircularProgressIndicator(
@@ -382,14 +383,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     ),
                                   ),
                                 ),
-                                errorWidget: (context, url, error) {
-                                  print('Edit profile photo error: $error');
-                                  print('Photo URL: $url');
-                                  return Container(
-                                    color: colors.surfaceVariant,
-                                    child: Icon(Icons.person, size: 45, color: colors.textTertiary),
-                                  );
-                                },
+                                errorWidget: Container(
+                                  color: colors.surfaceVariant,
+                                  child: Icon(Icons.person, size: 45, color: colors.textTertiary),
+                                ),
                               )
                             : Container(
                                 color: colors.surfaceVariant,

@@ -6,6 +6,10 @@ import '../models/user_model.dart';
 // import '../services/notification_service.dart'; // Circular dependency removed
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:io';
+import 'dart:convert';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as path;
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -454,7 +458,105 @@ class AuthService {
     }
   }
 
-  // Update profile photo
+  // Compress image to fit within 1MB limit
+  Future<File> _compressImage(File file) async {
+    try {
+      // Web platform doesn't support flutter_image_compress
+      if (kIsWeb) {
+        // On web, just return the file and let the size check handle it
+        return file;
+      }
+
+      const maxSize = 900 * 1024; // 900KB target (leave room for base64 overhead)
+      final originalSize = await file.length();
+      
+      // If already small enough, return as is
+      if (originalSize <= maxSize) {
+        return file;
+      }
+
+      // Get temporary directory
+      final tempDir = await getTemporaryDirectory();
+      final targetPath = path.join(
+        tempDir.path,
+        '${DateTime.now().millisecondsSinceEpoch}_compressed.jpg',
+      );
+
+      // Start with quality 85 and reduce if needed
+      int quality = 85;
+      File? compressedFile;
+      
+      // Try compressing with decreasing quality until we get under the limit
+      for (int attempt = 0; attempt < 5; attempt++) {
+        final result = await FlutterImageCompress.compressAndGetFile(
+          file.absolute.path,
+          targetPath,
+          quality: quality,
+          minWidth: 1024, // Max width 1024px
+          minHeight: 1024, // Max height 1024px
+          format: CompressFormat.jpeg,
+        );
+
+        if (result == null) {
+          throw Exception('Fotoğraf sıkıştırılamadı');
+        }
+
+        compressedFile = File(result.path);
+        final compressedSize = await compressedFile.length();
+
+        // If we're under the limit, we're done
+        if (compressedSize <= maxSize) {
+          break;
+        }
+
+        // Reduce quality for next attempt
+        quality = (quality * 0.7).round();
+        if (quality < 30) {
+          // If quality is too low, try reducing dimensions
+          final smallerResult = await FlutterImageCompress.compressAndGetFile(
+            file.absolute.path,
+            targetPath,
+            quality: 70,
+            minWidth: 800,
+            minHeight: 800,
+            format: CompressFormat.jpeg,
+          );
+          if (smallerResult != null) {
+            compressedFile = File(smallerResult.path);
+            final finalSize = await compressedFile.length();
+            if (finalSize <= maxSize) {
+              break;
+            }
+          }
+          // Last resort: very small dimensions
+          final tinyResult = await FlutterImageCompress.compressAndGetFile(
+            file.absolute.path,
+            targetPath,
+            quality: 60,
+            minWidth: 600,
+            minHeight: 600,
+            format: CompressFormat.jpeg,
+          );
+          if (tinyResult != null) {
+            compressedFile = File(tinyResult.path);
+          }
+          break;
+        }
+      }
+
+      if (compressedFile == null) {
+        throw Exception('Fotoğraf sıkıştırılamadı');
+      }
+
+      return compressedFile;
+    } catch (e) {
+      print('Image compression error: $e');
+      // If compression fails, return original file (will be handled by size check)
+      return file;
+    }
+  }
+
+  // Update profile photo using Base64 + Firestore (free alternative)
   Future<void> updateProfilePhoto(File photoFile) async {
     try {
       final user = _auth.currentUser;
@@ -462,24 +564,55 @@ class AuthService {
         throw Exception('Kullanıcı girişi yapılmamış');
       }
 
-      // Upload to Firebase Storage
-      final ref = FirebaseStorage.instance
-          .ref()
-          .child('profile_photos')
-          .child('${user.uid}.jpg');
+      // Compress image to fit within 1MB limit
+      final compressedFile = await _compressImage(photoFile);
+      
+      // Check final file size
+      final fileSize = await compressedFile.length();
+      const maxSize = 900 * 1024; // 900KB to be safe (leave room for base64 overhead)
+      
+      if (fileSize > maxSize) {
+        throw Exception(
+          'Fotoğraf çok büyük. Otomatik sıkıştırma başarısız oldu. '
+          'Lütfen daha küçük bir fotoğraf seçin.'
+        );
+      }
 
-      await ref.putFile(photoFile);
-      final photoURL = await ref.getDownloadURL();
+      // Read compressed file as bytes and convert to base64
+      final bytes = await compressedFile.readAsBytes();
+      final base64Image = base64Encode(bytes);
+      
+      // Always use JPEG format for compressed images
+      final base64String = 'data:image/jpeg;base64,$base64Image';
 
-      // Update in Firestore
+      // Update in Firestore with Base64 data URI
       await _firestore
           .collection('users')
           .doc(user.uid)
-          .update({'photoURL': photoURL});
+          .update({'photoURL': base64String});
 
-      // Update in Firebase Auth
-      await user.updatePhotoURL(photoURL);
+      // Update in Firebase Auth (some clients may not support data URIs, but we'll try)
+      try {
+        await user.updatePhotoURL(base64String);
+      } catch (e) {
+        // Firebase Auth may not support data URIs, that's okay
+        print('Firebase Auth photoURL güncellenemedi (data URI desteklenmiyor olabilir): $e');
+      }
+
+      // Clean up temporary compressed file
+      try {
+        if (compressedFile.path != photoFile.path) {
+          await compressedFile.delete();
+        }
+      } catch (e) {
+        // Ignore cleanup errors
+        print('Temporary file cleanup error: $e');
+      }
     } catch (e) {
+      final errorMessage = e.toString();
+      if (errorMessage.contains('çok büyük') || errorMessage.contains('sıkıştırma')) {
+        throw e; // Re-throw size/compression errors as-is
+      }
       throw Exception('Fotoğraf yüklenemedi: $e');
     }
   }

@@ -10,6 +10,7 @@ import '../design_system/tokens/app_colors.dart';
 import '../design_system/tokens/app_typography.dart';
 import '../design_system/tokens/app_spacing.dart';
 import '../widgets/mini_calendar_widget.dart';
+import '../widgets/profile_image_widget.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? userId;
@@ -732,34 +733,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: ClipOval(
                         child: _user!.photoURL != null &&
                                 _user!.photoURL!.isNotEmpty
-                            ? Image.network(
-                                _cleanPhotoUrl(_user!.photoURL) ??
+                            ? ProfileImageWidget(
+                                imageUrl: _cleanPhotoUrl(_user!.photoURL) ??
                                     _user!.photoURL!,
                                 fit: BoxFit.cover,
                                 width: 90,
                                 height: 90,
-                                loadingBuilder:
-                                    (context, child, loadingProgress) {
-                                  if (loadingProgress == null) return child;
-                                  return Container(
-                                    color: colors.surfaceVariant,
-                                    child: Center(
-                                      child: CircularProgressIndicator(
-                                        color: colors.primary,
-                                        strokeWidth: 2,
-                                      ),
+                                placeholder: Container(
+                                  color: colors.surfaceVariant,
+                                  child: Center(
+                                    child: CircularProgressIndicator(
+                                      color: colors.primary,
+                                      strokeWidth: 2,
                                     ),
-                                  );
-                                },
-                                errorBuilder: (context, error, stackTrace) {
-                                  print('Profile photo error: $error');
-                                  print('Photo URL: ${_user!.photoURL}');
-                                  return Container(
-                                    color: colors.surfaceVariant,
-                                    child: Icon(Icons.person,
-                                        size: 45, color: colors.textTertiary),
-                                  );
-                                },
+                                  ),
+                                ),
+                                errorWidget: Container(
+                                  color: colors.surfaceVariant,
+                                  child: Icon(Icons.person,
+                                      size: 45, color: colors.textTertiary),
+                                ),
                               )
                             : Container(
                                 color: colors.surfaceVariant,

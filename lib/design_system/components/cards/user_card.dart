@@ -32,7 +32,7 @@ class UserCard extends StatelessWidget {
         onTap: onTap,
         padding: const EdgeInsets.all(12),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // Profile Picture with lazy loading
             user.photoURL != null

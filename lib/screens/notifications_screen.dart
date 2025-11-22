@@ -97,10 +97,6 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     }
   }
 
-
-
-
-
   void _handleNotificationTap(NotificationModel notification) async {
     // Mark as read
     await _notificationService.markAsRead(notification.id);
@@ -186,8 +182,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   children: [
                     Icon(Icons.delete_sweep, size: 20, color: colors.error),
                     const SizedBox(width: AppSpacing.sm),
-                    Text('Tümünü Sil',
-                        style: TextStyle(color: colors.error)),
+                    Text('Tümünü Sil', style: TextStyle(color: colors.error)),
                   ],
                 ),
               ),
@@ -281,7 +276,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   return FadeTransition(
                     opacity: _fadeAnimation,
                     child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xxl),
                       itemCount: filteredNotifications.length,
                       // Add cache extent for better scrolling performance
                       cacheExtent: 100,
@@ -296,6 +292,44 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                               await _notificationService
                                   .deleteNotification(notification.id);
                             },
+                            onAccept: notification.type ==
+                                    NotificationType.followRequest
+                                ? () async {
+                                    if (notification.senderId != null) {
+                                      await _authService.acceptFollowRequest(
+                                          notification.senderId!);
+                                      await _notificationService
+                                          .deleteNotification(notification.id);
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                              content: Text(
+                                                  'Takip isteği kabul edildi')),
+                                        );
+                                      }
+                                    }
+                                  }
+                                : null,
+                            onReject: notification.type ==
+                                    NotificationType.followRequest
+                                ? () async {
+                                    if (notification.senderId != null) {
+                                      await _authService.rejectFollowRequest(
+                                          notification.senderId!);
+                                      await _notificationService
+                                          .deleteNotification(notification.id);
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                              content: Text(
+                                                  'Takip isteği reddedildi')),
+                                        );
+                                      }
+                                    }
+                                  }
+                                : null,
                           ),
                         );
                       },

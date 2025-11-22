@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 /// Light mode color palette
 class LightColors {
   // Primary Colors
-  static const primary = Color(0xFF4F46E5); // Indigo - darker for better contrast
+  static const primary =
+      Color(0xFF4F46E5); // Indigo - darker for better contrast
   static const primaryLight = Color(0xFF6366F1);
   static const primaryDark = Color(0xFF4338CA);
 
@@ -17,7 +18,7 @@ class LightColors {
   static const accentLight = Color(0xFFF472B6);
 
   // Neutral Colors
-  static const background = Color(0xFFFAFAFA);
+  static const background = Color(0xFFE8E8EA); // Daha koyu gri ton
   static const surface = Color(0xFFFFFFFF);
   static const surfaceVariant = Color(0xFFF5F5F5);
 
@@ -40,7 +41,8 @@ class LightColors {
 /// Dark mode color palette
 class DarkColors {
   // Primary Colors
-  static const primary = Color(0xFF6366F1); // Adjusted for better contrast with light text
+  static const primary =
+      Color(0xFF6366F1); // Adjusted for better contrast with light text
   static const primaryLight = Color(0xFF818CF8);
   static const primaryDark = Color(0xFF4F46E5);
 

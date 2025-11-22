@@ -5,6 +5,7 @@ import '../models/appointment_model.dart';
 import '../services/auth_service.dart';
 import '../services/appointment_service.dart';
 import '../providers/theme_provider.dart';
+import '../design_system/tokens/app_colors.dart';
 
 class AppointmentsScreen extends StatefulWidget {
   const AppointmentsScreen({super.key});
@@ -109,487 +110,672 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
     final isDark = themeProvider.isDarkMode;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
-      appBar: AppBar(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_rounded,
-            color: isDark ? Colors.white : Colors.black,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? [
+                    DarkColors.background,
+                    DarkColors.background,
+                    DarkColors.surface.withValues(alpha: 0.3),
+                  ]
+                : [
+                    LightColors.background,
+                    LightColors.background,
+                    LightColors.primary.withValues(alpha: 0.02),
+                  ],
           ),
-          onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          'Randevularım',
-          style: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: isDark ? Colors.white : Colors.black,
-          ),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          onTap: (_) => setState(() {}),
-          labelColor: const Color(0xFF667eea),
-          unselectedLabelColor: isDark ? Colors.white60 : Colors.black45,
-          indicatorColor: const Color(0xFF667eea),
-          labelStyle: GoogleFonts.poppins(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-          unselectedLabelStyle: GoogleFonts.poppins(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
-          tabs: const [
-            Tab(text: 'Tümü'),
-            Tab(text: 'Gönderilen'),
-            Tab(text: 'Alınan'),
-          ],
-        ),
-      ),
-      body: _isLoading
-          ? Center(
-              child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  const Color(0xFF667eea),
-                ),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+            elevation: 0,
+            leading: IconButton(
+              icon: Icon(
+                Icons.arrow_back_ios_rounded,
+                color: isDark ? Colors.white : Colors.black,
               ),
-            )
-          : _error != null
+              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(
+              'Randevularım',
+              style: GoogleFonts.poppins(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                color: isDark ? Colors.white : Colors.black,
+              ),
+            ),
+            bottom: TabBar(
+              controller: _tabController,
+              onTap: (_) => setState(() {}),
+              labelColor: const Color(0xFF667eea),
+              unselectedLabelColor: isDark ? Colors.white60 : Colors.black45,
+              indicatorColor: const Color(0xFF667eea),
+              labelStyle: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+              unselectedLabelStyle: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+              tabs: const [
+                Tab(text: 'Tümü'),
+                Tab(text: 'Gönderilen'),
+                Tab(text: 'Alınan'),
+              ],
+            ),
+          ),
+          body: _isLoading
               ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.error_outline,
-                        size: 64,
-                        color: Colors.red,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Hata',
-                        style: GoogleFonts.poppins(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : Colors.black,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32),
-                        child: Text(
-                          _error!,
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            color: isDark ? Colors.white70 : Colors.black54,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      ElevatedButton(
-                        onPressed: _loadAppointments,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF667eea),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 32,
-                            vertical: 12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          'Tekrar Dene',
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: CircularProgressIndicator(
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      const Color(0xFF667eea),
+                    ),
                   ),
                 )
-              : _currentAppointments.isEmpty
+              : _error != null
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            Icons.calendar_today_outlined,
+                            Icons.error_outline,
                             size: 64,
-                            color: isDark ? Colors.white30 : Colors.black26,
+                            color: Colors.red,
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            _tabController.index == 0
-                                ? 'Henüz randevunuz yok'
-                                : _tabController.index == 1
-                                    ? 'Gönderilen randevu yok'
-                                    : 'Alınan randevu yok',
+                            'Hata',
                             style: GoogleFonts.poppins(
-                              fontSize: 18,
+                              fontSize: 20,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white70 : Colors.black54,
+                              color: isDark ? Colors.white : Colors.black,
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            'Yeni randevu oluşturmak için\ntakvim ekranını kullanın',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              color: isDark ? Colors.white60 : Colors.black45,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 32),
+                            child: Text(
+                              _error!,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                color: isDark ? Colors.white70 : Colors.black54,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          ElevatedButton(
+                            onPressed: _loadAppointments,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF667eea),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 32,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: Text(
+                              'Tekrar Dene',
+                              style: GoogleFonts.poppins(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     )
-                  : RefreshIndicator(
-                      onRefresh: _loadAppointments,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _currentAppointments.length,
-                        itemBuilder: (context, index) {
-                          final appointment = _currentAppointments[index];
-                          final currentUserId = _authService.currentUser?.uid;
-                          final isSent = appointment.senderId == currentUserId;
-                          final isPending =
-                              appointment.status == AppointmentStatus.pending;
-                          final isAccepted =
-                              appointment.status == AppointmentStatus.accepted;
-                          final isRejected =
-                              appointment.status == AppointmentStatus.rejected;
-                          final isCancelled =
-                              appointment.status == AppointmentStatus.cancelled;
-
-                          // Sadece pending olmayan randevular silinebilir
-                          final canDelete = !isPending;
-
-                          return Dismissible(
-                            key: Key(appointment.id),
-                            direction: canDelete
-                                ? DismissDirection.endToStart
-                                : DismissDirection.none,
-                            background: Container(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 20),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Colors.red.shade400,
-                                    Colors.red.shade700
-                                  ],
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
+                  : _currentAppointments.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.calendar_today_outlined,
+                                size: 64,
+                                color: isDark ? Colors.white30 : Colors.black26,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                _tabController.index == 0
+                                    ? 'Henüz randevunuz yok'
+                                    : _tabController.index == 1
+                                        ? 'Gönderilen randevu yok'
+                                        : 'Alınan randevu yok',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color:
+                                      isDark ? Colors.white70 : Colors.black54,
                                 ),
-                                borderRadius: BorderRadius.circular(16),
                               ),
-                              alignment: Alignment.centerRight,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  Icon(Icons.delete_rounded,
-                                      color: Colors.white, size: 28),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Sil',
-                                    style: GoogleFonts.poppins(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
+                              const SizedBox(height: 8),
+                              Text(
+                                'Yeni randevu oluşturmak için\ntakvim ekranını kullanın',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 14,
+                                  color:
+                                      isDark ? Colors.white60 : Colors.black45,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : RefreshIndicator(
+                          onRefresh: _loadAppointments,
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(16),
+                            itemCount: _currentAppointments.length,
+                            itemBuilder: (context, index) {
+                              final appointment = _currentAppointments[index];
+                              final currentUserId =
+                                  _authService.currentUser?.uid;
+                              final isSent =
+                                  appointment.senderId == currentUserId;
+                              final isPending = appointment.status ==
+                                  AppointmentStatus.pending;
+                              final isAccepted = appointment.status ==
+                                  AppointmentStatus.accepted;
+                              final isRejected = appointment.status ==
+                                  AppointmentStatus.rejected;
+                              final isCancelled = appointment.status ==
+                                  AppointmentStatus.cancelled;
+
+                              // Sadece pending olmayan randevular silinebilir
+                              final canDelete = !isPending;
+
+                              return Dismissible(
+                                key: Key(appointment.id),
+                                direction: canDelete
+                                    ? DismissDirection.endToStart
+                                    : DismissDirection.none,
+                                background: Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Colors.red.shade400,
+                                        Colors.red.shade700
+                                      ],
+                                      begin: Alignment.centerLeft,
+                                      end: Alignment.centerRight,
                                     ),
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
-                                ],
-                              ),
-                            ),
-                            confirmDismiss: (direction) async {
-                              return await showDialog(
-                                context: context,
-                                builder: (BuildContext context) {
-                                  return AlertDialog(
-                                    backgroundColor: isDark
-                                        ? const Color(0xFF1E1E1E)
-                                        : Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    title: Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.all(12),
-                                          decoration: BoxDecoration(
-                                            color: Colors.red.withOpacity(0.15),
+                                  alignment: Alignment.centerRight,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      Icon(Icons.delete_rounded,
+                                          color: Colors.white, size: 28),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Sil',
+                                        style: GoogleFonts.poppins(
+                                          color: Colors.white,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                confirmDismiss: (direction) async {
+                                  return await showDialog(
+                                    context: context,
+                                    builder: (BuildContext context) {
+                                      return AlertDialog(
+                                        backgroundColor: isDark
+                                            ? const Color(0xFF1E1E1E)
+                                            : Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
+                                        title: Row(
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.all(12),
+                                              decoration: BoxDecoration(
+                                                color: Colors.red
+                                                    .withOpacity(0.15),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: Icon(
+                                                Icons.delete_rounded,
+                                                color: Colors.red,
+                                                size: 24,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+                                            Expanded(
+                                              child: Text(
+                                                'Randevuyu Sil',
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isDark
+                                                      ? Colors.white
+                                                      : Colors.black,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        content: Text(
+                                          'Bu randevuyu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 14,
+                                            color: isDark
+                                                ? Colors.white70
+                                                : Colors.black87,
+                                          ),
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.of(context)
+                                                    .pop(false),
+                                            child: Text(
+                                              'İptal',
+                                              style: GoogleFonts.poppins(
+                                                fontWeight: FontWeight.w600,
+                                                color: isDark
+                                                    ? Colors.white70
+                                                    : Colors.black54,
+                                              ),
+                                            ),
+                                          ),
+                                          ElevatedButton(
+                                            onPressed: () =>
+                                                Navigator.of(context).pop(true),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Colors.red,
+                                              foregroundColor: Colors.white,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 24,
+                                                vertical: 12,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              'Sil',
+                                              style: GoogleFonts.poppins(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  );
+                                },
+                                onDismissed: (direction) async {
+                                  try {
+                                    await _appointmentService
+                                        .deleteAppointment(appointment.id);
+                                    if (mounted) {
+                                      // Clear previous SnackBars
+                                      ScaffoldMessenger.of(context)
+                                          .clearSnackBars();
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text('Randevu silindi'),
+                                          backgroundColor: Colors.red,
+                                          behavior: SnackBarBehavior.floating,
+                                          duration: Duration(
+                                              seconds: 2), // Shorter duration
+                                          shape: RoundedRectangleBorder(
                                             borderRadius:
                                                 BorderRadius.circular(12),
                                           ),
-                                          child: Icon(
-                                            Icons.delete_rounded,
-                                            color: Colors.red,
-                                            size: 24,
-                                          ),
                                         ),
-                                        const SizedBox(width: 16),
-                                        Expanded(
-                                          child: Text(
-                                            'Randevuyu Sil',
+                                      );
+                                      await _loadAppointments();
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content:
+                                              Text('Hata: ${e.toString()}'),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                      await _loadAppointments();
+                                    }
+                                  }
+                                },
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? Colors.white.withOpacity(0.05)
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? Colors.white.withOpacity(0.1)
+                                          : Colors.grey.withOpacity(0.2),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      // Gönderen/Alıcı ve Durum
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            isSent ? Icons.send : Icons.inbox,
+                                            size: 16,
+                                            color: isSent
+                                                ? const Color(0xFF667eea)
+                                                : const Color(0xFF764ba2),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            isSent ? 'Gönderilen' : 'Alınan',
                                             style: GoogleFonts.poppins(
-                                              fontSize: 18,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: isSent
+                                                  ? const Color(0xFF667eea)
+                                                  : const Color(0xFF764ba2),
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: isPending
+                                                  ? Colors.orange
+                                                      .withOpacity(0.2)
+                                                  : isAccepted
+                                                      ? Colors.green
+                                                          .withOpacity(0.2)
+                                                      : isCancelled
+                                                          ? Colors.grey
+                                                              .withOpacity(0.2)
+                                                          : Colors.red
+                                                              .withOpacity(0.2),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              isPending
+                                                  ? 'Bekliyor'
+                                                  : isAccepted
+                                                      ? 'Kabul Edildi'
+                                                      : isCancelled
+                                                          ? 'İptal Edildi'
+                                                          : 'Reddedildi',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: isPending
+                                                    ? Colors.orange
+                                                    : isAccepted
+                                                        ? Colors.green
+                                                        : isCancelled
+                                                            ? Colors.grey
+                                                            : Colors.red,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      // Tarih ve Saat
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.calendar_today,
+                                            size: 20,
+                                            color: const Color(0xFF667eea),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            _formatDate(appointment.dateTime),
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 16,
                                               fontWeight: FontWeight.w600,
                                               color: isDark
                                                   ? Colors.white
                                                   : Colors.black,
                                             ),
                                           ),
+                                          const SizedBox(width: 16),
+                                          Icon(
+                                            Icons.access_time,
+                                            size: 20,
+                                            color: const Color(0xFF667eea),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            _formatTime(appointment.dateTime),
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : Colors.black,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (appointment.title.isNotEmpty) ...[
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          appointment.title,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            color: isDark
+                                                ? Colors.white
+                                                : Colors.black,
+                                          ),
                                         ),
                                       ],
-                                    ),
-                                    content: Text(
-                                      'Bu randevuyu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 14,
-                                        color: isDark
-                                            ? Colors.white70
-                                            : Colors.black87,
-                                      ),
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.of(context).pop(false),
-                                        child: Text(
-                                          'İptal',
+                                      if (appointment
+                                          .description.isNotEmpty) ...[
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          appointment.description,
                                           style: GoogleFonts.poppins(
-                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
                                             color: isDark
                                                 ? Colors.white70
                                                 : Colors.black54,
                                           ),
                                         ),
-                                      ),
-                                      ElevatedButton(
-                                        onPressed: () =>
-                                            Navigator.of(context).pop(true),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.red,
-                                          foregroundColor: Colors.white,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 24,
-                                            vertical: 12,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'Sil',
-                                          style: GoogleFonts.poppins(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                },
-                              );
-                            },
-                            onDismissed: (direction) async {
-                              try {
-                                await _appointmentService
-                                    .deleteAppointment(appointment.id);
-                                if (mounted) {
-                                  // Clear previous SnackBars
-                                  ScaffoldMessenger.of(context)
-                                      .clearSnackBars();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Randevu silindi'),
-                                      backgroundColor: Colors.red,
-                                      behavior: SnackBarBehavior.floating,
-                                      duration: Duration(
-                                          seconds: 2), // Shorter duration
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                  );
-                                  await _loadAppointments();
-                                }
-                              } catch (e) {
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Hata: ${e.toString()}'),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
-                                  await _loadAppointments();
-                                }
-                              }
-                            },
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? Colors.white.withOpacity(0.05)
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: isDark
-                                      ? Colors.white.withOpacity(0.1)
-                                      : Colors.grey.withOpacity(0.2),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Gönderen/Alıcı ve Durum
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        isSent ? Icons.send : Icons.inbox,
-                                        size: 16,
-                                        color: isSent
-                                            ? const Color(0xFF667eea)
-                                            : const Color(0xFF764ba2),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        isSent ? 'Gönderilen' : 'Alınan',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: isSent
-                                              ? const Color(0xFF667eea)
-                                              : const Color(0xFF764ba2),
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: isPending
-                                              ? Colors.orange.withOpacity(0.2)
-                                              : isAccepted
-                                                  ? Colors.green
-                                                      .withOpacity(0.2)
-                                                  : isCancelled
-                                                      ? Colors.grey
-                                                          .withOpacity(0.2)
-                                                      : Colors.red
-                                                          .withOpacity(0.2),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                        ),
-                                        child: Text(
-                                          isPending
-                                              ? 'Bekliyor'
-                                              : isAccepted
-                                                  ? 'Kabul Edildi'
-                                                  : isCancelled
-                                                      ? 'İptal Edildi'
-                                                      : 'Reddedildi',
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: isPending
-                                                ? Colors.orange
-                                                : isAccepted
-                                                    ? Colors.green
-                                                    : isCancelled
-                                                        ? Colors.grey
-                                                        : Colors.red,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  // Tarih ve Saat
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.calendar_today,
-                                        size: 20,
-                                        color: const Color(0xFF667eea),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        _formatDate(appointment.dateTime),
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark
-                                              ? Colors.white
-                                              : Colors.black,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 16),
-                                      Icon(
-                                        Icons.access_time,
-                                        size: 20,
-                                        color: const Color(0xFF667eea),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        _formatTime(appointment.dateTime),
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark
-                                              ? Colors.white
-                                              : Colors.black,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (appointment.title.isNotEmpty) ...[
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      appointment.title,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? Colors.white
-                                            : Colors.black,
-                                      ),
-                                    ),
-                                  ],
-                                  if (appointment.description.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      appointment.description,
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 14,
-                                        color: isDark
-                                            ? Colors.white70
-                                            : Colors.black54,
-                                      ),
-                                    ),
-                                  ],
+                                      ],
 
-                                  // Action Buttons
-                                  if (isPending) ...[
-                                    const SizedBox(height: 16),
-                                    if (!isSent)
-                                      // Alıcı için: Kabul Et / Reddet
-                                      Row(
-                                        children: [
-                                          Expanded(
+                                      // Action Buttons
+                                      if (isPending) ...[
+                                        const SizedBox(height: 16),
+                                        if (!isSent)
+                                          // Alıcı için: Kabul Et / Reddet
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: ElevatedButton.icon(
+                                                  onPressed: () async {
+                                                    try {
+                                                      await _appointmentService
+                                                          .acceptAppointment(
+                                                              appointment.id);
+                                                      await _loadAppointments();
+                                                      if (mounted) {
+                                                        ScaffoldMessenger.of(
+                                                                context)
+                                                            .showSnackBar(
+                                                          SnackBar(
+                                                            content: Text(
+                                                                'Randevu kabul edildi'),
+                                                            backgroundColor:
+                                                                Colors.green,
+                                                            behavior:
+                                                                SnackBarBehavior
+                                                                    .floating,
+                                                            shape:
+                                                                RoundedRectangleBorder(
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                          12),
+                                                            ),
+                                                          ),
+                                                        );
+                                                      }
+                                                    } catch (e) {
+                                                      if (mounted) {
+                                                        ScaffoldMessenger.of(
+                                                                context)
+                                                            .showSnackBar(
+                                                          SnackBar(
+                                                            content: Text(
+                                                                'Hata: ${e.toString()}'),
+                                                            backgroundColor:
+                                                                Colors.red,
+                                                          ),
+                                                        );
+                                                      }
+                                                    }
+                                                  },
+                                                  icon: Icon(Icons.check_circle,
+                                                      size: 18),
+                                                  label: Text(
+                                                    'Kabul Et',
+                                                    style: GoogleFonts.poppins(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                  style:
+                                                      ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        Colors.green,
+                                                    foregroundColor:
+                                                        Colors.white,
+                                                    padding:
+                                                        EdgeInsets.symmetric(
+                                                            vertical: 12),
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              12),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: ElevatedButton.icon(
+                                                  onPressed: () async {
+                                                    try {
+                                                      await _appointmentService
+                                                          .rejectAppointment(
+                                                              appointment.id);
+                                                      await _loadAppointments();
+                                                      if (mounted) {
+                                                        ScaffoldMessenger.of(
+                                                                context)
+                                                            .showSnackBar(
+                                                          SnackBar(
+                                                            content: Text(
+                                                                'Randevu reddedildi'),
+                                                            backgroundColor:
+                                                                Colors.orange,
+                                                            behavior:
+                                                                SnackBarBehavior
+                                                                    .floating,
+                                                            shape:
+                                                                RoundedRectangleBorder(
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                          12),
+                                                            ),
+                                                          ),
+                                                        );
+                                                      }
+                                                    } catch (e) {
+                                                      if (mounted) {
+                                                        ScaffoldMessenger.of(
+                                                                context)
+                                                            .showSnackBar(
+                                                          SnackBar(
+                                                            content: Text(
+                                                                'Hata: ${e.toString()}'),
+                                                            backgroundColor:
+                                                                Colors.red,
+                                                          ),
+                                                        );
+                                                      }
+                                                    }
+                                                  },
+                                                  icon: Icon(Icons.cancel,
+                                                      size: 18),
+                                                  label: Text(
+                                                    'Reddet',
+                                                    style: GoogleFonts.poppins(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                  style:
+                                                      ElevatedButton.styleFrom(
+                                                    backgroundColor: Colors.red,
+                                                    foregroundColor:
+                                                        Colors.white,
+                                                    padding:
+                                                        EdgeInsets.symmetric(
+                                                            vertical: 12),
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              12),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        else
+                                          // Gönderen için: İptal Et
+                                          SizedBox(
+                                            width: double.infinity,
                                             child: ElevatedButton.icon(
                                               onPressed: () async {
                                                 try {
                                                   await _appointmentService
-                                                      .acceptAppointment(
+                                                      .cancelAppointment(
                                                           appointment.id);
                                                   await _loadAppointments();
                                                   if (mounted) {
@@ -598,73 +784,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                                                         .showSnackBar(
                                                       SnackBar(
                                                         content: Text(
-                                                            'Randevu kabul edildi'),
-                                                        backgroundColor:
-                                                            Colors.green,
-                                                        behavior:
-                                                            SnackBarBehavior
-                                                                .floating,
-                                                        shape:
-                                                            RoundedRectangleBorder(
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(12),
-                                                        ),
-                                                      ),
-                                                    );
-                                                  }
-                                                } catch (e) {
-                                                  if (mounted) {
-                                                    ScaffoldMessenger.of(
-                                                            context)
-                                                        .showSnackBar(
-                                                      SnackBar(
-                                                        content: Text(
-                                                            'Hata: ${e.toString()}'),
-                                                        backgroundColor:
-                                                            Colors.red,
-                                                      ),
-                                                    );
-                                                  }
-                                                }
-                                              },
-                                              icon: Icon(Icons.check_circle,
-                                                  size: 18),
-                                              label: Text(
-                                                'Kabul Et',
-                                                style: GoogleFonts.poppins(
-                                                  fontWeight: FontWeight.w600,
-                                                  fontSize: 13,
-                                                ),
-                                              ),
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor: Colors.green,
-                                                foregroundColor: Colors.white,
-                                                padding: EdgeInsets.symmetric(
-                                                    vertical: 12),
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: ElevatedButton.icon(
-                                              onPressed: () async {
-                                                try {
-                                                  await _appointmentService
-                                                      .rejectAppointment(
-                                                          appointment.id);
-                                                  await _loadAppointments();
-                                                  if (mounted) {
-                                                    ScaffoldMessenger.of(
-                                                            context)
-                                                        .showSnackBar(
-                                                      SnackBar(
-                                                        content: Text(
-                                                            'Randevu reddedildi'),
+                                                            'Randevu iptal edildi'),
                                                         backgroundColor:
                                                             Colors.orange,
                                                         behavior:
@@ -694,17 +814,16 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                                                   }
                                                 }
                                               },
-                                              icon:
-                                                  Icon(Icons.cancel, size: 18),
+                                              icon: Icon(Icons.close, size: 18),
                                               label: Text(
-                                                'Reddet',
+                                                'İptal Et',
                                                 style: GoogleFonts.poppins(
                                                   fontWeight: FontWeight.w600,
                                                   fontSize: 13,
                                                 ),
                                               ),
                                               style: ElevatedButton.styleFrom(
-                                                backgroundColor: Colors.red,
+                                                backgroundColor: Colors.orange,
                                                 foregroundColor: Colors.white,
                                                 padding: EdgeInsets.symmetric(
                                                     vertical: 12),
@@ -715,79 +834,16 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                                               ),
                                             ),
                                           ),
-                                        ],
-                                      )
-                                    else
-                                      // Gönderen için: İptal Et
-                                      SizedBox(
-                                        width: double.infinity,
-                                        child: ElevatedButton.icon(
-                                          onPressed: () async {
-                                            try {
-                                              await _appointmentService
-                                                  .cancelAppointment(
-                                                      appointment.id);
-                                              await _loadAppointments();
-                                              if (mounted) {
-                                                ScaffoldMessenger.of(context)
-                                                    .showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                        'Randevu iptal edildi'),
-                                                    backgroundColor:
-                                                        Colors.orange,
-                                                    behavior: SnackBarBehavior
-                                                        .floating,
-                                                    shape:
-                                                        RoundedRectangleBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              12),
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-                                            } catch (e) {
-                                              if (mounted) {
-                                                ScaffoldMessenger.of(context)
-                                                    .showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                        'Hata: ${e.toString()}'),
-                                                    backgroundColor: Colors.red,
-                                                  ),
-                                                );
-                                              }
-                                            }
-                                          },
-                                          icon: Icon(Icons.close, size: 18),
-                                          label: Text(
-                                            'İptal Et',
-                                            style: GoogleFonts.poppins(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.orange,
-                                            foregroundColor: Colors.white,
-                                            padding: EdgeInsets.symmetric(
-                                                vertical: 12),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+        ),
+      ),
     );
   }
 }

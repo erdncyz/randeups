@@ -19,8 +19,9 @@ class AuthService {
     clientId: kIsWeb
         ? '194399373985-mhptfmnk0vsilbfq4jetusg3jc5kqlgu.apps.googleusercontent.com' // Web client ID
         : null, // Mobile will use default configuration
-    serverClientId:
-        '194399373985-mhptfmnk0vsilbfq4jetusg3jc5kqlgu.apps.googleusercontent.com', // Required for Android
+    serverClientId: kIsWeb
+        ? null // Web doesn't support serverClientId
+        : '194399373985-mhptfmnk0vsilbfq4jetusg3jc5kqlgu.apps.googleusercontent.com', // Required for Android/iOS
     scopes: [
       'email',
       'profile',

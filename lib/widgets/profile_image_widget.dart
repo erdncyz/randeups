@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:convert';
+import 'dart:typed_data';
 
 /// Widget that displays profile images, supporting both URL and Base64 data URIs
 class ProfileImageWidget extends StatelessWidget {

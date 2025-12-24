@@ -3,9 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CLIENT_ID</key>
-	<string>194399373985-ociq4s3qo9lo19bnkbnifr1venfctsje.apps.googleusercontent.com</string>
+	<string>194399373985-14v6ssdmojqna2t3l7aq25eudhm6dvju.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.194399373985-ociq4s3qo9lo19bnkbnifr1venfctsje</string>
+	<string>com.googleusercontent.apps.194399373985-14v6ssdmojqna2t3l7aq25eudhm6dvju</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>194399373985-ep9okfrhvfm92a402a16ss04r2co2l3d.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
 	<string>AIzaSyBlk0mZ3W56vGXsTnQ-HqbMnx1nntemKnM</string>
 	<key>GCM_SENDER_ID</key>
@@ -19,17 +21,17 @@
 	<key>STORAGE_BUCKET</key>
 	<string>randevups-852ad.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
-	<false/>
+	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
-	<false/>
+	<false></false>
 	<key>IS_APPINVITE_ENABLED</key>
-	<true/>
+	<true></true>
 	<key>IS_GCM_ENABLED</key>
-	<true/>
+	<true></true>
 	<key>IS_SIGNIN_ENABLED</key>
-	<true/>
+	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:194399373985:ios:2adacdb960ac4328487ee0</string>
+	<string>1:194399373985:ios:48a80ebf0acd1eb4487ee0</string>
 	<key>DATABASE_URL</key>
 	<string>https://randevups-852ad-default-rtdb.firebaseio.com</string>
 </dict>

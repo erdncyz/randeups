@@ -29,14 +29,14 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.194399373985-ociq4s3qo9lo19bnkbnifr1venfctsje</string>
+				<string>com.googleusercontent.apps.194399373985-14v6ssdmojqna2t3l7aq25eudhm6dvju</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>GIDClientID</key>
-	<string>194399373985-ociq4s3qo9lo19bnkbnifr1venfctsje.apps.googleusercontent.com</string>
+	<string>194399373985-14v6ssdmojqna2t3l7aq25eudhm6dvju.apps.googleusercontent.com</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCalendarsUsageDescription</key>

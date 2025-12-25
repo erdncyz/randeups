@@ -67,3 +67,6 @@ app.*.map.json
 *.backup
 *.bak
 *.tmp
+
+# Local Netlify folder
+.netlify

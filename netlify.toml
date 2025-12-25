@@ -1,15 +1,14 @@
-# Netlify Build Configuration for Flutter Web
+# Netlify Configuration for Flutter Web
+# NOT: Flutter Netlify'da yüklü olmadığı için yerel build gereklidir
+# Build: flutter build web --release
+# Deploy: netlify deploy --prod --dir=build/web
+
 [build]
-  # Build komutu - Flutter web build
-  command = "flutter build web --release"
-  
-  # Build çıktı dizini
+  # Build çıktı dizini (yerel build sonrası)
   publish = "build/web"
   
-  # Environment variables
-  [build.environment]
-    # Flutter SDK versiyonu (Netlify'da Flutter yüklü değilse)
-    FLUTTER_VERSION = "stable"
+  # Build komutu yok - yerel makinede build yapılacak
+  # command = ""
 
 # Redirect rules - SPA (Single Page Application) için
 [[redirects]]

@@ -849,7 +849,20 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                               }
                             });
                           },
-                          activeThumbColor: theme.colorScheme.primary,
+                          activeColor: theme.colorScheme.primary,
+                          activeTrackColor:
+                              theme.colorScheme.primary.withValues(alpha: 0.3),
+                          inactiveThumbColor: theme.colorScheme.outline,
+                          inactiveTrackColor: theme.colorScheme.surfaceVariant,
+                          trackOutlineColor:
+                              WidgetStateProperty.resolveWith((states) {
+                            if (states.contains(WidgetState.selected)) {
+                              return theme.colorScheme.primary
+                                  .withValues(alpha: 0.5);
+                            }
+                            return theme.colorScheme.outline
+                                .withValues(alpha: 0.5);
+                          }),
                         ),
                       ],
                     ),

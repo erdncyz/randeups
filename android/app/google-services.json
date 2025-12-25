@@ -10,7 +10,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:194399373985:android:c3983f40a8aa60b1487ee0",
         "android_client_info": {
-          "package_name": "com.example.randeupps"
+          "package_name": "com.randeupps.app"
         }
       },
       "oauth_client": [
@@ -18,7 +18,7 @@
           "client_id": "194399373985-ep9okfrhvfm92a402a16ss04r2co2l3d.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.example.randeupps",
+            "package_name": "com.randeupps.app",
             "certificate_hash": "5d267aefb5e8b0744a18807b5f473b03ceb3bb85"
           }
         },

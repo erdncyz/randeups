@@ -14,6 +14,7 @@ import '../design_system/tokens/app_typography.dart';
 import '../design_system/tokens/app_spacing.dart';
 import '../design_system/tokens/app_shadows.dart';
 import '../design_system/tokens/app_animations.dart';
+import '../widgets/banner_ad_widget.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});

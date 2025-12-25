@@ -65,13 +65,9 @@ class ProfileImageWidget extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
-      placeholder: placeholder != null
-          ? (context, url) => placeholder!
-          : null,
-      errorWidget: errorWidget != null
-          ? (context, url, error) => errorWidget!
-          : null,
+      placeholder: placeholder != null ? (context, url) => placeholder! : null,
+      errorWidget:
+          errorWidget != null ? (context, url, error) => errorWidget! : null,
     );
   }
 }
-

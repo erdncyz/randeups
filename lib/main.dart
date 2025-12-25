@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'config/firebase_config.dart';
 import 'providers/theme_provider.dart';
 import 'providers/language_provider.dart';
+import 'services/ad_service.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/preference_setup_screen.dart';
 import 'screens/home_screen.dart';
@@ -63,6 +64,13 @@ void main() async {
     } catch (e) {
       print('Date formatting initialization error: $e');
       // Date formatting hatası olsa bile uygulamayı başlat
+    }
+
+    try {
+      await AdService.initialize();
+    } catch (e) {
+      print('AdMob initialization error: $e');
+      // AdMob hatası olsa bile uygulamayı başlat
     }
 
     runApp(const MyApp());
@@ -234,10 +242,12 @@ class _AppWithObserverState extends State<_AppWithObserver>
             routes: {
               '/onboarding': (context) => const PageWithFloatingSettings(
                     showFloatingSettings: false,
+                    showBannerAd: false,
                     child: OnboardingScreen(), // Don't show on onboarding
                   ),
               '/preferences': (context) => const PageWithFloatingSettings(
                     showFloatingSettings: false,
+                    showBannerAd: false,
                     child: PreferenceSetupScreen(),
                   ),
               '/home': (context) => const PageWithFloatingSettings(
@@ -245,10 +255,12 @@ class _AppWithObserverState extends State<_AppWithObserver>
                   ),
               '/login': (context) => const PageWithFloatingSettings(
                     showFloatingSettings: false,
+                    showBannerAd: false,
                     child: LoginScreen(),
                   ),
               '/register': (context) => const PageWithFloatingSettings(
                     showFloatingSettings: false,
+                    showBannerAd: false,
                     child: RegisterScreen(),
                   ),
               '/settings': (context) => const PageWithFloatingSettings(

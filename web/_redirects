@@ -1,0 +1,4 @@
+# Netlify Redirects for Flutter Web SPA
+# Her route için index.html'e yönlendir (SPA routing için gerekli)
+
+/*    /index.html   200

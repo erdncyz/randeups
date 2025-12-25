@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -43,6 +44,12 @@ void main() async {
   // Zone error handling for async errors
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+
+    // Sadece dikey (portrait) modu zorla - tüm platformlar için
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
 
     try {
       await FirebaseConfig.initializeFirebase();

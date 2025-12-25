@@ -1,0 +1,58 @@
+# Netlify Build Configuration for Flutter Web
+[build]
+  # Build komutu - Flutter web build
+  command = "flutter build web --release"
+  
+  # Build çıktı dizini
+  publish = "build/web"
+  
+  # Environment variables
+  [build.environment]
+    # Flutter SDK versiyonu (Netlify'da Flutter yüklü değilse)
+    FLUTTER_VERSION = "stable"
+
+# Redirect rules - SPA (Single Page Application) için
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Headers - Security ve Performance için
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # Security headers
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    X-XSS-Protection = "1; mode=block"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    
+    # Cache control
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    # Static assets için uzun cache
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Plugins
+[[plugins]]
+  package = "@netlify/plugin-lighthouse"
+  
+  # Lighthouse CI configuration
+  [plugins.inputs.thresholds]
+    performance = 0.8
+    accessibility = 0.9
+    best-practices = 0.9
+    seo = 0.9

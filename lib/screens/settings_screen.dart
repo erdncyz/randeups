@@ -544,6 +544,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   _buildSettingItem(
+                    icon: Icons.support_agent_rounded,
+                    title: 'Destek',
+                    subtitle: 'Bizimle iletişime geçin',
+                    onTap: () {
+                      Navigator.pushNamed(context, '/support');
+                    },
+                    colors: colors,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _buildSettingItem(
                     icon: Icons.info_rounded,
                     title: 'Hakkında',
                     subtitle: 'Uygulama bilgileri',

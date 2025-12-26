@@ -29,6 +29,7 @@ import 'screens/appointment_settings_screen.dart';
 import 'screens/followers_following_screen.dart';
 import 'screens/help_screen.dart';
 import 'screens/about_screen.dart';
+import 'screens/support_screen.dart';
 import 'services/auth_service.dart';
 import 'widgets/auth_wrapper.dart';
 import 'widgets/page_with_floating_settings.dart';
@@ -313,6 +314,10 @@ class _AppWithObserverState extends State<_AppWithObserver>
                   ),
               '/about': (context) => const PageWithFloatingSettings(
                     child: AboutScreen(),
+                    showFloatingSettings: false,
+                  ),
+              '/support': (context) => const PageWithFloatingSettings(
+                    child: SupportScreen(),
                     showFloatingSettings: false,
                   ),
             },

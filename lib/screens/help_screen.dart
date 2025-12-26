@@ -131,24 +131,32 @@ class HelpScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   Text(
-                    'Sorunuz yanıtlanmadı mı? Bizimle iletişime geçin:',
+                    'Sorunuz yanıtlanmadı mı? Destek ekibimizle iletişime geçin.',
                     style: AppTypography.bodyMedium.copyWith(
                       color: colors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  _buildContactItem(
-                    icon: Icons.email_rounded,
-                    title: 'E-posta',
-                    value: 'destek@randevuapp.com',
-                    colors: colors,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  _buildContactItem(
-                    icon: Icons.phone_rounded,
-                    title: 'Telefon',
-                    value: '+90 (555) 123 45 67',
-                    colors: colors,
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pushNamed(context, '/support');
+                      },
+                      icon: const Icon(Icons.support_agent_rounded),
+                      label: const Text('Destek Sayfasına Git'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: colors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.lg,
+                          horizontal: AppSpacing.xl,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -203,53 +211,6 @@ class HelpScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildContactItem({
-    required IconData icon,
-    required String title,
-    required String value,
-    required AppColors colors,
-  }) {
-    return Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: colors.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            icon,
-            size: 20,
-            color: colors.primary,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: AppTypography.labelMedium.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                value,
-                style: AppTypography.bodyMedium.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

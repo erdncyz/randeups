@@ -68,5 +68,8 @@ app.*.map.json
 *.bak
 *.tmp
 
+# macOS
+/macos/Flutter/ephemeral/
+
 # Local Netlify folder
 .netlify

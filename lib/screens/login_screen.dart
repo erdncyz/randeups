@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'dart:io';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import 'package:flutter/foundation.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart' as apple_si;
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/auth_service.dart';
@@ -721,18 +721,18 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                                     width: double.infinity,
                                   ),
                                   
-                                  if (Platform.isIOS) ...[
+                                  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) ...[
                                     const SizedBox(height: AppSpacing.md),
                                     SizedBox(
                                       height: 56,
                                       width: double.infinity,
-                                      child: SignInWithAppleButton(
+                                      child: apple_si.SignInWithAppleButton(
                                         onPressed: _appleLogin,
                                         text: 'Apple ile Giriş Yap',
                                         height: 56,
-                                        style: isDark ? SignInWithAppleButtonStyle.white : SignInWithAppleButtonStyle.black,
+                                        style: isDark ? apple_si.SignInWithAppleButtonStyle.white : apple_si.SignInWithAppleButtonStyle.black,
                                         borderRadius: const BorderRadius.all(Radius.circular(16)),
-                                        iconAlignment: IconAlignment.left,
+                                        iconAlignment: apple_si.IconAlignment.left,
                                       ),
                                     ),
                                   ],

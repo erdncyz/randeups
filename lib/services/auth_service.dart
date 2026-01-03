@@ -6,11 +6,13 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../models/user_model.dart';
 // import '../services/notification_service.dart'; // Circular dependency removed
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:io';
+// import 'dart:io'; // Removed to fix web build
+import 'package:cross_file/cross_file.dart'; // For XFile
 import 'dart:convert';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
+import 'dart:io' if (dart.library.html) 'dart:html' as io; // Conditional import for File access if really needed, but we try XFile
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -556,7 +558,7 @@ class AuthService {
   }
 
   // Compress image to fit within 1MB limit
-  Future<File> _compressImage(File file) async {
+  Future<XFile> _compressImage(XFile file) async {
     try {
       // Web platform doesn't support flutter_image_compress
       if (kIsWeb) {
@@ -581,12 +583,12 @@ class AuthService {
 
       // Start with quality 85 and reduce if needed
       int quality = 85;
-      File? compressedFile;
+      XFile? compressedFile;
       
       // Try compressing with decreasing quality until we get under the limit
       for (int attempt = 0; attempt < 5; attempt++) {
         final result = await FlutterImageCompress.compressAndGetFile(
-          file.absolute.path,
+          file.path,
           targetPath,
           quality: quality,
           minWidth: 1024, // Max width 1024px
@@ -598,7 +600,7 @@ class AuthService {
           throw Exception('Fotoğraf sıkıştırılamadı');
         }
 
-        compressedFile = File(result.path);
+        compressedFile = result;
         final compressedSize = await compressedFile.length();
 
         // If we're under the limit, we're done
@@ -611,7 +613,7 @@ class AuthService {
         if (quality < 30) {
           // If quality is too low, try reducing dimensions
           final smallerResult = await FlutterImageCompress.compressAndGetFile(
-            file.absolute.path,
+            file.path,
             targetPath,
             quality: 70,
             minWidth: 800,
@@ -619,7 +621,7 @@ class AuthService {
             format: CompressFormat.jpeg,
           );
           if (smallerResult != null) {
-            compressedFile = File(smallerResult.path);
+            compressedFile = smallerResult;
             final finalSize = await compressedFile.length();
             if (finalSize <= maxSize) {
               break;
@@ -627,7 +629,7 @@ class AuthService {
           }
           // Last resort: very small dimensions
           final tinyResult = await FlutterImageCompress.compressAndGetFile(
-            file.absolute.path,
+            file.path,
             targetPath,
             quality: 60,
             minWidth: 600,
@@ -635,7 +637,7 @@ class AuthService {
             format: CompressFormat.jpeg,
           );
           if (tinyResult != null) {
-            compressedFile = File(tinyResult.path);
+            compressedFile = tinyResult;
           }
           break;
         }
@@ -653,8 +655,10 @@ class AuthService {
     }
   }
 
+
+
   // Update profile photo using Base64 + Firestore (free alternative)
-  Future<void> updateProfilePhoto(File photoFile) async {
+  Future<void> updateProfilePhoto(XFile photoFile) async {
     try {
       final user = _auth.currentUser;
       if (user == null) {
@@ -697,14 +701,8 @@ class AuthService {
       }
 
       // Clean up temporary compressed file
-      try {
-        if (compressedFile.path != photoFile.path) {
-          await compressedFile.delete();
-        }
-      } catch (e) {
-        // Ignore cleanup errors
-        print('Temporary file cleanup error: $e');
-      }
+      // Note: Temporary file cleanup removed to support web build (dart:io/html conflict)
+
     } catch (e) {
       final errorMessage = e.toString();
       if (errorMessage.contains('çok büyük') || errorMessage.contains('sıkıştırma')) {

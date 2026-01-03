@@ -80,7 +80,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (image != null) {
       try {
         setState(() => _isSaving = true);
-        await _authService.updateProfilePhoto(File(image.path));
+        await _authService.updateProfilePhoto(image);
         await _loadUserProfile();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

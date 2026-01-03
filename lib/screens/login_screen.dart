@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/auth_service.dart';
@@ -34,6 +36,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
 
   bool _isEmailLoading = false;
   bool _isGoogleLoading = false;
+  bool _isAppleLoading = false;
 
   @override
   void initState() {
@@ -183,6 +186,39 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       if (mounted) {
         setState(() {
           _isGoogleLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _appleLogin() async {
+    setState(() {
+      _isAppleLoading = true;
+    });
+
+    try {
+      await _authService.signInWithApple();
+      
+      if (mounted) {
+        Navigator.pushReplacementNamed(context, '/dashboard');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAppleLoading = false;
         });
       }
     }
@@ -684,6 +720,22 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                                     icon: Icons.g_mobiledata,
                                     width: double.infinity,
                                   ),
+                                  
+                                  if (Platform.isIOS) ...[
+                                    const SizedBox(height: AppSpacing.md),
+                                    SizedBox(
+                                      height: 56,
+                                      width: double.infinity,
+                                      child: SignInWithAppleButton(
+                                        onPressed: _appleLogin,
+                                        text: 'Apple ile Giriş Yap',
+                                        height: 56,
+                                        style: isDark ? SignInWithAppleButtonStyle.white : SignInWithAppleButtonStyle.black,
+                                        borderRadius: const BorderRadius.all(Radius.circular(16)),
+                                        iconAlignment: IconAlignment.left,
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../models/user_model.dart';
 // import '../services/notification_service.dart'; // Circular dependency removed
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -222,6 +223,69 @@ class AuthService {
     }
   }
 
+  // Sign in with Apple
+  Future<UserCredential> signInWithApple() async {
+    try {
+      print('🔴 Starting Apple Sign-In...');
+      
+      final appleCredential = await SignInWithApple.getAppleIDCredential(
+        scopes: [
+          AppleIDAuthorizationScopes.email,
+          AppleIDAuthorizationScopes.fullName,
+        ],
+      );
+
+      final oauthProvider = OAuthProvider('apple.com');
+      final credential = oauthProvider.credential(
+        idToken: appleCredential.identityToken,
+        accessToken: appleCredential.authorizationCode,
+      );
+
+      // Sign in to Firebase with the credential
+      UserCredential result = await _auth.signInWithCredential(credential);
+
+      if (result.user != null) {
+        // Check if user exists in Firestore
+        DocumentSnapshot userDoc =
+            await _firestore.collection('users').doc(result.user!.uid).get();
+
+        if (!userDoc.exists) {
+          // Create new user document for Apple sign-in
+          // Apple only provides name on first sign in, so we should check result.user.displayName 
+          // or construct it from appleCredential if available (but Firebase might not populate it immediately)
+          
+          String displayName = result.user?.displayName ?? 'Apple Kullanıcısı';
+          if (displayName.isEmpty && appleCredential.givenName != null) {
+            displayName = '${appleCredential.givenName} ${appleCredential.familyName ?? ''}'.trim();
+          }
+
+          UserModel userModel = UserModel(
+            id: result.user!.uid,
+            email: result.user!.email ?? '',
+            displayName: displayName,
+            // photoURL: result.user!.photoURL, // Apple doesn't provide photo usually
+            createdAt: DateTime.now(),
+            lastSeen: DateTime.now(),
+            emailVerified: true, // Apple IDs are generally considered verified
+          );
+
+          await _firestore
+              .collection('users')
+              .doc(result.user!.uid)
+              .set(userModel.toMap());
+        } else {
+          // Update last seen for existing user
+          await _updateLastSeen(result.user!.uid);
+        }
+      }
+
+      return result;
+    } catch (e) {
+      print('❌ Apple Sign-In Error: $e');
+      throw Exception('Apple ile giriş başarısız: $e');
+    }
+  }
+
   // Send email verification
   Future<void> sendEmailVerification() async {
     try {
@@ -267,6 +331,30 @@ class AuthService {
       await _auth.signOut();
     } catch (e) {
       throw Exception('Çıkış başarısız: $e');
+    }
+  }
+
+  // Delete Account
+  Future<void> deleteAccount() async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) {
+        throw Exception('Kullanıcı bulunamadı');
+      }
+
+      // Delete user data from Firestore
+      // Note: Ideally, use Cloud Functions for recursive deletion usually.
+      // Here we delete the main user doc. Collections might remain orphaned if not handled backend-side.
+      await _firestore.collection('users').doc(user.uid).delete();
+
+      // Delete the user from Authentication
+      await user.delete();
+    } catch (e) {
+      print('Hesap silme hatası: $e');
+      if (e.toString().contains('requires-recent-login')) {
+        throw Exception('Hesabınızı silmek için lütfen çıkış yapıp tekrar giriş yapın.');
+      }
+      throw Exception('Hesap silinemedi: $e');
     }
   }
 

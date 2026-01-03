@@ -144,6 +144,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _deleteAccount() async {
+    final languageProvider = Provider.of<LanguageProvider>(context, listen: false);
+    
+    // Show confirmation dialog
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(languageProvider.getText('delete_account_title') ?? 'Hesabı Sil'),
+        content: Text(languageProvider.getText('delete_account_confirm') ?? 
+            'Hesabınızı silmek istediğinizden emin misiniz? Bu işlem geri alınamaz ve tüm verileriniz kalıcı olarak silinecektir.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(languageProvider.getText('cancel') ?? 'İptal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: Text(languageProvider.getText('delete') ?? 'Sil'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      await _authService.deleteAccount();
+      
+      if (mounted) {
+        // Navigate to login screen and clear stack
+        Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(languageProvider.getText('account_deleted') ?? 'Hesabınız başarıyla silindi.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
     super.dispose();
@@ -595,6 +657,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
               icon: Icons.logout_rounded,
               width: double.infinity,
+            ),
+
+            const SizedBox(height: AppSpacing.lg),
+
+            // Delete Account Button
+            TextButton(
+              onPressed: _isLoading ? null : _deleteAccount,
+              style: TextButton.styleFrom(
+                foregroundColor: colors.error,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                   Icon(Icons.delete_forever_rounded, size: 20, color: colors.error,),
+                   const SizedBox(width: 8),
+                   Text(
+                    languageProvider.getText('delete_account') ?? 'Hesabımı Sil',
+                    style: AppTypography.labelLarge.copyWith(
+                      color: colors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             const SizedBox(height: AppSpacing.xl),

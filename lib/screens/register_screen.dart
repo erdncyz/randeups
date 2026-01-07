@@ -37,6 +37,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   bool _isEmailLoading = false;
   bool _isGoogleLoading = false;
+  bool _isAppleLoading = false;
   bool _agreedToTerms = false;
 
   @override
@@ -181,6 +182,39 @@ class _RegisterScreenState extends State<RegisterScreen>
       if (mounted) {
         setState(() {
           _isGoogleLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _registerWithApple() async {
+    setState(() {
+      _isAppleLoading = true;
+    });
+
+    try {
+      await _authService.signInWithApple();
+
+      if (mounted) {
+        Navigator.pushReplacementNamed(context, '/dashboard');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAppleLoading = false;
         });
       }
     }
@@ -619,6 +653,19 @@ class _RegisterScreenState extends State<RegisterScreen>
                                     icon: Icons.g_mobiledata,
                                     width: double.infinity,
                                   ),
+
+                                  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) ...[
+                                    const SizedBox(height: AppSpacing.md),
+                                    SecondaryButton(
+                                      text: _isAppleLoading
+                                          ? languageProvider.getText('register_loading')
+                                          : 'Apple ile Kayıt Ol',
+                                      onPressed: _registerWithApple,
+                                      isLoading: _isAppleLoading,
+                                      icon: Icons.apple,
+                                      width: double.infinity,
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

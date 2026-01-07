@@ -215,6 +215,11 @@ class LanguageProvider extends ChangeNotifier {
     'onboarding_security_desc': 'Google ile giriş, e-posta doğrulama ve 5 günlük doğrulama süresi ile güvenli hesap yönetimi.',
     'continue_button': 'Devam Et',
     'skip': 'Atla',
+    'delete_account': 'Hesabımı Sil',
+    'delete_account_title': 'Hesabı Sil',
+    'delete_account_confirm': 'Hesabınızı silmek istediğinizden emin misiniz? Bu işlem geri alınamaz ve tüm verileriniz kalıcı olarak silinecektir.',
+    'account_deleted': 'Hesabınız başarıyla silindi.',
+    'delete': 'Sil',
   };
 
   static const Map<String, String> englishTranslations = {
@@ -314,5 +319,10 @@ class LanguageProvider extends ChangeNotifier {
     'onboarding_security_desc': 'Secure account management with Google sign-in, email verification and 5-day verification period.',
     'continue_button': 'Continue',
     'skip': 'Skip',
+    'delete_account': 'Delete Account',
+    'delete_account_title': 'Delete Account',
+    'delete_account_confirm': 'Are you sure you want to delete your account? This action cannot be undone and all your data will be permanently deleted.',
+    'account_deleted': 'Your account has been successfully deleted.',
+    'delete': 'Delete',
   };
 }

@@ -1211,4 +1211,117 @@ class AuthService {
       return [];
     }
   }
+
+  // Block user
+  Future<void> blockUser(String targetUserId) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw Exception('Kullanıcı girişi yapılmamış');
+    }
+
+    try {
+      // 1. Add to blocked users list
+      await _firestore.collection('users').doc(currentUser.uid).update({
+        'blockedUsers': FieldValue.arrayUnion([targetUserId])
+      });
+
+      // 2. Unfollow each other
+      
+      // Remove target from my followers (force unfollow)
+      await _firestore.collection('users').doc(currentUser.uid).update({
+        'followers': FieldValue.arrayRemove([targetUserId])
+      });
+      
+      // Remove me from target's following
+      await _firestore.collection('users').doc(targetUserId).update({
+        'following': FieldValue.arrayRemove([currentUser.uid])
+      });
+
+      // Remove target from my following
+      await _firestore.collection('users').doc(currentUser.uid).update({
+        'following': FieldValue.arrayRemove([targetUserId])
+      });
+      
+      // Remove me from target's followers
+      await _firestore.collection('users').doc(targetUserId).update({
+        'followers': FieldValue.arrayRemove([currentUser.uid])
+      });
+
+      // 3. Cancel any pending requests
+      
+      // Remove request from target if they sent one
+      await _firestore.collection('users').doc(currentUser.uid).update({
+        'followRequests': FieldValue.arrayRemove([targetUserId])
+      });
+      
+      await _firestore.collection('users').doc(targetUserId).update({
+        'sentFollowRequests': FieldValue.arrayRemove([currentUser.uid])
+      });
+      
+      // Remove request from me if I sent one
+      await _firestore.collection('users').doc(currentUser.uid).update({
+        'sentFollowRequests': FieldValue.arrayRemove([targetUserId])
+      });
+      
+      await _firestore.collection('users').doc(targetUserId).update({
+        'followRequests': FieldValue.arrayRemove([currentUser.uid])
+      });
+
+    } catch (e) {
+      throw Exception('Kullanıcı engellenemedi: $e');
+    }
+  }
+
+  // Unblock user
+  Future<void> unblockUser(String targetUserId) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw Exception('Kullanıcı girişi yapılmamış');
+    }
+
+    try {
+      await _firestore.collection('users').doc(currentUser.uid).update({
+        'blockedUsers': FieldValue.arrayRemove([targetUserId])
+      });
+    } catch (e) {
+      throw Exception('Engel kaldırılamadı: $e');
+    }
+  }
+  
+  // Check if user is blocked
+  Future<bool> isUserBlocked(String targetUserId) async {
+     try {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) return false;
+
+      final doc = await _firestore.collection('users').doc(currentUser.uid).get();
+      if (!doc.exists) return false;
+      
+      final blockedUsers = List<String>.from(doc.data()?['blockedUsers'] ?? []);
+      return blockedUsers.contains(targetUserId);
+    } catch (e) {
+      return false;
+    } 
+  }
+
+  // Report user
+  Future<void> reportUser(String reportedUserId, String reason, String description) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw Exception('Kullanıcı girişi yapılmamış');
+    }
+
+    try {
+      await _firestore.collection('reports').add({
+        'reporterId': currentUser.uid,
+        'reportedUserId': reportedUserId,
+        'reason': reason,
+        'description': description,
+        'status': 'pending', // pending, reviewed, resolved
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      throw Exception('Şikayet gönderilemedi: $e');
+    }
+  }
 }

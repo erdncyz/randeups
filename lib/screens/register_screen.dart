@@ -37,6 +37,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   bool _isEmailLoading = false;
   bool _isGoogleLoading = false;
+  bool _agreedToTerms = false;
 
   @override
   void initState() {
@@ -104,6 +105,16 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
+    
+    if (!_agreedToTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Lütfen Kullanım Koşulları ve Gizlilik Politikasını kabul edin.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
 
     setState(() {
       _isEmailLoading = true;
@@ -514,6 +525,48 @@ class _RegisterScreenState extends State<RegisterScreen>
                                       color: colors.textTertiary,
                                       size: 20,
                                     ),
+                                  ),
+                                  
+                                  const SizedBox(height: AppSpacing.lg),
+                                  
+                                  // Terms and Conditions Checkbox
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      SizedBox(
+                                        height: 24,
+                                        width: 24,
+                                        child: Checkbox(
+                                          value: _agreedToTerms,
+                                          onChanged: (value) {
+                                            setState(() {
+                                              _agreedToTerms = value ?? false;
+                                            });
+                                          },
+                                          activeColor: colors.primary,
+                                          checkColor: Colors.white,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () {
+                                            setState(() {
+                                              _agreedToTerms = !_agreedToTerms;
+                                            });
+                                          },
+                                          child: Text(
+                                            'Kullanım Koşullarını ve Gizlilik Politikasını kabul ediyorum. Ayrıca, uygunsuz ve hakaret içeren içeriklere tolerans gösterilmeyeceğini anlıyorum.',
+                                            style: AppTypography.bodySmall.copyWith(
+                                              color: colors.textSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   
                                   const SizedBox(height: AppSpacing.xxl),

@@ -28,6 +28,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   bool _isLoading = true;
   String _searchQuery = '';
   List<String> _followingUsers = [];
+  List<String> _blockedUsers = [];
 
   @override
   void initState() {
@@ -73,6 +74,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         setState(() {
           _users = users;
           _followingUsers = currentUser.following;
+          _blockedUsers = currentUser.blockedUsers;
           _isLoading = false;
         });
         _animationController.forward();
@@ -127,7 +129,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     // Filter out current user
     final currentUserId = _authService.currentUser?.uid;
     var filteredList =
-        _users.where((user) => user.id != currentUserId).toList();
+        _users.where((user) => user.id != currentUserId && !_blockedUsers.contains(user.id)).toList();
 
     // Apply search filter if query is not empty
     if (_searchQuery.isNotEmpty) {

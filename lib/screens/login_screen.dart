@@ -723,17 +723,14 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                                   
                                   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) ...[
                                     const SizedBox(height: AppSpacing.md),
-                                    SizedBox(
-                                      height: 56,
+                                    SecondaryButton(
+                                      text: _isAppleLoading
+                                          ? languageProvider.getText('login_loading')
+                                          : 'Apple ile Giriş Yap',
+                                      onPressed: _appleLogin,
+                                      isLoading: _isAppleLoading,
+                                      icon: Icons.apple,
                                       width: double.infinity,
-                                      child: apple_si.SignInWithAppleButton(
-                                        onPressed: _appleLogin,
-                                        text: 'Apple ile Giriş Yap',
-                                        height: 56,
-                                        style: isDark ? apple_si.SignInWithAppleButtonStyle.white : apple_si.SignInWithAppleButtonStyle.black,
-                                        borderRadius: const BorderRadius.all(Radius.circular(16)),
-                                        iconAlignment: apple_si.IconAlignment.left,
-                                      ),
                                     ),
                                   ],
                                 ],

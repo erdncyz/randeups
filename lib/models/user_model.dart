@@ -12,6 +12,7 @@ class UserModel {
   final List<String> following;
   final List<String> followRequests; // Takip istekleri
   final List<String> sentFollowRequests; // Gönderilen takip istekleri
+  final List<String> blockedUsers; // Engellenen kullanıcılar
   final Map<String, dynamic> privacySettings;
   final Map<String, dynamic> appointmentSettings; // Randevu ayarları
   final DateTime createdAt;
@@ -33,6 +34,7 @@ class UserModel {
     this.following = const [],
     this.followRequests = const [], // Takip istekleri
     this.sentFollowRequests = const [], // Gönderilen takip istekleri
+    this.blockedUsers = const [], // Engellenen kullanıcılar
     this.privacySettings = const {},
     this.appointmentSettings = const {
       'isPrivateProfile': false, // Profil gizli mi?
@@ -69,6 +71,7 @@ class UserModel {
       following: List<String>.from(map['following'] ?? []),
       followRequests: List<String>.from(map['followRequests'] ?? []),
       sentFollowRequests: List<String>.from(map['sentFollowRequests'] ?? []),
+      blockedUsers: List<String>.from(map['blockedUsers'] ?? []),
       privacySettings: Map<String, dynamic>.from(map['privacySettings'] ?? {}),
       appointmentSettings:
           Map<String, dynamic>.from(map['appointmentSettings'] ??
@@ -106,6 +109,7 @@ class UserModel {
       'following': following,
       'followRequests': followRequests,
       'sentFollowRequests': sentFollowRequests,
+      'blockedUsers': blockedUsers,
       'privacySettings': privacySettings,
       'appointmentSettings': appointmentSettings,
       'createdAt': Timestamp.fromDate(createdAt),
@@ -129,6 +133,7 @@ class UserModel {
     List<String>? following,
     List<String>? followRequests,
     List<String>? sentFollowRequests,
+    List<String>? blockedUsers,
     Map<String, dynamic>? privacySettings,
     Map<String, dynamic>? appointmentSettings,
     DateTime? createdAt,
@@ -150,6 +155,7 @@ class UserModel {
       following: following ?? this.following,
       followRequests: followRequests ?? this.followRequests,
       sentFollowRequests: sentFollowRequests ?? this.sentFollowRequests,
+      blockedUsers: blockedUsers ?? this.blockedUsers,
       privacySettings: privacySettings ?? this.privacySettings,
       appointmentSettings: appointmentSettings ?? this.appointmentSettings,
       createdAt: createdAt ?? this.createdAt,

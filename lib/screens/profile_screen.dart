@@ -645,6 +645,160 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Future<void> _showBlockConfirmationDialog() async {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colors = AppColors(isDark: isDark);
+
+    return showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Kullanıcıyı Engelle', style: TextStyle(color: colors.textPrimary)),
+        content: Text(
+          'Bu kullanıcıyı engellemek istediğinize emin misiniz? Engellenen kullanıcılar sizinle iletişime geçemez ve içeriklerinizi göremez.',
+          style: TextStyle(color: colors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('İptal', style: TextStyle(color: colors.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              if (_user != null) {
+                try {
+                  await _authService.blockUser(_user!.id);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Kullanıcı engellendi')),
+                    );
+                    Navigator.pop(context); // Go back to previous screen
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Hata: $e')),
+                    );
+                  }
+                }
+              }
+            },
+            child: Text('Engelle', style: TextStyle(color: colors.error)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showReportDialog() async {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colors = AppColors(isDark: isDark);
+    final reasonController = TextEditingController();
+    String selectedReason = 'spam';
+
+    final reasons = {
+      'spam': 'Spam veya Dolandırıcılık',
+      'abusive': 'Taciz veya Zorbalık',
+      'inappropriate': 'Uygunsuz İçerik',
+      'other': 'Diğer',
+    };
+
+    return showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          backgroundColor: colors.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text('Kullanıcıyı Şikayet Et', style: TextStyle(color: colors.textPrimary)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: selectedReason,
+                  dropdownColor: colors.surfaceVariant,
+                  decoration: InputDecoration(
+                    labelText: 'Şikayet Nedeni',
+                    labelStyle: TextStyle(color: colors.textSecondary),
+                    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: colors.border)),
+                  ),
+                  items: reasons.entries.map((e) {
+                    return DropdownMenuItem(
+                      value: e.key,
+                      child: Text(e.value, style: TextStyle(color: colors.textPrimary)),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    setState(() => selectedReason = value!);
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: reasonController,
+                  decoration: InputDecoration(
+                    hintText: 'Açıklama (İsteğe bağlı)',
+                    hintStyle: TextStyle(color: colors.textTertiary),
+                    filled: true,
+                    fillColor: colors.surfaceVariant,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  maxLines: 3,
+                  style: TextStyle(color: colors.textPrimary),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('İptal', style: TextStyle(color: colors.textSecondary)),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                if (_user != null) {
+                  try {
+                    await _authService.reportUser(
+                      _user!.id,
+                      selectedReason,
+                      reasonController.text,
+                    );
+                    if (mounted) {
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Şikayetiniz alındı. Teşekkür ederiz.'),
+                          backgroundColor: colors.success,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Hata: $e')),
+                      );
+                    }
+                  }
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: Text('Gönder'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -704,6 +858,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
             IconButton(
               icon: Icon(Icons.menu, color: colors.textPrimary),
               onPressed: () => Navigator.pushNamed(context, '/settings'),
+            )
+          else
+            PopupMenuButton<String>(
+              icon: Icon(Icons.more_vert, color: colors.textPrimary),
+              onSelected: (value) {
+                if (value == 'block') {
+                  _showBlockConfirmationDialog();
+                } else if (value == 'report') {
+                  _showReportDialog();
+                }
+              },
+              itemBuilder: (BuildContext context) => [
+                PopupMenuItem<String>(
+                  value: 'report',
+                  child: Row(
+                    children: [
+                      Icon(Icons.flag_outlined, color: colors.error),
+                      const SizedBox(width: 8),
+                      Text('Şikayet Et', style: TextStyle(color: colors.textPrimary)),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'block',
+                  child: Row(
+                    children: [
+                      Icon(Icons.block, color: colors.textSecondary),
+                      const SizedBox(width: 8),
+                      Text('Engelle', style: TextStyle(color: colors.textPrimary)),
+                    ],
+                  ),
+                ),
+              ],
+              color: colors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
         ],
       ),

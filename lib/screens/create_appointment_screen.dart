@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:convert';
 import '../models/user_model.dart';
 import '../models/appointment_model.dart';
 import '../services/auth_service.dart';
@@ -35,6 +36,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
   UserModel? _selectedUser;
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
+  TimeOfDay _selectedEndTime = TimeOfDay.now().replacing(hour: TimeOfDay.now().hour + 1);
   bool _isLoading = true;
   bool _isCreating = false;
   bool _isReminderSet = false;
@@ -43,6 +45,9 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
   @override
   void initState() {
     super.initState();
+    final now = TimeOfDay.now();
+    _selectedTime = TimeOfDay(hour: now.hour + 1, minute: 0); // Default next hour start
+    _selectedEndTime = TimeOfDay(hour: now.hour + 2, minute: 0); // Default 1 hour duration
     _loadUsers();
   }
 
@@ -68,6 +73,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
           _selectedUser = users.firstWhere(
             (user) => user.id == widget.receiverId,
           );
+          _fetchBusySlots();
         } catch (e) {
           // If receiverId not found in following users, don't set selected user
           _selectedUser = null;
@@ -91,6 +97,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
       setState(() {
         _selectedDate = picked;
       });
+      _fetchBusySlots();
     }
   }
 
@@ -102,9 +109,36 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
     if (picked != null && picked != _selectedTime) {
       setState(() {
         _selectedTime = picked;
+        // Auto-adjust end time to be 1 hour later if it becomes invalid
+        if ((_selectedEndTime.hour * 60 + _selectedEndTime.minute) <= (picked.hour * 60 + picked.minute)) {
+           _selectedEndTime = TimeOfDay(hour: picked.hour + 1, minute: picked.minute);
+        }
       });
     }
   }
+
+  Future<void> _selectEndTime() async {
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedEndTime,
+    );
+    if (picked != null && picked != _selectedEndTime) {
+      if ((picked.hour * 60 + picked.minute) <= (_selectedTime.hour * 60 + _selectedTime.minute)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Bitiş saati başlangıç saatinden sonra olmalıdır.'),
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+          return;
+      }
+      setState(() {
+        _selectedEndTime = picked;
+      });
+    }
+  }
+
 
   Future<void> _selectReminderTime() async {
     final DateTime? picked = await showDatePicker(
@@ -153,6 +187,20 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
       return;
     }
 
+    // Validate time range
+    final startTotalMinutes = _selectedTime.hour * 60 + _selectedTime.minute;
+    final endTotalMinutes = _selectedEndTime.hour * 60 + _selectedEndTime.minute;
+    
+    if (endTotalMinutes <= startTotalMinutes) {
+       ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Bitiş saati başlangıç saatinden sonra olmalıdır'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _isCreating = true;
     });
@@ -165,6 +213,8 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
         _selectedTime.hour,
         _selectedTime.minute,
       );
+      
+      final durationInMinutes = endTotalMinutes - startTotalMinutes;
 
       // Check if appointment is in the past
       if (dateTime.isBefore(DateTime.now())) {
@@ -218,22 +268,22 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
       }
 
       // Check if selected time is within receiver's available hours
-      final selectedHour = _selectedTime.hour;
-      final selectedMinute = _selectedTime.minute;
-      final selectedTimeInMinutes = selectedHour * 60 + selectedMinute;
-
+      // Convert everything to minutes for comparison
       final availableStart = _selectedUser!.availableHours['start'] as String;
       final availableEnd = _selectedUser!.availableHours['end'] as String;
 
       final startParts = availableStart.split(':');
-      final startMinutes =
+      final availableStartMinutes =
           int.parse(startParts[0]) * 60 + int.parse(startParts[1]);
 
       final endParts = availableEnd.split(':');
-      final endMinutes = int.parse(endParts[0]) * 60 + int.parse(endParts[1]);
+      final availableEndMinutes = int.parse(endParts[0]) * 60 + int.parse(endParts[1]);
 
-      if (selectedTimeInMinutes < startMinutes ||
-          selectedTimeInMinutes > endMinutes) {
+      // Check if the appointment interval is within available hours
+      // startTotalMinutes must be >= availableStartMinutes
+      // endTotalMinutes must be <= availableEndMinutes
+      if (startTotalMinutes < availableStartMinutes ||
+          endTotalMinutes > availableEndMinutes) {
         if (mounted) {
           setState(() {
             _isCreating = false;
@@ -265,11 +315,18 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
           return isUserInvolved && isActiveStatus;
         }).toList();
 
+        final newStart = dateTime;
+        final newEnd = newStart.add(Duration(minutes: durationInMinutes));
+
         for (var appointment in userAppointments) {
-          final diff =
-              appointment.dateTime.difference(dateTime).inMinutes.abs();
-          if (diff < 30) {
-            if (mounted) {
+          // Assume 60 minutes if duration is missing (legacy)
+          final duration = appointment.durationMinutes ?? 60;
+          final apptStart = appointment.dateTime;
+          final apptEnd = apptStart.add(Duration(minutes: duration));
+          
+          // Check for overlap
+          if (newStart.isBefore(apptEnd) && newEnd.isAfter(apptStart)) {
+             if (mounted) {
               setState(() {
                 _isCreating = false;
               });
@@ -293,6 +350,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
             : _messageController.text.trim(),
         isReminderSet: _isReminderSet,
         reminderTime: _reminderTime,
+        durationMinutes: durationInMinutes,
       );
 
       if (mounted) {
@@ -452,6 +510,155 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
     );
   }
 
+  List<DateTime> _busySlots = [];
+  bool _isLoadingSlots = false;
+
+  Future<void> _fetchBusySlots() async {
+    if (_selectedUser == null) return;
+
+    setState(() {
+      _isLoadingSlots = true;
+      _busySlots = [];
+    });
+
+    try {
+      final allAppointments = await _appointmentService.getAllAppointments();
+      final userAppointments = allAppointments.where((appointment) {
+        final isUserInvolved = appointment.senderId == _selectedUser!.id ||
+            appointment.receiverId == _selectedUser!.id;
+        final isActiveStatus =
+            appointment.status == AppointmentStatus.pending ||
+                appointment.status == AppointmentStatus.accepted;
+        
+        // Check if same day
+        final isSameDay = 
+            appointment.dateTime.year == _selectedDate.year &&
+            appointment.dateTime.month == _selectedDate.month &&
+            appointment.dateTime.day == _selectedDate.day;
+
+        return isUserInvolved && isActiveStatus && isSameDay;
+      }).toList();
+
+      setState(() {
+        _busySlots = userAppointments.map((e) => e.dateTime).toList();
+        _busySlots.sort(); // Sort by time
+        _isLoadingSlots = false;
+      });
+    } catch (e) {
+      print('Error fetching slots: $e');
+      setState(() {
+        _isLoadingSlots = false;
+      });
+    }
+  }
+
+  Widget _buildAvailabilityInfo(TextTheme textTheme) {
+    if (_selectedUser == null) return const SizedBox.shrink();
+
+    final availableDays = _selectedUser!.availableDays;
+    final availableHours = _selectedUser!.availableHours;
+    final start = availableHours['start'] ?? '09:00';
+    final end = availableHours['end'] ?? '18:00';
+    
+    final dayNames = [
+      '', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'
+    ];
+    final selectedDayName = dayNames[_selectedDate.weekday];
+    final isDayAvailable = availableDays.contains(_selectedDate.weekday);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // General Availability
+        Text(
+          '📅 Çalışma Günleri: ${availableDays.map((d) => dayNames[d].substring(0, 3)).join(', ')}',
+          style: textTheme.bodySmall,
+        ),
+        Text(
+          '⏰ Saatler: $start - $end',
+          style: textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        Divider(height: 16, color: Theme.of(context).dividerColor.withValues(alpha: 0.1)),
+        
+        // Specific Day Status
+        Row(
+          children: [
+            Text(
+              '$selectedDayName Günü:',
+              style: textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: isDayAvailable 
+                    ? Colors.green.withValues(alpha: 0.1) 
+                    : Colors.red.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                isDayAvailable ? 'Müsait' : 'Çalışmıyor',
+                style: textTheme.bodySmall?.copyWith(
+                  color: isDayAvailable ? Colors.green : Colors.red,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        
+        if (isDayAvailable) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Dolu Saatler:',
+            style: textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          _isLoadingSlots 
+              ? const SizedBox(
+                  height: 20, 
+                  width: 20, 
+                  child: CircularProgressIndicator(strokeWidth: 2)
+                )
+              : _busySlots.isEmpty 
+                  ? Text(
+                      'Bu gün henüz randevusu yok.',
+                      style: textTheme.bodySmall?.copyWith(color: Colors.grey),
+                    )
+                  : Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: _busySlots.map((date) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.red.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.access_time, size: 12, color: Colors.red),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+        ]
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -511,6 +718,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                           setState(() {
                             _selectedUser = user;
                           });
+                          _fetchBusySlots();
                         },
                         child: Container(
                           width: 90,
@@ -584,21 +792,40 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                                 child: ClipOval(
                                   child: user.photoURL != null &&
                                           user.photoURL!.isNotEmpty
-                                      ? CachedNetworkImage(
-                                          imageUrl: user.photoURL!,
-                                          fit: BoxFit.cover,
-                                          placeholder: (context, url) => Icon(
-                                            Icons.person,
-                                            size: 24,
-                                            color: theme.colorScheme.onPrimary,
-                                          ),
-                                          errorWidget: (context, url, error) =>
-                                              Icon(
-                                            Icons.person,
-                                            size: 24,
-                                            color: theme.colorScheme.onPrimary,
-                                          ),
-                                        )
+                                      ? (user.photoURL!
+                                              .startsWith('data:image')
+                                          ? Image.memory(
+                                              base64Decode(user.photoURL!
+                                                  .split(',')
+                                                  .last),
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (context, error,
+                                                      stackTrace) =>
+                                                  Icon(
+                                                Icons.person,
+                                                size: 24,
+                                                color:
+                                                    theme.colorScheme.onPrimary,
+                                              ),
+                                            )
+                                          : CachedNetworkImage(
+                                              imageUrl: user.photoURL!,
+                                              fit: BoxFit.cover,
+                                              placeholder: (context, url) =>
+                                                  Icon(
+                                                Icons.person,
+                                                size: 24,
+                                                color:
+                                                    theme.colorScheme.onPrimary,
+                                              ),
+                                              errorWidget:
+                                                  (context, url, error) => Icon(
+                                                Icons.person,
+                                                size: 24,
+                                                color:
+                                                    theme.colorScheme.onPrimary,
+                                              ),
+                                            ))
                                       : Icon(
                                           Icons.person,
                                           size: 24,
@@ -675,6 +902,55 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
               const SizedBox(height: AppSpacing.lg),
 
               // Date and Time Selection
+              // Date Selection
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Tarih',
+                    style: textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  GestureDetector(
+                    onTap: _selectDate,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.lg,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: theme.colorScheme.outline
+                              .withValues(alpha: 0.2),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.calendar_today,
+                            color: theme.colorScheme.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Text(
+                            '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
+                            style: textTheme.bodyLarge,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: AppSpacing.md),
+
+              // Time Selection (Start & End)
               Row(
                 children: [
                   Expanded(
@@ -682,53 +958,7 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Tarih',
-                          style: textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        GestureDetector(
-                          onTap: _selectDate,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.lg,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surface,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: theme.colorScheme.outline
-                                    .withValues(alpha: 0.2),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.calendar_today,
-                                  color: theme.colorScheme.primary,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
-                                  style: textTheme.bodyLarge,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Saat',
+                          'Başlangıç',
                           style: textTheme.labelLarge,
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -768,8 +998,92 @@ class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bitiş',
+                          style: textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        GestureDetector(
+                          onTap: _selectEndTime,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.lg,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: theme.colorScheme.outline
+                                    .withValues(alpha: 0.2),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.update,
+                                  color: theme.colorScheme.primary,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Text(
+                                  _selectedEndTime.format(context),
+                                  style: textTheme.bodyLarge,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
+
+              if (_selectedUser != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: theme.colorScheme.outline.withOpacity(0.1),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Text(
+                            '${_selectedUser!.displayName} Müsaitlik Durumu',
+                            style: textTheme.labelLarge?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _buildAvailabilityInfo(textTheme),
+                    ],
+                  ),
+                ),
+              ],
 
               const SizedBox(height: AppSpacing.lg),
 

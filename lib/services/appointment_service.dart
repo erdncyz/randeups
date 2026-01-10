@@ -21,6 +21,7 @@ class AppointmentService {
     String? message,
     bool isReminderSet = false,
     DateTime? reminderTime,
+    int? durationMinutes,
   }) async {
     try {
       final currentUser = await _getCurrentUserId();
@@ -53,6 +54,7 @@ class AppointmentService {
         message: message,
         isReminderSet: isReminderSet,
         reminderTime: reminderTime,
+        durationMinutes: durationMinutes,
         createdAt: DateTime.now(),
         // Set status based on auto-accept setting and conflict check
         status: willAutoAccept
@@ -543,7 +545,8 @@ class AppointmentService {
   }
 
   // Get all user's appointments (sent + received)
-  Future<List<AppointmentModel>> getAllAppointments() async {
+  Future<List<AppointmentModel>> getAllAppointments(
+      {bool includeDeleted = false}) async {
     try {
       final currentUser = await _getCurrentUserId();
       if (currentUser == null) {
@@ -574,16 +577,19 @@ class AppointmentService {
       allAppointments.addAll(receivedQuerySnapshot.docs
           .map((doc) => AppointmentModel.fromMap(doc.data())));
 
-      // Filter out appointments deleted by current user
-      final filteredAppointments = allAppointments
-          .where((appointment) => !appointment.deletedBy.contains(currentUser))
-          .toList();
+      // Filter based on includeDeleted flag
+      final filteredAppointments = includeDeleted
+          ? allAppointments
+          : allAppointments
+              .where(
+                  (appointment) => !appointment.deletedBy.contains(currentUser))
+              .toList();
 
       // Sort by createdAt descending in memory
       filteredAppointments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
       print(
-          '📊 Toplam randevu: ${filteredAppointments.length} adet (${allAppointments.length - filteredAppointments.length} silindi)');
+          '📊 Toplam randevu: ${filteredAppointments.length} adet (${allAppointments.length - filteredAppointments.length} silindi/gizlendi)');
 
       return filteredAppointments;
     } catch (e) {

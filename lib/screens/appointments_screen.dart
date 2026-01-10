@@ -27,7 +27,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _loadAppointments();
   }
 
@@ -47,7 +47,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
       final currentUser = _authService.currentUser;
       if (currentUser != null) {
         print('📅 Randevular yükleniyor...');
-        final appointments = await _appointmentService.getAllAppointments();
+        final appointments = await _appointmentService.getAllAppointments(includeDeleted: true);
         print('✅ ${appointments.length} randevu yüklendi');
 
         setState(() {
@@ -77,19 +77,26 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
     return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 
-  List<AppointmentModel> get _allAppointments => _appointments;
+  List<AppointmentModel> get _visibleAppointments {
+    final currentUserId = _authService.currentUser?.uid;
+    return _appointments.where((apt) => !apt.deletedBy.contains(currentUserId)).toList();
+  }
+
+  List<AppointmentModel> get _allAppointments => _visibleAppointments;
 
   List<AppointmentModel> get _sentAppointments {
     final currentUserId = _authService.currentUser?.uid;
-    return _appointments.where((apt) => apt.senderId == currentUserId).toList();
+    return _visibleAppointments.where((apt) => apt.senderId == currentUserId).toList();
   }
 
   List<AppointmentModel> get _receivedAppointments {
     final currentUserId = _authService.currentUser?.uid;
-    return _appointments
+    return _visibleAppointments
         .where((apt) => apt.receiverId == currentUserId)
         .toList();
   }
+  
+  List<AppointmentModel> get _historyAppointments => _appointments;
 
   List<AppointmentModel> get _currentAppointments {
     switch (_tabController.index) {
@@ -99,6 +106,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
         return _sentAppointments;
       case 2:
         return _receivedAppointments;
+      case 3:
+        return _historyAppointments;
       default:
         return _allAppointments;
     }
@@ -154,6 +163,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
               labelColor: const Color(0xFF667eea),
               unselectedLabelColor: isDark ? Colors.white60 : Colors.black45,
               indicatorColor: const Color(0xFF667eea),
+              isScrollable: true,
               labelStyle: GoogleFonts.poppins(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -166,6 +176,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                 Tab(text: 'Tümü'),
                 Tab(text: 'Gönderilen'),
                 Tab(text: 'Alınan'),
+                Tab(text: 'Geçmiş'),
               ],
             ),
           ),
@@ -248,7 +259,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                                     ? 'Henüz randevunuz yok'
                                     : _tabController.index == 1
                                         ? 'Gönderilen randevu yok'
-                                        : 'Alınan randevu yok',
+                                        : _tabController.index == 2
+                                            ? 'Alınan randevu yok'
+                                            : 'Geçmiş kayıt bulunamadı',
                                 style: GoogleFonts.poppins(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w600,
@@ -288,9 +301,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                                   AppointmentStatus.rejected;
                               final isCancelled = appointment.status ==
                                   AppointmentStatus.cancelled;
+                              final isCompleted = appointment.status ==
+                                  AppointmentStatus.completed;
+                              final isDeleted = appointment.deletedBy.contains(currentUserId);
 
-                              // Sadece pending olmayan randevular silinebilir
-                              final canDelete = !isPending;
+                              // Sadece pending olmayan ve zaten silinmemiş randevular silinebilir
+                              final canDelete = !isPending && !isDeleted;
 
                               return Dismissible(
                                 key: Key(appointment.id),
@@ -509,38 +525,46 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                                               vertical: 6,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: isPending
-                                                  ? Colors.orange
-                                                      .withOpacity(0.2)
-                                                  : isAccepted
-                                                      ? Colors.green
-                                                          .withOpacity(0.2)
-                                                      : isCancelled
-                                                          ? Colors.grey
-                                                              .withOpacity(0.2)
-                                                          : Colors.red
-                                                              .withOpacity(0.2),
+                                              color: isDeleted 
+                                                  ? Colors.grey.withOpacity(0.4) 
+                                                  : isPending
+                                                    ? Colors.orange.withOpacity(0.2)
+                                                    : isAccepted
+                                                        ? Colors.green.withOpacity(0.2)
+                                                        : isCompleted
+                                                            ? Colors.blue.withOpacity(0.2)
+                                                            : isCancelled
+                                                                ? Colors.grey.withOpacity(0.2)
+                                                                : Colors.red.withOpacity(0.2),
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                             ),
                                             child: Text(
-                                              isPending
+                                              isDeleted
+                                                ? 'Silindi'
+                                                : isPending
                                                   ? 'Bekliyor'
                                                   : isAccepted
                                                       ? 'Kabul Edildi'
-                                                      : isCancelled
-                                                          ? 'İptal Edildi'
-                                                          : 'Reddedildi',
+                                                      : isCompleted
+                                                          ? 'Tamamlandı'
+                                                          : isCancelled
+                                                              ? 'İptal Edildi'
+                                                              : 'Reddedildi',
                                               style: GoogleFonts.poppins(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
-                                                color: isPending
+                                                color: isDeleted
+                                                  ? Colors.grey
+                                                  : isPending
                                                     ? Colors.orange
                                                     : isAccepted
                                                         ? Colors.green
-                                                        : isCancelled
-                                                            ? Colors.grey
-                                                            : Colors.red,
+                                                        : isCompleted
+                                                            ? Colors.blue
+                                                            : isCancelled
+                                                                ? Colors.grey
+                                                                : Colors.red,
                                               ),
                                             ),
                                           ),
@@ -834,6 +858,70 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                                               ),
                                             ),
                                           ),
+                                      ],
+                                      if (isAccepted) ...[
+                                        const SizedBox(height: 16),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: ElevatedButton.icon(
+                                            onPressed: () async {
+                                              // Onaylama dialogu
+                                              final confirm = await showDialog<bool>(
+                                                context: context,
+                                                builder: (context) => AlertDialog(
+                                                  title: Text('Randevuyu İptal Et'),
+                                                  content: Text(
+                                                      'Onaylanmış bu randevuyu iptal etmek istediğinizden emin misiniz?'),
+                                                  actions: [
+                                                    TextButton(
+                                                      onPressed: () => Navigator.pop(context, false),
+                                                      child: Text('Vazgeç'),
+                                                    ),
+                                                    ElevatedButton(
+                                                      onPressed: () => Navigator.pop(context, true),
+                                                      style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                                                      child: Text('İptal Et', style: TextStyle(color: Colors.white)),
+                                                    ),
+                                                  ],
+                                                ),
+                                              );
+
+                                              if (confirm != true) return;
+
+                                              try {
+                                                await _appointmentService.cancelAppointment(appointment.id);
+                                                await _loadAppointments();
+                                                if (mounted) {
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text('Randevu iptal edildi'),
+                                                      backgroundColor: Colors.orange,
+                                                      behavior: SnackBarBehavior.floating,
+                                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                                    ),
+                                                  );
+                                                }
+                                              } catch (e) {
+                                                if (mounted) {
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
+                                                  );
+                                                }
+                                              }
+                                            },
+                                            icon: Icon(Icons.cancel_presentation, size: 18),
+                                            label: Text(
+                                              'Randevuyu İptal Et',
+                                              style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 13),
+                                            ),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Colors.red.shade400,
+                                              foregroundColor: Colors.white,
+                                              padding: EdgeInsets.symmetric(vertical: 12),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ],
                                   ),

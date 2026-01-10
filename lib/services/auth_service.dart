@@ -1304,6 +1304,37 @@ class AuthService {
     } 
   }
 
+  // Get blocked users list
+  Future<List<UserModel>> getBlockedUsers() async {
+    try {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) return [];
+
+      final doc = await _firestore.collection('users').doc(currentUser.uid).get();
+      if (!doc.exists) return [];
+      
+      final blockedUserIds = List<String>.from(doc.data()?['blockedUsers'] ?? []);
+      
+      if (blockedUserIds.isEmpty) return [];
+
+      final List<UserModel> blockedUsers = [];
+      
+      for (String userId in blockedUserIds) {
+        final userDoc = await _firestore.collection('users').doc(userId).get();
+        if (userDoc.exists) {
+          final data = userDoc.data()!;
+          data['id'] = userDoc.id;
+          blockedUsers.add(UserModel.fromMap(data));
+        }
+      }
+      
+      return blockedUsers;
+    } catch (e) {
+      print('Error getting blocked users: $e');
+      return [];
+    }
+  }
+
   // Report user
   Future<void> reportUser(String reportedUserId, String reason, String description) async {
     final currentUser = _auth.currentUser;

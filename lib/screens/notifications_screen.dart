@@ -31,7 +31,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   final NotificationService _notificationService = NotificationService();
 
   List<UserModel> _users = [];
-  NotificationType? _selectedType;
+
 
   @override
   void initState() {
@@ -193,32 +193,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       body: ListScreenWrapper(
         child: Column(
           children: [
-            // Filter Buttons
-            FadeTransition(
-              opacity: _fadeAnimation,
-              child: SlideTransition(
-                position: _slideAnimation,
-                child: Container(
-                  height: 50,
-                  margin: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xxl,
-                    vertical: AppSpacing.md,
-                  ),
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _buildFilterButton('Tümü', null, colors),
-                      const SizedBox(width: AppSpacing.sm),
-                      _buildFilterButton('Randevular',
-                          NotificationType.appointmentRequest, colors),
-                      const SizedBox(width: AppSpacing.sm),
-                      _buildFilterButton(
-                          'Takipçiler', NotificationType.newFollower, colors),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            const SizedBox(height: AppSpacing.md),
 
             // Notifications List
             Expanded(
@@ -240,30 +215,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   }
 
                   final notifications = snapshot.data!;
-                  final filteredNotifications = _selectedType != null
-                      ? notifications.where((n) {
-                          // Randevular filtresi için tüm randevu tiplerini göster
-                          if (_selectedType ==
-                              NotificationType.appointmentRequest) {
-                            return n.type ==
-                                    NotificationType.appointmentRequest ||
-                                n.type ==
-                                    NotificationType.appointmentAccepted ||
-                                n.type ==
-                                    NotificationType.appointmentRejected ||
-                                n.type ==
-                                    NotificationType.appointmentCancelled ||
-                                n.type == NotificationType.appointmentReminder;
-                          }
-                          // Takipçiler filtresi için tüm takip tiplerini göster
-                          if (_selectedType == NotificationType.newFollower) {
-                            return n.type == NotificationType.newFollower ||
-                                n.type == NotificationType.followRequest ||
-                                n.type == NotificationType.followAccepted;
-                          }
-                          return n.type == _selectedType;
-                        }).toList()
-                      : notifications;
+                  final filteredNotifications = notifications;
 
                   if (filteredNotifications.isEmpty) {
                     return EmptyState(
@@ -344,50 +296,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     );
   }
 
-  Widget _buildFilterButton(
-      String text, NotificationType? type, AppColors colors) {
-    final isSelected = _selectedType == type;
-    return AnimatedContainer(
-      duration: AppAnimations.fast,
-      height: 48,
-      padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      decoration: BoxDecoration(
-        gradient: isSelected
-            ? LinearGradient(
-                colors: [colors.primary, colors.primaryDark],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              )
-            : null,
-        color: isSelected ? null : colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isSelected ? colors.primary : colors.border,
-          width: isSelected ? 2 : 1,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            setState(() {
-              _selectedType = type;
-            });
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: Center(
-            child: Text(
-              text,
-              style: AppTypography.labelLarge.copyWith(
-                color: isSelected ? Colors.white : colors.textPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+
 
   Future<void> _showDeleteAllDialog() async {
     return showDialog(

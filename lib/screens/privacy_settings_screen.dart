@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'blocked_users_screen.dart';
 import 'package:provider/provider.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
@@ -226,6 +227,46 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                     colors: colors,
                   ),
                 ],
+              ),
+            ),
+
+            const SizedBox(height: AppSpacing.lg),
+
+            // Blocked Users Section
+            BaseCard(
+              child: InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const BlockedUsersScreen(),
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8.0),
+                  child: Row(
+                    children: [
+                      Icon(Icons.block, color: colors.error, size: 24),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          'Engellenen Kullanıcılar',
+                          style: AppTypography.headingMedium.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 16,
+                        color: colors.textTertiary,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
 

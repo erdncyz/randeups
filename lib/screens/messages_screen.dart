@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:convert';
+
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/message_service.dart';
@@ -320,34 +322,49 @@ class _MessagesScreenState extends State<MessagesScreen>
                                             ),
                                           ),
                                           child: ClipOval(
-                                            child: otherUser?.photoURL !=
-                                                        null &&
-                                                    otherUser!.photoURL!
-                                                        .isNotEmpty
-                                                ? CachedNetworkImage(
-                                                    imageUrl:
-                                                        otherUser.photoURL!,
-                                                    fit: BoxFit.cover,
-                                                    placeholder:
-                                                        (context, url) =>
-                                                            Icon(
-                                                      Icons.person,
-                                                      size: 30,
-                                                      color: Colors.white,
-                                                    ),
-                                                    errorWidget: (context,
-                                                            url, error) =>
-                                                        Icon(
-                                                      Icons.person,
-                                                      size: 30,
-                                                      color: Colors.white,
-                                                    ),
-                                                  )
-                                                : Icon(
-                                                    Icons.person,
-                                                    size: 30,
-                                                    color: Colors.white,
-                                                  ),
+                                          child: otherUser?.photoURL != null &&
+                                                  otherUser!.photoURL!.isNotEmpty
+                                              ? (otherUser.photoURL!
+                                                      .startsWith('data:image')
+                                                  ? Image.memory(
+                                                      base64Decode(otherUser
+                                                          .photoURL!
+                                                          .split(',')
+                                                          .last),
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder: (context,
+                                                              error,
+                                                              stackTrace) =>
+                                                          const Icon(
+                                                        Icons.person,
+                                                        size: 30,
+                                                        color: Colors.white,
+                                                      ),
+                                                    )
+                                                  : CachedNetworkImage(
+                                                      imageUrl:
+                                                          otherUser.photoURL!,
+                                                      fit: BoxFit.cover,
+                                                      placeholder: (context,
+                                                              url) =>
+                                                          const Icon(
+                                                        Icons.person,
+                                                        size: 30,
+                                                        color: Colors.white,
+                                                      ),
+                                                      errorWidget: (context,
+                                                              url, error) =>
+                                                          const Icon(
+                                                        Icons.person,
+                                                        size: 30,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ))
+                                              : const Icon(
+                                                  Icons.person,
+                                                  size: 30,
+                                                  color: Colors.white,
+                                                ),
                                           ),
                                         ),
                                         if (conversation.unreadCount > 0)
@@ -542,32 +559,33 @@ class _NewMessageSheetState extends State<_NewMessageSheet> {
     print(
         'Total users: ${widget.users.length}, Current user: ${widget.currentUserId}');
 
-    // Sadece takip ettiğiniz kullanıcıları göster
-    var filtered = widget.users.where((user) {
+    // Filter out current user
+    var allEligibleUsers = widget.users.where((user) {
       if (user.id == widget.currentUserId) return false;
-
-      // Mevcut kullanıcının takip listesini kontrol et
-      final authService = AuthService();
-      final currentUser = authService.currentUser;
-      if (currentUser == null) return false;
-
-      // Bu kullanıcıyı takip ediyor muyuz?
-      return user.followers.contains(currentUser.uid);
+      return true;
     }).toList();
 
-    print('After filtering following users: ${filtered.length}');
-
+    // If search query is present, search in ALL eligible users
     if (_searchQuery.isNotEmpty) {
-      filtered = filtered.where((user) {
+      final searchResults = allEligibleUsers.where((user) {
         return user.displayName
                 .toLowerCase()
                 .contains(_searchQuery.toLowerCase()) ||
             user.email.toLowerCase().contains(_searchQuery.toLowerCase());
       }).toList();
-      print('After search query "$_searchQuery": ${filtered.length}');
+      
+      print('After search query "$_searchQuery": ${searchResults.length}');
+      return searchResults;
     }
 
-    return filtered;
+    // If no search query, show only followed users
+    final followedUsers = allEligibleUsers.where((user) {
+      // Bu kullanıcıyı takip ediyor muyuz?
+      return user.followers.contains(widget.currentUserId);
+    }).toList();
+
+    print('After filtering following users: ${followedUsers.length}');
+    return followedUsers;
   }
 
   @override
@@ -642,10 +660,10 @@ class _NewMessageSheetState extends State<_NewMessageSheet> {
                 ? EmptyState(
                     icon: Icons.people_outline,
                     title: _searchQuery.isEmpty
-                        ? 'Takip ettiğiniz kullanıcı yok'
+                        ? 'Henüz sohbet başlatmadınız'
                         : 'Kullanıcı bulunamadı',
                     message: _searchQuery.isEmpty
-                        ? 'Mesaj göndermek için önce kullanıcıları takip edin'
+                        ? 'Yeni bir sohbet başlatmak için yukarıdan kullanıcı arayın'
                         : 'Farklı bir arama yapın',
                   )
                 : ListView.builder(
@@ -681,25 +699,38 @@ class _NewMessageSheetState extends State<_NewMessageSheet> {
                                 ),
                               ),
                               child: ClipOval(
-                                child: user.photoURL != null &&
-                                        user.photoURL!.isNotEmpty
-                                    ? CachedNetworkImage(
-                                        imageUrl: user.photoURL!,
-                                        fit: BoxFit.cover,
-                                        placeholder: (context, url) => const Icon(
-                                          Icons.person,
-                                          color: Colors.white,
-                                        ),
-                                        errorWidget: (context, url, error) =>
-                                            const Icon(
-                                          Icons.person,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : const Icon(
-                                        Icons.person,
-                                        color: Colors.white,
-                                      ),
+                              child: user.photoURL != null &&
+                                      user.photoURL!.isNotEmpty
+                                  ? (user.photoURL!.startsWith('data:image')
+                                      ? Image.memory(
+                                          base64Decode(
+                                              user.photoURL!.split(',').last),
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (context, error, stackTrace) =>
+                                                  const Icon(
+                                            Icons.person,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : CachedNetworkImage(
+                                          imageUrl: user.photoURL!,
+                                          fit: BoxFit.cover,
+                                          placeholder: (context, url) =>
+                                              const Icon(
+                                            Icons.person,
+                                            color: Colors.white,
+                                          ),
+                                          errorWidget: (context, url, error) =>
+                                              const Icon(
+                                            Icons.person,
+                                            color: Colors.white,
+                                          ),
+                                        ))
+                                  : const Icon(
+                                      Icons.person,
+                                      color: Colors.white,
+                                    ),
                               ),
                             ),
                             const SizedBox(width: AppSpacing.md),

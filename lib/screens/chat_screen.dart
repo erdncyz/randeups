@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:convert';
 import '../models/message_model.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
@@ -390,20 +391,34 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                         child: ClipOval(
                           child: _otherUser?.photoURL != null &&
                                   _otherUser!.photoURL!.isNotEmpty
-                              ? CachedNetworkImage(
-                                  imageUrl: _otherUser!.photoURL!,
-                                  fit: BoxFit.cover,
-                                  placeholder: (context, url) => const Icon(
-                                    Icons.person,
-                                    size: 20,
-                                    color: Colors.white,
-                                  ),
-                                  errorWidget: (context, url, error) => const Icon(
-                                    Icons.person,
-                                    size: 20,
-                                    color: Colors.white,
-                                  ),
-                                )
+                              ? (_otherUser!.photoURL!.startsWith('data:image')
+                                  ? Image.memory(
+                                      base64Decode(
+                                          _otherUser!.photoURL!.split(',').last),
+                                      fit: BoxFit.cover,
+                                      errorBuilder:
+                                          (context, error, stackTrace) =>
+                                              const Icon(
+                                        Icons.person,
+                                        size: 20,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : CachedNetworkImage(
+                                      imageUrl: _otherUser!.photoURL!,
+                                      fit: BoxFit.cover,
+                                      placeholder: (context, url) => const Icon(
+                                        Icons.person,
+                                        size: 20,
+                                        color: Colors.white,
+                                      ),
+                                      errorWidget: (context, url, error) =>
+                                          const Icon(
+                                        Icons.person,
+                                        size: 20,
+                                        color: Colors.white,
+                                      ),
+                                    ))
                               : const Icon(
                                   Icons.person,
                                   size: 20,
@@ -521,7 +536,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                     );
                   }
 
-                  final messages = snapshot.data!;
+                  // Reverse the list from the service (which is Oldest->Newest)
+                  // so that we have Newest->Oldest.
+                  // Combined with ListView(reverse: true), Newest will be at Bottom (Index 0).
+                  final messages = snapshot.data!.reversed.toList();
 
                   // Mark messages as read when there are unread messages
                   if (messages.isNotEmpty) {
@@ -539,16 +557,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                     }
                   }
 
-                  // Auto scroll to bottom when new message arrives
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (_scrollController.hasClients && messages.isNotEmpty) {
-                      _scrollController.animateTo(
-                        _scrollController.position.maxScrollExtent,
-                        duration: AppAnimations.normal,
-                        curve: Curves.easeOut,
-                      );
-                    }
-                  });
+                  // No need to manually scroll to bottom with reverse:true, 
+                  // as offset 0 is the bottom.
 
                   return messages.isEmpty
                       ? const EmptyState(
@@ -592,23 +602,42 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                       child: ClipOval(
                                         child: _otherUser?.photoURL != null &&
                                                 _otherUser!.photoURL!.isNotEmpty
-                                            ? CachedNetworkImage(
-                                                imageUrl: _otherUser!.photoURL!,
-                                                fit: BoxFit.cover,
-                                                placeholder: (context, url) =>
-                                                    const Icon(
-                                                  Icons.person,
-                                                  size: 16,
-                                                  color: Colors.white,
-                                                ),
-                                                errorWidget:
-                                                    (context, url, error) =>
+                                            ? (_otherUser!.photoURL!
+                                                    .startsWith('data:image')
+                                                ? Image.memory(
+                                                    base64Decode(_otherUser!
+                                                        .photoURL!
+                                                        .split(',')
+                                                        .last),
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder: (context,
+                                                            error,
+                                                            stackTrace) =>
                                                         const Icon(
-                                                  Icons.person,
-                                                  size: 16,
-                                                  color: Colors.white,
-                                                ),
-                                              )
+                                                      Icons.person,
+                                                      size: 16,
+                                                      color: Colors.white,
+                                                    ),
+                                                  )
+                                                : CachedNetworkImage(
+                                                    imageUrl:
+                                                        _otherUser!.photoURL!,
+                                                    fit: BoxFit.cover,
+                                                    placeholder:
+                                                        (context, url) =>
+                                                            const Icon(
+                                                      Icons.person,
+                                                      size: 16,
+                                                      color: Colors.white,
+                                                    ),
+                                                    errorWidget: (context, url,
+                                                            error) =>
+                                                        const Icon(
+                                                      Icons.person,
+                                                      size: 16,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ))
                                             : const Icon(
                                                 Icons.person,
                                                 size: 16,
@@ -713,16 +742,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   ),
                   child: Row(
                     children: [
-                      // Attachment button
-                      IconButtonWidget(
-                        icon: Icons.attach_file,
-                        onPressed: () {
-                          // TODO: Add attachment functionality
-                        },
-                        size: 44,
-                      ),
 
-                      const SizedBox(width: AppSpacing.md),
 
                       // Message input field
                       Expanded(

@@ -26,6 +26,7 @@ class AppointmentModel {
   final DateTime? reminderTime;
   final bool requiresFollowRequest; // Takip isteği gerekli mi?
   final List<String> deletedBy; // Randevuyu silen kullanıcıların ID'leri
+  final int? durationMinutes; // Randevu süresi (dakika)
 
   AppointmentModel({
     required this.id,
@@ -44,6 +45,7 @@ class AppointmentModel {
     this.reminderTime,
     this.requiresFollowRequest = false,
     this.deletedBy = const [],
+    this.durationMinutes,
   });
 
   factory AppointmentModel.fromMap(Map<String, dynamic> map) {
@@ -73,6 +75,7 @@ class AppointmentModel {
           : null,
       requiresFollowRequest: map['requiresFollowRequest'] ?? false,
       deletedBy: List<String>.from(map['deletedBy'] ?? []),
+      durationMinutes: map['durationMinutes'],
     );
   }
 
@@ -95,6 +98,7 @@ class AppointmentModel {
           reminderTime != null ? Timestamp.fromDate(reminderTime!) : null,
       'requiresFollowRequest': requiresFollowRequest,
       'deletedBy': deletedBy,
+      'durationMinutes': durationMinutes,
     };
   }
 
@@ -115,6 +119,7 @@ class AppointmentModel {
     DateTime? reminderTime,
     bool? requiresFollowRequest,
     List<String>? deletedBy,
+    int? durationMinutes,
   }) {
     return AppointmentModel(
       id: id ?? this.id,
@@ -134,6 +139,7 @@ class AppointmentModel {
       requiresFollowRequest:
           requiresFollowRequest ?? this.requiresFollowRequest,
       deletedBy: deletedBy ?? this.deletedBy,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
     );
   }
 }

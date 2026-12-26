@@ -1,346 +1,150 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
+
 import '../models/message_model.dart';
-import '../services/auth_service.dart';
-import '../services/notification_service.dart';
+import '../models/notification_model.dart';
+import 'app_exception.dart';
+import 'auth_service.dart';
+import 'notification_service.dart';
+import 'stream_utils.dart';
 
 class MessageService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final Uuid _uuid = const Uuid();
-  final AuthService _authService = AuthService();
-  final NotificationService _notificationService = NotificationService();
+  final _col = FirebaseFirestore.instance.collection('messages');
+  final _auth = AuthService();
+  final _notifications = NotificationService();
 
-  // Send message
-  Future<MessageModel> sendMessage({
-    required String receiverId,
-    required String content,
-    String? imageUrl,
-    String? appointmentId,
-  }) async {
-    try {
-      final currentUser = await _getCurrentUserId();
-      if (currentUser == null) {
-        throw Exception('Kullanıcı girişi yapılmamış');
-      }
+  String? get _uid => FirebaseAuth.instance.currentUser?.uid;
 
-      final messageId = _uuid.v4();
-      final message = MessageModel(
-        id: messageId,
-        senderId: currentUser,
-        receiverId: receiverId,
-        content: content,
-        timestamp: DateTime.now(),
-        imageUrl: imageUrl,
-        appointmentId: appointmentId,
-      );
-
-      await _firestore
-          .collection('messages')
-          .doc(messageId)
-          .set(message.toMap());
-
-      print('✅ Mesaj gönderildi: $messageId');
-      print('📤 Gönderen: $currentUser, Alıcı: $receiverId');
-      print('💬 İçerik: $content');
-
-      // Send notification to receiver
-      try {
-        final currentUser = await _getCurrentUserId();
-        if (currentUser != null) {
-          final currentUserData = await _authService.getUserData(currentUser);
-          if (currentUserData != null) {
-            final messagePreview = content.length > 50
-                ? '${content.substring(0, 50)}...'
-                : content;
-            await _notificationService.createNewMessageNotification(
-              receiverId: receiverId,
-              senderName: currentUserData.displayName,
-              messagePreview: messagePreview,
-            );
-          }
-        }
-      } catch (e) {
-        // Notification error shouldn't break the message sending
-        print('Bildirim gönderilemedi: $e');
-      }
-
-      return message;
-    } catch (e) {
-      throw Exception('Mesaj gönderilemedi: $e');
+  Future<void> sendMessage(
+      {required String receiverId, required String content}) async {
+    final uid = _uid;
+    if (uid == null) return;
+    final me = await _auth.getUserProfile(uid);
+    final other = await _auth.getUserProfile(receiverId);
+    if (me.blockedUsers.contains(receiverId)) {
+      throw const AppException('Bu kullanıcıyı engelledin.',
+          "You've blocked this user.");
     }
+    final who = other.privacySettings['whoCanMessage'] ?? 'everyone';
+    if (other.blockedUsers.contains(uid) ||
+        who == 'nobody' ||
+        (who == 'followers' && !other.followers.contains(uid))) {
+      throw const AppException('Bu kullanıcı senden mesaj almıyor.',
+          "This user isn't accepting messages from you.");
+    }
+    final id = const Uuid().v4();
+    await _col.doc(id).set(MessageModel(
+          id: id,
+          senderId: uid,
+          receiverId: receiverId,
+          content: content,
+          timestamp: DateTime.now(),
+        ).toMap());
+    await _notifications.send(
+      userId: receiverId,
+      type: NotificationType.newMessage,
+      actorName: me.displayName,
+      detail: content.length > 60 ? '${content.substring(0, 60)}…' : content,
+    );
   }
 
-  // Get conversation between two users
-  Stream<List<MessageModel>> getConversation(String otherUserId) {
-    // Get current user from Firebase Auth directly
-    final currentUser = FirebaseAuth.instance.currentUser?.uid;
-    if (currentUser == null) {
-      return Stream.value([]);
-    }
+  List<MessageModel> _parse(QuerySnapshot<Map<String, dynamic>> s) =>
+      s.docs.map((d) => MessageModel.fromMap({...d.data(), 'id': d.id})).toList();
 
-    print('🔍 Sohbet yükleniyor: $currentUser <-> $otherUserId');
+  /// Her iki yön de canlı dinlenir.
+  Stream<List<MessageModel>> getConversation(String otherId) {
+    final uid = _uid;
+    if (uid == null) return Stream.value(const []);
+    Stream<QuerySnapshot<Map<String, dynamic>>> one(String from, String to) =>
+        _col
+            .where('senderId', isEqualTo: from)
+            .where('receiverId', isEqualTo: to)
+            .snapshots();
+    return combineLatest2(
+        one(uid, otherId),
+        one(otherId, uid),
+        (a, b) => [..._parse(a), ..._parse(b)]
+          ..sort((x, y) => x.timestamp.compareTo(y.timestamp)));
+  }
 
-    // Sadece bu iki kullanıcı arasındaki mesajları al
-    // Gönderilen mesajlar için sorgu
-    final sentStream = _firestore
-        .collection('messages')
-        .where('senderId', isEqualTo: currentUser)
-        .where('receiverId', isEqualTo: otherUserId)
-        .snapshots();
-
-    // İki stream'i birleştir
-    return sentStream.asyncMap((sentSnapshot) async {
-      final receivedSnapshot = await _firestore
-          .collection('messages')
-          .where('senderId', isEqualTo: otherUserId)
-          .where('receiverId', isEqualTo: currentUser)
-          .get();
-
-      final messages = <MessageModel>[];
-
-      // Gönderilen mesajları ekle
-      messages.addAll(
-          sentSnapshot.docs.map((doc) => MessageModel.fromMap(doc.data())));
-
-      // Alınan mesajları ekle
-      messages.addAll(
-          receivedSnapshot.docs.map((doc) => MessageModel.fromMap(doc.data())));
-
-      // Tarihe göre sırala (en eskiden en yeniye)
-      messages.sort((a, b) => a.timestamp.compareTo(b.timestamp));
-
-      print('📊 Bulunan mesaj sayısı: ${messages.length}');
-
-      return messages;
+  Stream<List<ConversationSummary>> watchConversations() {
+    final uid = _uid;
+    if (uid == null) return Stream.value(const []);
+    return combineLatest2(
+        _col.where('senderId', isEqualTo: uid).snapshots(),
+        _col.where('receiverId', isEqualTo: uid).snapshots(), (a, b) {
+      final groups = <String, List<MessageModel>>{};
+      for (final m in [..._parse(a), ..._parse(b)]) {
+        final other = m.senderId == uid ? m.receiverId : m.senderId;
+        (groups[other] ??= []).add(m);
+      }
+      return groups.entries.map((e) {
+        e.value.sort((x, y) => y.timestamp.compareTo(x.timestamp));
+        return ConversationSummary(
+          otherUserId: e.key,
+          lastMessage: e.value.first,
+          unreadCount:
+              e.value.where((m) => m.receiverId == uid && !m.isRead).length,
+        );
+      }).toList()
+        ..sort((x, y) =>
+            y.lastMessage.timestamp.compareTo(x.lastMessage.timestamp));
     });
   }
 
-  // Get all conversations for current user
-  Future<List<ConversationSummary>> getConversations() async {
-    try {
-      final currentUser = await _getCurrentUserId();
-      if (currentUser == null) {
-        throw Exception('Kullanıcı girişi yapılmamış');
-      }
-
-      // Get all messages where current user is sender or receiver
-      final querySnapshot = await _firestore
-          .collection('messages')
-          .where('senderId', isEqualTo: currentUser)
-          .get();
-
-      final receivedQuerySnapshot = await _firestore
-          .collection('messages')
-          .where('receiverId', isEqualTo: currentUser)
-          .get();
-
-      // Combine all messages
-      final allMessages = <MessageModel>[];
-      allMessages.addAll(
-          querySnapshot.docs.map((doc) => MessageModel.fromMap(doc.data())));
-      allMessages.addAll(receivedQuerySnapshot.docs
-          .map((doc) => MessageModel.fromMap(doc.data())));
-
-      // Group messages by conversation
-      final conversationMap = <String, List<MessageModel>>{};
-      for (final message in allMessages) {
-        final otherUserId = message.senderId == currentUser
-            ? message.receiverId
-            : message.senderId;
-
-        if (!conversationMap.containsKey(otherUserId)) {
-          conversationMap[otherUserId] = [];
-        }
-        conversationMap[otherUserId]!.add(message);
-      }
-
-      // Create conversation summaries
-      final conversations = <ConversationSummary>[];
-      for (final entry in conversationMap.entries) {
-        final messages = entry.value;
-        messages.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-
-        final lastMessage = messages.first;
-        final unreadCount = messages
-            .where((m) => m.receiverId == currentUser && !m.isRead)
-            .length;
-
-        conversations.add(ConversationSummary(
-          otherUserId: entry.key,
-          lastMessage: lastMessage,
-          unreadCount: unreadCount,
-        ));
-      }
-
-      // Sort by last message timestamp
-      conversations.sort(
-          (a, b) => b.lastMessage.timestamp.compareTo(a.lastMessage.timestamp));
-
-      return conversations;
-    } catch (e) {
-      throw Exception('Sohbetler yüklenemedi: $e');
-    }
+  Stream<int> watchUnreadCount() {
+    final uid = _uid;
+    if (uid == null) return Stream.value(0);
+    return _col
+        .where('receiverId', isEqualTo: uid)
+        .where('isRead', isEqualTo: false)
+        .snapshots()
+        .map((s) => s.docs.length);
   }
 
-  // Mark messages as read
-  Future<void> markMessagesAsRead(String otherUserId) async {
-    try {
-      final currentUser = await _getCurrentUserId();
-      if (currentUser == null) {
-        print('❌ markMessagesAsRead: Kullanıcı girişi yapılmamış');
-        return;
-      }
+  Future<void> markMessagesAsRead(String otherId) async {
+    final uid = _uid;
+    if (uid == null) return;
+    final unread = await _col
+        .where('senderId', isEqualTo: otherId)
+        .where('receiverId', isEqualTo: uid)
+        .where('isRead', isEqualTo: false)
+        .get();
+    if (unread.docs.isEmpty) return;
+    final batch = FirebaseFirestore.instance.batch();
+    for (final d in unread.docs.take(400)) {
+      batch.update(d.reference, {'isRead': true});
+    }
+    await batch.commit();
+  }
 
-      print('🔍 markMessagesAsRead: $otherUserId -> $currentUser');
+  Future<void> deleteMessage(String id) => _col.doc(id).delete();
 
-      final querySnapshot = await _firestore
-          .collection('messages')
-          .where('senderId', isEqualTo: otherUserId)
-          .where('receiverId', isEqualTo: currentUser)
-          .where('isRead', isEqualTo: false)
-          .get();
-
-      print('📬 Okunmamış mesaj sayısı: ${querySnapshot.docs.length}');
-
-      if (querySnapshot.docs.isEmpty) {
-        print('✅ Okunmamış mesaj yok');
-        return;
-      }
-
-      final batch = _firestore.batch();
-      for (final doc in querySnapshot.docs) {
-        print('✓ Mesaj okundu olarak işaretleniyor: ${doc.id}');
-        batch.update(doc.reference, {'isRead': true});
+  Future<void> clearConversation(String otherId) async {
+    final uid = _uid;
+    if (uid == null) return;
+    final results = await Future.wait([
+      _col
+          .where('senderId', isEqualTo: uid)
+          .where('receiverId', isEqualTo: otherId)
+          .get(),
+      _col
+          .where('senderId', isEqualTo: otherId)
+          .where('receiverId', isEqualTo: uid)
+          .get(),
+    ]);
+    final docs = [...results[0].docs, ...results[1].docs];
+    for (var i = 0; i < docs.length; i += 400) {
+      final batch = FirebaseFirestore.instance.batch();
+      for (final d in docs.skip(i).take(400)) {
+        batch.delete(d.reference);
       }
       await batch.commit();
-      print('✅ ${querySnapshot.docs.length} mesaj okundu olarak işaretlendi');
-    } catch (e) {
-      print('❌ markMessagesAsRead hatası: $e');
-      // Don't throw, just log the error
     }
-  }
-
-  // Get unread message count
-  Future<int> getUnreadMessageCount() async {
-    try {
-      final currentUser = await _getCurrentUserId();
-      if (currentUser == null) return 0;
-
-      final querySnapshot = await _firestore
-          .collection('messages')
-          .where('receiverId', isEqualTo: currentUser)
-          .where('isRead', isEqualTo: false)
-          .get();
-
-      return querySnapshot.docs.length;
-    } catch (e) {
-      return 0;
-    }
-  }
-
-  // Delete message
-  Future<void> deleteMessage(String messageId) async {
-    try {
-      final currentUser = await _getCurrentUserId();
-      if (currentUser == null) {
-        throw Exception('Kullanıcı girişi yapılmamış');
-      }
-
-      // Check if user is the sender
-      final messageDoc =
-          await _firestore.collection('messages').doc(messageId).get();
-
-      if (!messageDoc.exists) {
-        throw Exception('Mesaj bulunamadı');
-      }
-
-      final message = MessageModel.fromMap(messageDoc.data()!);
-      if (message.senderId != currentUser) {
-        throw Exception('Bu mesajı silemezsiniz');
-      }
-
-      await _firestore.collection('messages').doc(messageId).delete();
-    } catch (e) {
-      throw Exception('Mesaj silinemedi: $e');
-    }
-  }
-
-  // Get messages for specific appointment
-  Future<List<MessageModel>> getAppointmentMessages(
-      String appointmentId) async {
-    try {
-      final currentUser = await _getCurrentUserId();
-      if (currentUser == null) {
-        throw Exception('Kullanıcı girişi yapılmamış');
-      }
-
-      final querySnapshot = await _firestore
-          .collection('messages')
-          .where('appointmentId', isEqualTo: appointmentId)
-          .orderBy('timestamp', descending: true)
-          .get();
-
-      return querySnapshot.docs
-          .map((doc) => MessageModel.fromMap(doc.data()))
-          .toList();
-    } catch (e) {
-      throw Exception('Randevu mesajları yüklenemedi: $e');
-    }
-  }
-
-  // Clear conversation with a specific user
-  Future<void> clearConversation(String otherUserId) async {
-    try {
-      final currentUser = await _getCurrentUserId();
-      if (currentUser == null) {
-        throw Exception('Kullanıcı girişi yapılmamış');
-      }
-
-      print('🗑️ Sohbet temizleniyor: $currentUser <-> $otherUserId');
-
-      // Get all messages between these two users
-      final sentMessages = await _firestore
-          .collection('messages')
-          .where('senderId', isEqualTo: currentUser)
-          .where('receiverId', isEqualTo: otherUserId)
-          .get();
-
-      final receivedMessages = await _firestore
-          .collection('messages')
-          .where('senderId', isEqualTo: otherUserId)
-          .where('receiverId', isEqualTo: currentUser)
-          .get();
-
-      // Delete all messages in batches
-      final batch = _firestore.batch();
-
-      for (final doc in sentMessages.docs) {
-        batch.delete(doc.reference);
-      }
-
-      for (final doc in receivedMessages.docs) {
-        batch.delete(doc.reference);
-      }
-
-      await batch.commit();
-
-      final totalDeleted =
-          sentMessages.docs.length + receivedMessages.docs.length;
-      print('✅ $totalDeleted mesaj silindi');
-    } catch (e) {
-      print('❌ Sohbet temizleme hatası: $e');
-      throw Exception('Sohbet temizlenemedi: $e');
-    }
-  }
-
-  // Helper method to get current user ID
-  Future<String?> _getCurrentUserId() async {
-    return FirebaseAuth.instance.currentUser?.uid;
   }
 }
 
-// Helper class for conversation summary
 class ConversationSummary {
   final String otherUserId;
   final MessageModel lastMessage;

@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
+
 import '../models/appointment_model.dart';
-import '../models/user_model.dart';
-import '../services/auth_service.dart';
+import '../providers/session.dart';
 import '../services/appointment_service.dart';
-import '../design_system/patterns/screen_wrapper.dart';
-import '../design_system/components/cards/appointment_card.dart';
-import '../design_system/components/navigation/app_bar_widget.dart';
-import '../design_system/components/feedback/empty_state.dart';
-import '../design_system/tokens/app_spacing.dart';
+import '../ui/appointment_widgets.dart';
+import '../ui/kit.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -18,324 +16,239 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  final AuthService _authService = AuthService();
-  final AppointmentService _appointmentService = AppointmentService();
+  DateTime _day = DateTime.now();
+  DateTime _focused = DateTime.now();
+  bool _saving = false;
 
-  List<AppointmentModel> _appointments = [];
-  List<UserModel> _users = [];
-  bool _isLoading = true;
-
-  CalendarFormat _calendarFormat = CalendarFormat.month;
-  DateTime _focusedDay = DateTime.now();
-  DateTime? _selectedDay;
-  final Map<DateTime, List<AppointmentModel>> _events = {};
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedDay = _focusedDay;
-    _loadData();
+  Future<void> _toggleDay(Session session, bool closed) async {
+    final dates = [...session.me.blockedDates];
+    closed ? dates.add(dateKey(_day)) : dates.remove(dateKey(_day));
+    await _save(session, {'blockedDates': dates});
   }
 
-  Future<void> _loadData() async {
+  Future<void> _save(Session session, Map<String, dynamic> settings) async {
+    setState(() => _saving = true);
     try {
-      final appointments = await _appointmentService.getAllAppointments();
-      final users = await _authService.getAllUsers();
-
-      setState(() {
-        _appointments = appointments;
-        _users = users;
-        _isLoading = false;
-      });
-
-      _processEvents();
+      await session.auth.updateAppointmentSettings(settings);
     } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) context.toastError(e);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
-  void _processEvents() {
-    _events.clear();
-
-    for (final appointment in _appointments) {
-      // Only show accepted and completed appointments on calendar
-      if (appointment.status == AppointmentStatus.accepted ||
-          appointment.status == AppointmentStatus.completed) {
-        final date = DateTime(
-          appointment.dateTime.year,
-          appointment.dateTime.month,
-          appointment.dateTime.day,
-        );
-
-        if (_events[date] == null) {
-          _events[date] = [];
-        }
-        _events[date]!.add(appointment);
-      }
-    }
-  }
-
-  List<AppointmentModel> _getEventsForDay(DateTime day) {
-    final normalizedDay = DateTime(day.year, day.month, day.day);
-    return _events[normalizedDay] ?? [];
-  }
-
-  UserModel? _getUserById(String userId) {
-    try {
-      return _users.firstWhere((user) => user.id == userId);
-    } catch (e) {
-      return null;
-    }
-  }
-
-  Color _getStatusColor(AppointmentStatus status) {
-    switch (status) {
-      case AppointmentStatus.accepted:
-        return Colors.green;
-      case AppointmentStatus.completed:
-        return Colors.blue;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  String _getStatusText(AppointmentStatus status) {
-    switch (status) {
-      case AppointmentStatus.accepted:
-        return 'Kabul Edildi';
-      case AppointmentStatus.completed:
-        return 'Tamamlandı';
-      default:
-        return 'Bilinmiyor';
-    }
+  void _editHours(Session session) {
+    showSheet<void>(context,
+        title: context.t('Kapalı saatler', 'Blocked times'),
+        builder: (sheet) => _HoursEditor(
+            day: _day,
+            session: session,
+            onSave: (times) {
+              Navigator.pop(sheet);
+              final all = Map<String, List<String>>.from(
+                  session.me.blockedTimeSlots);
+              times.isEmpty
+                  ? all.remove(dateKey(_day))
+                  : all[dateKey(_day)] = times;
+              _save(session, {'blockedTimeSlots': all});
+            }));
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
+    final c = context.c;
+    final session = context.watch<Session>();
+    final me = session.me;
+    final active = (session.appointments ?? const <AppointmentModel>[])
+        .where((a) =>
+            a.status == AppointmentStatus.accepted ||
+            a.status == AppointmentStatus.completed ||
+            (a.status == AppointmentStatus.pending && !a.isPast))
+        .toList();
+    List<AppointmentModel> on(DateTime d) =>
+        active.where((a) => dateKey(a.dateTime) == dateKey(d)).toList();
+    final selected = on(_day);
+    final closed = me.blockedDates.contains(dateKey(_day));
+    final weeklyOff = !me.availableDays.contains(_day.weekday);
+    final past = _day.isBefore(DateTime.now().subtract(const Duration(days: 1)));
+    final blocked = me.blockedTimeSlots[dateKey(_day)] ?? const <String>[];
 
-    return Scaffold(
-      appBar: AppBarWidget(
-        title: 'Takvim',
-        showBackButton: true,
-        actions: [
-          IconButton(
-            onPressed: () {
-              Navigator.pushNamed(context, '/create-appointment');
-            },
-            icon: Icon(
-              Icons.add,
-              color: theme.colorScheme.primary,
+    Widget dayCell(DateTime d, {Color? bg, required Color fg, bool ring = false}) =>
+        Center(
+          child: Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: bg,
+                shape: BoxShape.circle,
+                border: ring ? Border.all(color: c.link, width: 1.5) : null),
+            child: Text('${d.day}',
+                style: txt(15, 700, fg).copyWith(
+                    decoration: me.blockedDates.contains(dateKey(d))
+                        ? TextDecoration.lineThrough
+                        : null)),
+          ),
+        );
+    bool off(DateTime d) =>
+        me.blockedDates.contains(dateKey(d)) ||
+        !me.availableDays.contains(d.weekday);
+
+    return AppPage(
+      maxWidth: 720,
+      title: context.t('Takvim', 'Calendar'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        children: [
+          AppCard(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+            child: TableCalendar<AppointmentModel>(
+              locale: context.lang,
+              firstDay: DateTime(DateTime.now().year - 2),
+              lastDay: DateTime(DateTime.now().year + 2, 12, 31),
+              focusedDay: _focused,
+              startingDayOfWeek: StartingDayOfWeek.monday,
+              availableGestures: AvailableGestures.horizontalSwipe,
+              rowHeight: 48,
+              daysOfWeekHeight: 28,
+              selectedDayPredicate: (d) => isSameDay(d, _day),
+              onDaySelected: (d, f) => setState(() {
+                _day = d;
+                _focused = f;
+              }),
+              onPageChanged: (f) => _focused = f,
+              eventLoader: on,
+              headerStyle: HeaderStyle(
+                formatButtonVisible: false,
+                titleCentered: true,
+                titleTextStyle: txt(16, 700, c.textPrimary),
+                leftChevronIcon:
+                    Icon(Icons.chevron_left_rounded, color: c.textPrimary),
+                rightChevronIcon:
+                    Icon(Icons.chevron_right_rounded, color: c.textPrimary),
+              ),
+              daysOfWeekStyle: DaysOfWeekStyle(
+                  weekdayStyle: txt(12.5, 700, c.textSecondary),
+                  weekendStyle: txt(12.5, 700, c.textSecondary)),
+              calendarBuilders: CalendarBuilders(
+                defaultBuilder: (_, d, __) => dayCell(d,
+                    fg: off(d) ? c.textTertiary : c.textPrimary),
+                outsideBuilder: (_, d, __) =>
+                    dayCell(d, fg: c.textTertiary.withValues(alpha: 0.5)),
+                todayBuilder: (_, d, __) =>
+                    dayCell(d, fg: c.link, ring: true),
+                selectedBuilder: (_, d, __) =>
+                    dayCell(d, fg: Colors.white, bg: c.primary),
+                markerBuilder: (_, d, events) => events.isEmpty
+                    ? null
+                    : Positioned(
+                        bottom: 0,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          for (final e in events.take(3))
+                            Container(
+                                width: 5,
+                                height: 5,
+                                margin:
+                                    const EdgeInsets.symmetric(horizontal: 1),
+                                decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color:
+                                        e.status == AppointmentStatus.pending
+                                            ? c.warning
+                                            : c.success)),
+                        ])),
+              ),
             ),
           ),
-        ],
-      ),
-      body: ScreenWrapper(
-        isLoading: _isLoading,
-        loadingMessage: 'Takvim yükleniyor...',
-        scrollable: false,
-        applyPadding: false,
-        child: Column(
-          children: [
-            // Calendar
-            Container(
-              margin: const EdgeInsets.all(AppSpacing.xxl),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.2),
-                ),
-              ),
-              child: TableCalendar<AppointmentModel>(
-                locale: 'tr_TR',
-                firstDay: DateTime.utc(2020, 1, 1),
-                lastDay: DateTime.utc(2030, 12, 31),
-                focusedDay: _focusedDay,
-                calendarFormat: _calendarFormat,
-                selectedDayPredicate: (day) {
-                  return isSameDay(_selectedDay, day);
-                },
-                onDaySelected: (selectedDay, focusedDay) {
-                  setState(() {
-                    _selectedDay = selectedDay;
-                    _focusedDay = focusedDay;
-                  });
-                },
-                onFormatChanged: (format) {
-                  setState(() {
-                    _calendarFormat = format;
-                  });
-                },
-                onPageChanged: (focusedDay) {
-                  _focusedDay = focusedDay;
-                },
-                eventLoader: _getEventsForDay,
-                calendarStyle: CalendarStyle(
-                  outsideDaysVisible: false,
-                  weekendTextStyle: textTheme.bodyMedium ?? const TextStyle(),
-                  holidayTextStyle: textTheme.bodyMedium ?? const TextStyle(),
-                  defaultTextStyle: textTheme.bodyMedium ?? const TextStyle(),
-                  selectedTextStyle: (textTheme.bodyMedium ?? const TextStyle()).copyWith(
-                    color: theme.colorScheme.onPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  todayTextStyle: (textTheme.bodyMedium ?? const TextStyle()).copyWith(
-                    color: theme.colorScheme.onPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  selectedDecoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  todayDecoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.5),
-                    shape: BoxShape.circle,
-                  ),
-                  markerDecoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  markersMaxCount: 3,
-                  markerSize: 6,
-                  markerMargin: const EdgeInsets.symmetric(horizontal: 1),
-                ),
-                headerStyle: HeaderStyle(
-                  formatButtonVisible: true,
-                  titleCentered: true,
-                  formatButtonShowsNext: false,
-                  formatButtonDecoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  formatButtonTextStyle: TextStyle(
-                    color: theme.colorScheme.onPrimary,
-                    fontSize: 12,
-                  ),
-                  titleTextStyle: textTheme.headlineSmall ?? const TextStyle(),
-                  leftChevronIcon: Icon(
-                    Icons.chevron_left,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                  rightChevronIcon: Icon(
-                    Icons.chevron_right,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                daysOfWeekStyle: DaysOfWeekStyle(
-                  weekdayStyle: (textTheme.labelMedium ?? const TextStyle()).copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                  weekendStyle: (textTheme.labelMedium ?? const TextStyle()).copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-
-            // Selected Day Events
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Selected Day Header
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.event,
-                          color: theme.colorScheme.primary,
-                          size: 24,
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Text(
-                          _selectedDay != null
-                              ? '${_selectedDay!.day} ${_getMonthName(_selectedDay!.month)} ${_selectedDay!.year}'
-                              : 'Bugün',
-                          style: textTheme.headlineSmall,
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${_getEventsForDay(_selectedDay ?? DateTime.now()).length} randevu',
-                          style: textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Events List
-                    Expanded(
-                      child: _getEventsForDay(_selectedDay ?? DateTime.now())
-                              .isEmpty
-                          ? const EmptyState(
-                              icon: Icons.event_busy,
-                              title: 'Bu tarihte randevu yok',
-                              message:
-                                  'Yeni randevu oluşturmak için + butonuna tıklayın',
-                            )
-                          : ListView.builder(
-                              itemCount: _getEventsForDay(
-                                      _selectedDay ?? DateTime.now())
-                                  .length,
-                              // Add cache extent for better scrolling performance
-                              cacheExtent: 100,
-                              itemBuilder: (context, index) {
-                                final appointment = _getEventsForDay(
-                                    _selectedDay ?? DateTime.now())[index];
-                                return Padding(
-                                  padding: const EdgeInsets.only(
-                                      bottom: AppSpacing.md),
-                                  child: AppointmentCard(
-                                    appointment: appointment,
-                                    compact: true,
-                                  ),
-                                );
-                              },
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          SectionTitle(fmtRelativeDay(context, _day)),
+          if (!past) ...[
+            TileGroup(children: [
+              if (weeklyOff)
+                AppTile(
+                    icon: Icons.event_busy_outlined,
+                    title: context.t('Haftalık kapalı gün', 'Weekly day off'),
+                    subtitle: context.t('Müsaitlik ayarlarından değiştirebilirsin.',
+                        'Change this in availability settings.'))
+              else ...[
+                SwitchTile(
+                    icon: Icons.event_busy_outlined,
+                    title: context.t('Günü randevuya kapat', 'Close this day'),
+                    value: closed,
+                    onChanged: _saving
+                        ? (_) {}
+                        : (v) => _toggleDay(session, v)),
+                if (!closed)
+                  AppTile(
+                      icon: Icons.more_time_rounded,
+                      title: context.t('Kapalı saatler', 'Blocked times'),
+                      subtitle: blocked.isEmpty
+                          ? context.t('Yok', 'None')
+                          : ([...blocked]..sort()).join(', '),
+                      onTap: () => _editHours(session)),
+              ],
+            ]),
+            const SizedBox(height: 14),
           ],
-        ),
+          if (selected.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                  context.t('Bu günde randevu yok.', 'No appointments this day.'),
+                  textAlign: TextAlign.center,
+                  style: txt(14.5, 500, c.textSecondary)),
+            ),
+          for (final a in selected)
+            Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: AppointmentTile(a)),
+        ],
       ),
     );
   }
+}
 
-  String _getMonthName(int month) {
-    switch (month) {
-      case 1:
-        return 'Ocak';
-      case 2:
-        return 'Şubat';
-      case 3:
-        return 'Mart';
-      case 4:
-        return 'Nisan';
-      case 5:
-        return 'Mayıs';
-      case 6:
-        return 'Haziran';
-      case 7:
-        return 'Temmuz';
-      case 8:
-        return 'Ağustos';
-      case 9:
-        return 'Eylül';
-      case 10:
-        return 'Ekim';
-      case 11:
-        return 'Kasım';
-      case 12:
-        return 'Aralık';
-      default:
-        return '';
+class _HoursEditor extends StatefulWidget {
+  final DateTime day;
+  final Session session;
+  final ValueChanged<List<String>> onSave;
+  const _HoursEditor(
+      {required this.day, required this.session, required this.onSave});
+
+  @override
+  State<_HoursEditor> createState() => _HoursEditorState();
+}
+
+class _HoursEditorState extends State<_HoursEditor> {
+  late final Set<String> _blocked = {
+    ...?widget.session.me.blockedTimeSlots[dateKey(widget.day)]
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final hours = widget.session.me.availableHours;
+    final times = <String>[];
+    final close = atTime(widget.day, hours['end'] ?? '18:00');
+    for (var t = atTime(widget.day, hours['start'] ?? '09:00');
+        t.isBefore(close);
+        t = t.add(const Duration(minutes: 30))) {
+      times.add(timeKey(t));
     }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(
+          context.t('Seçtiğin yarım saatlik dilimlere randevu alınamaz.',
+              "The half-hour slots you pick can't be booked."),
+          style: txt(14.5, 500, context.c.textSecondary)),
+      const SizedBox(height: 16),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final t in times)
+          PickChip(t,
+              selected: _blocked.contains(t),
+              onTap: () => setState(() =>
+                  _blocked.contains(t) ? _blocked.remove(t) : _blocked.add(t))),
+      ]),
+      const SizedBox(height: 24),
+      AppButton(context.t('Kaydet', 'Save'),
+          onPressed: () => widget.onSave(_blocked.toList()..sort())),
+    ]);
   }
 }

@@ -1,18 +1,21 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart' as apple_si;
-import 'package:provider/provider.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../services/auth_service.dart';
-import '../providers/theme_provider.dart';
-import '../providers/language_provider.dart';
-import '../design_system/components/buttons/primary_button.dart';
-import '../design_system/components/buttons/secondary_button.dart';
-import '../design_system/components/inputs/text_field_widget.dart';
-import '../design_system/tokens/app_colors.dart';
-import '../design_system/tokens/app_typography.dart';
-import '../design_system/tokens/app_spacing.dart';
-import '../design_system/tokens/app_animations.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/session.dart';
+import '../services/app_exception.dart';
+import '../ui/kit.dart';
+import 'auth_layout.dart';
+import 'register_screen.dart';
+
+final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
+
+String? validateEmail(BuildContext context, String v) =>
+    _emailPattern.hasMatch(v.trim())
+        ? null
+        : context.t(
+            'Geçerli bir e-posta adresi gir.', 'Enter a valid email address.');
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -21,765 +24,268 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _authService = AuthService();
-  
-  late AnimationController _fadeController;
-  late AnimationController _slideController;
-  late AnimationController _scaleController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-  late Animation<double> _scaleAnimation;
-
-  bool _isEmailLoading = false;
-  bool _isGoogleLoading = false;
-  bool _isAppleLoading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    
-    _fadeController = AnimationController(
-      duration: AppAnimations.slowest,
-      vsync: this,
-    );
-    
-    _slideController = AnimationController(
-      duration: AppAnimations.screenScale,
-      vsync: this,
-    );
-    
-    _scaleController = AnimationController(
-      duration: AppAnimations.slowest,
-      vsync: this,
-    );
-    
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeInOut,
-    ));
-    
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.3),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeOutCubic,
-    ));
-    
-    _scaleAnimation = Tween<double>(
-      begin: 0.8,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _scaleController,
-      curve: Curves.elasticOut,
-    ));
-    
-    _fadeController.forward();
-    Future.delayed(AppAnimations.staggerDelay, () {
-      _slideController.forward();
-    });
-    Future.delayed(AppAnimations.fadeIn, () {
-      _scaleController.forward();
-    });
-  }
+class _LoginScreenState extends State<LoginScreen> {
+  final _form = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _busy = false;
 
   @override
   void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    _fadeController.dispose();
-    _slideController.dispose();
-    _scaleController.dispose();
+    _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
   Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      _isEmailLoading = true;
-    });
-
+    if (_busy || !_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
     try {
-      final result = await _authService.signInWithEmailAndPassword(
-        _emailController.text.trim(),
-        _passwordController.text,
-      );
-      
-      if (result.user != null) {
-        // Check if user can login (verification status)
-        final canLogin = await _authService.canUserLogin(result.user!.uid);
-        
-        if (!canLogin) {
-          // Check if user is disabled
-          final isDisabled = await _authService.isUserDisabled(result.user!.uid);
-          
-          if (isDisabled) {
-            // Show disabled account dialog
-            _showDisabledAccountDialog(result.user!.uid);
-            return;
-          } else {
-            // Show verification required dialog
-            _showVerificationRequiredDialog(result.user!.uid);
-            return;
-          }
-        }
-      }
-      
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/dashboard');
-      }
+      await context
+          .read<Session>()
+          .auth
+          .signInWithEmailAndPassword(_email.text, _password.text);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        );
-      }
+      if (mounted) context.toastError(e);
     } finally {
-      if (mounted) {
-        setState(() {
-          _isEmailLoading = false;
-        });
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _googleLogin() async {
-    setState(() {
-      _isGoogleLoading = true;
-    });
-
-    try {
-      await _authService.signInWithGoogle();
-      
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/dashboard');
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isGoogleLoading = false;
-        });
-      }
+  Future<void> _forgot() async {
+    final auth = context.read<Session>().auth;
+    final sent = await showSheet<bool>(context,
+        title: context.t('Şifreni sıfırla', 'Reset your password'),
+        builder: (_) => _ResetForm(
+            initialEmail: _email.text, onSubmit: auth.resetPassword));
+    if (sent == true && mounted) {
+      context.toast(context.t(
+          'Bu e-posta kayıtlıysa sıfırlama bağlantısı gönderildi.',
+          'If that email is registered, a reset link is on its way.'));
     }
   }
-
-  Future<void> _appleLogin() async {
-    setState(() {
-      _isAppleLoading = true;
-    });
-
-    try {
-      await _authService.signInWithApple();
-      
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/dashboard');
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isAppleLoading = false;
-        });
-      }
-    }
-  }
-
-  void _showDisabledAccountDialog(String userId) {
-    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
-    final isDark = themeProvider.isDarkMode;
-    final colors = AppColors(isDark: isDark);
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          backgroundColor: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Row(
-            children: [
-              Icon(
-                Icons.block,
-                color: colors.error,
-                size: 28,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  'Hesap Devre Dışı',
-                  style: AppTypography.headingLarge.copyWith(
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'E-posta adresinizi doğrulamadığınız için hesabınız devre dışı bırakılmıştır.',
-                style: AppTypography.bodyMedium.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              Container(
-                padding: AppSpacing.paddingLG,
-                decoration: BoxDecoration(
-                  color: colors.warning.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colors.warning.withOpacity(0.3),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline,
-                      color: colors.warning,
-                      size: 20,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        'E-posta doğrulama bağlantısını tekrar göndermek için "Tekrar Gönder" butonuna tıklayın.',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'İptal',
-                style: AppTypography.labelLarge.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await _authService.sendEmailVerification();
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Doğrulama e-postası gönderildi!'),
-                      backgroundColor: colors.success,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  );
-                } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Hata: ${e.toString()}'),
-                      backgroundColor: colors.error,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colors.warning,
-                foregroundColor: isDark ? colors.textPrimary : Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(
-                'Tekrar Gönder',
-                style: AppTypography.labelLarge.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showVerificationRequiredDialog(String userId) {
-    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
-    final isDark = themeProvider.isDarkMode;
-    final colors = AppColors(isDark: isDark);
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          backgroundColor: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Row(
-            children: [
-              Icon(
-                Icons.warning,
-                color: colors.warning,
-                size: 28,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  'E-posta Doğrulama Gerekli',
-                  style: AppTypography.headingLarge.copyWith(
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Giriş yapabilmek için e-posta adresinizi doğrulamanız gerekmektedir.',
-                style: AppTypography.bodyMedium.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              Container(
-                padding: AppSpacing.paddingLG,
-                decoration: BoxDecoration(
-                  color: colors.info.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colors.info.withOpacity(0.3),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline,
-                      color: colors.info,
-                      size: 20,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        'E-posta kutunuzu kontrol edin ve doğrulama bağlantısına tıklayın.',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Tamam',
-                style: AppTypography.labelLarge.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await _authService.sendEmailVerification();
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Doğrulama e-postası tekrar gönderildi!'),
-                      backgroundColor: colors.success,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  );
-                } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Hata: ${e.toString()}'),
-                      backgroundColor: colors.error,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colors.info,
-                foregroundColor: isDark ? colors.textPrimary : Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(
-                'Tekrar Gönder',
-                style: AppTypography.labelLarge.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context);
-    final languageProvider = Provider.of<LanguageProvider>(context);
-    final isDark = themeProvider.isDarkMode;
-    final colors = AppColors(isDark: isDark);
-    
-    return Scaffold(
-      backgroundColor: colors.background,
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: isDark 
-                ? [
-                    colors.background,
-                    colors.surface,
-                    colors.background,
-                  ]
-                : [
-                    colors.background,
-                    colors.surface,
-                    colors.background,
-                  ],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+    final c = context.c;
+    return AuthLayout(
+      showBack: ModalRoute.canPopOf(context) ?? false,
+      children: [
+        if (!context.isWide) ...[
+          const Align(alignment: Alignment.centerLeft, child: BrandMark(size: 44)),
+          const SizedBox(height: 24),
+        ],
+        Text(context.t('Tekrar hoş geldin', 'Welcome back'),
+            style: txt(30, 800, c.textPrimary, spacing: -0.8, height: 1.15)),
+        const SizedBox(height: 6),
+        Text(
+            context.t('Randevularını görmek için giriş yap.',
+                'Sign in to see your appointments.'),
+            style: txt(15.5, 500, c.textSecondary)),
+        const SizedBox(height: 28),
+        AutofillGroup(
+          child: Form(
+            key: _form,
+            child: Column(children: [
+              AppField(
+                controller: _email,
+                label: context.t('E-posta', 'Email'),
+                hint: 'ornek@eposta.com',
+                icon: Icons.mail_outline_rounded,
+                keyboard: TextInputType.emailAddress,
+                autofill: const [AutofillHints.email],
+                validator: (v) => validateEmail(context, v),
+              ),
+              const SizedBox(height: 16),
+              AppField(
+                controller: _password,
+                label: context.t('Şifre', 'Password'),
+                icon: Icons.lock_outline_rounded,
+                password: true,
+                action: TextInputAction.done,
+                autofill: const [AutofillHints.password],
+                onSubmitted: (_) => _login(),
+                validator: (v) => v.isEmpty
+                    ? context.t('Şifreni gir.', 'Enter your password.')
+                    : null,
+              ),
+            ]),
           ),
         ),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return SingleChildScrollView(
-                padding: AppSpacing.screenPadding,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight - 48,
-                  ),
-                  child: IntrinsicHeight(
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const SizedBox(height: AppSpacing.xl),
-                  
-                          // Back Button
-                          SlideTransition(
-                            position: _slideAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: colors.surfaceVariant,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: IconButton(
-                                    onPressed: () => Navigator.pop(context),
-                                    icon: Icon(
-                                      Icons.arrow_back_ios_rounded,
-                                      color: colors.textPrimary,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                  
-                          const SizedBox(height: AppSpacing.huge),
-                  
-                          // App Icon
-                          ScaleTransition(
-                            scale: _scaleAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: Image.asset(
-                                'icons/randeups_icon.png',
-                                width: 120,
-                                height: 120,
-                              ),
-                            ),
-                          ),
-                  
-                          const SizedBox(height: AppSpacing.lg),
-
-                          // Tagline
-                          SlideTransition(
-                            position: _slideAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: Column(
-                                children: [
-                                  Text(
-                                    'Planla. Takip Et. Rahatla.',
-                                    style: AppTypography.headingMedium.copyWith(
-                                      color: colors.primary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  const SizedBox(height: AppSpacing.sm),
-                                  Text(
-                                    'Hayatın hızına yetişmek için ihtiyacın olan tek takvim asistanı.',
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                  
-                          const SizedBox(height: AppSpacing.xxl),
-                  
-                          // Title
-                          SlideTransition(
-                            position: _slideAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: Text(
-                                languageProvider.getText('welcome_title_with_emoji'),
-                                style: AppTypography.displayMedium.copyWith(
-                                  color: colors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          ),
-                  
-                          const SizedBox(height: AppSpacing.sm),
-                  
-                          SlideTransition(
-                            position: _slideAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: Text(
-                                languageProvider.getText('welcome_subtitle'),
-                                style: AppTypography.bodyLarge.copyWith(
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ),
-                  
-                          const SizedBox(height: AppSpacing.huge),
-                  
-                          // Form
-                          SlideTransition(
-                            position: _slideAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: Column(
-                                children: [
-                                  TextFieldWidget(
-                                    controller: _emailController,
-                                    label: languageProvider.getText('email_address'),
-                                    hint: languageProvider.getText('email_address'),
-                                    keyboardType: TextInputType.emailAddress,
-                                    prefixIcon: Icon(
-                                      Icons.email_outlined,
-                                      color: colors.textTertiary,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  
-                                  const SizedBox(height: AppSpacing.lg),
-                                  
-                                  TextFieldWidget(
-                                    controller: _passwordController,
-                                    label: languageProvider.getText('password'),
-                                    hint: languageProvider.getText('password'),
-                                    obscureText: true,
-                                    showPasswordToggle: true,
-                                    prefixIcon: Icon(
-                                      Icons.lock_outlined,
-                                      color: colors.textTertiary,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  
-                                  const SizedBox(height: AppSpacing.xxl),
-                                  
-                                  PrimaryButton(
-                                    text: _isEmailLoading 
-                                        ? languageProvider.getText('login_loading') 
-                                        : languageProvider.getText('login'),
-                                    onPressed: _login,
-                                    isLoading: _isEmailLoading,
-                                    icon: Icons.login,
-                                    width: double.infinity,
-                                  ),
-                                  
-                                  const SizedBox(height: AppSpacing.xl),
-                                  
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Container(
-                                          height: 1,
-                                          color: colors.border,
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: AppSpacing.horizontalLG,
-                                        child: Text(
-                                          languageProvider.getText('or'),
-                                          style: AppTypography.bodyMedium.copyWith(
-                                            color: colors.textSecondary,
-                                          ),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: Container(
-                                          height: 1,
-                                          color: colors.border,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  
-                                  const SizedBox(height: AppSpacing.xl),
-                                  
-                                  SecondaryButton(
-                                    text: _isGoogleLoading 
-                                        ? languageProvider.getText('login_loading') 
-                                        : languageProvider.getText('google_login'),
-                                    onPressed: _googleLogin,
-                                    isLoading: _isGoogleLoading,
-                                    icon: Icons.g_mobiledata,
-                                    width: double.infinity,
-                                  ),
-                                  
-                                  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) ...[
-                                    const SizedBox(height: AppSpacing.md),
-                                    SecondaryButton(
-                                      text: _isAppleLoading
-                                          ? languageProvider.getText('login_loading')
-                                          : 'Apple ile Giriş Yap',
-                                      onPressed: _appleLogin,
-                                      isLoading: _isAppleLoading,
-                                      icon: Icons.apple,
-                                      width: double.infinity,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                  
-                          const SizedBox(height: AppSpacing.xxl),
-                  
-                          // Register Link
-                          SlideTransition(
-                            position: _slideAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    '${languageProvider.getText('dont_have_account')} ',
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    onTap: () => Navigator.pushNamed(context, '/register'),
-                                    child: Text(
-                                      languageProvider.getText('sign_up_link'),
-                                      style: AppTypography.bodyMedium.copyWith(
-                                        color: colors.primary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                  
-                          const SizedBox(height: AppSpacing.huge),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _forgot,
+            child: Text(context.t('Şifremi unuttum', 'Forgot password'),
+                style: txt(14, 700, c.link)),
           ),
         ),
-      ),
+        const SizedBox(height: 8),
+        AppButton(context.t('Giriş yap', 'Sign in'),
+            loading: _busy, onPressed: _login),
+        const SocialSignIn(),
+        const SizedBox(height: 20),
+        SwitchAuthLink(
+          question: context.t('Hesabın yok mu?', 'New here?'),
+          action: context.t('Hesap oluştur', 'Create account'),
+          onTap: () => context.push(const RegisterScreen()),
+        ),
+      ],
     );
   }
+}
+
+class SwitchAuthLink extends StatelessWidget {
+  final String question;
+  final String action;
+  final VoidCallback onTap;
+  const SwitchAuthLink(
+      {super.key,
+      required this.question,
+      required this.action,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(question, style: txt(15, 500, context.c.textSecondary)),
+          TextButton(
+              onPressed: onTap,
+              child: Text(action, style: txt(15, 700, context.c.link))),
+        ],
+      );
+}
+
+class SocialSignIn extends StatefulWidget {
+  const SocialSignIn({super.key});
+
+  @override
+  State<SocialSignIn> createState() => _SocialSignInState();
+}
+
+class _SocialSignInState extends State<SocialSignIn> {
+  String? _busy;
+
+  Future<void> _run(String id, Future<void> Function() signIn) async {
+    if (_busy != null) return;
+    setState(() => _busy = id);
+    try {
+      await signIn();
+    } on CancelledException {
+      // Kullanıcı vazgeçti.
+    } catch (e) {
+      if (mounted) context.toastError(e);
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final auth = context.read<Session>().auth;
+    final apple = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Row(children: [
+          Expanded(child: Divider(color: c.border)),
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text(context.t('veya', 'or'),
+                  style: txt(13, 600, c.textSecondary))),
+          Expanded(child: Divider(color: c.border)),
+        ]),
+      ),
+      AppButton(context.t('Google ile devam et', 'Continue with Google'),
+          kind: ButtonKind.outline,
+          loading: _busy == 'google',
+          leading: SvgPicture.asset('assets/icons/google_icon.svg',
+              width: 20, height: 20),
+          onPressed: () => _run('google', auth.signInWithGoogle)),
+      if (apple) ...[
+        const SizedBox(height: 12),
+        AppButton(context.t('Apple ile devam et', 'Continue with Apple'),
+            kind: ButtonKind.outline,
+            icon: Icons.apple,
+            loading: _busy == 'apple',
+            onPressed: () => _run('apple', auth.signInWithApple)),
+      ],
+    ]);
+  }
+}
+
+class _ResetForm extends StatefulWidget {
+  final String initialEmail;
+  final Future<void> Function(String) onSubmit;
+  const _ResetForm({required this.initialEmail, required this.onSubmit});
+
+  @override
+  State<_ResetForm> createState() => _ResetFormState();
+}
+
+class _ResetFormState extends State<_ResetForm> {
+  final _form = GlobalKey<FormState>();
+  late final _email = TextEditingController(text: widget.initialEmail);
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onSubmit(_email.text);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e is AppException ? context.t(e.tr, e.en) : '$e';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+                context.t('E-postana yeni şifre belirleyebileceğin bir bağlantı gönderelim.',
+                    "We'll email you a link to set a new password."),
+                style: txt(15, 500, context.c.textSecondary, height: 1.5)),
+            const SizedBox(height: 18),
+            AppField(
+              controller: _email,
+              label: context.t('E-posta', 'Email'),
+              icon: Icons.mail_outline_rounded,
+              keyboard: TextInputType.emailAddress,
+              action: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
+              validator: (v) => validateEmail(context, v),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: txt(13, 600, context.c.error)),
+            ],
+            const SizedBox(height: 20),
+            AppButton(context.t('Bağlantı gönder', 'Send link'),
+                loading: _busy, onPressed: _submit),
+          ],
+        ),
+      );
 }

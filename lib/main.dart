@@ -1,429 +1,177 @@
 import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:provider/provider.dart';
+
 import 'config/firebase_config.dart';
-import 'providers/theme_provider.dart';
+import 'design_system/tokens/app_colors.dart';
+import 'models/notification_model.dart';
 import 'providers/language_provider.dart';
-import 'services/ad_service.dart';
-import 'screens/onboarding_screen.dart';
-import 'screens/preference_setup_screen.dart';
-import 'screens/home_screen.dart';
-import 'screens/login_screen.dart';
-import 'screens/register_screen.dart';
-import 'screens/settings_screen.dart';
-import 'screens/privacy_settings_screen.dart';
-import 'screens/profile_screen.dart';
-import 'screens/edit_profile_screen.dart';
-import 'screens/discover_screen.dart';
-import 'screens/dashboard_screen.dart';
-import 'screens/create_appointment_screen.dart';
-import 'screens/messages_screen.dart';
-import 'screens/chat_screen.dart';
-import 'screens/appointments_screen.dart';
+import 'providers/session.dart';
+import 'providers/theme_provider.dart';
 import 'screens/notifications_screen.dart';
-import 'screens/calendar_screen.dart';
-import 'screens/appointment_settings_screen.dart';
-import 'screens/followers_following_screen.dart';
-import 'screens/help_screen.dart';
-import 'screens/about_screen.dart';
-import 'screens/support_screen.dart';
-import 'services/auth_service.dart';
+import 'ui/kit.dart';
 import 'widgets/auth_wrapper.dart';
-import 'widgets/page_with_floating_settings.dart';
-import 'design_system/transitions/page_transitions.dart';
 
-void main() async {
-  // Global error handling
-  FlutterError.onError = (FlutterErrorDetails details) {
-    FlutterError.presentError(details);
-    print('Flutter Error: ${details.exception}');
-    print('Stack trace: ${details.stack}');
-  };
-
-  // Zone error handling for async errors
-  runZonedGuarded(() async {
-    WidgetsFlutterBinding.ensureInitialized();
-
-    // Sadece dikey (portrait) modu zorla - tüm platformlar için
-    await SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
-
-    try {
-      await FirebaseConfig.initializeFirebase();
-    } catch (e) {
-      print('Firebase initialization error in main: $e');
-      // Firebase hatası olsa bile uygulamayı başlat
-    }
-
-    try {
-      await initializeDateFormatting('tr_TR', null);
-    } catch (e) {
-      print('Date formatting initialization error: $e');
-      // Date formatting hatası olsa bile uygulamayı başlat
-    }
-
-    try {
-      await AdService.initialize();
-    } catch (e) {
-      print('AdMob initialization error: $e');
-      // AdMob hatası olsa bile uygulamayı başlat
-    }
-
-    runApp(const MyApp());
-  }, (error, stack) {
-    print('Zone error: $error');
-    print('Stack trace: $stack');
-  });
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting();
+  if (!kIsWeb) {
+    await SystemChrome.setPreferredOrientations(
+        [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+  await _boot();
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(
-          create: (_) {
-            try {
-              return ThemeProvider();
-            } catch (e) {
-              print('Error creating ThemeProvider: $e');
-              // Fallback provider oluştur
-              return ThemeProvider();
-            }
-          },
-        ),
-        ChangeNotifierProvider(
-          create: (_) {
-            try {
-              return LanguageProvider();
-            } catch (e) {
-              print('Error creating LanguageProvider: $e');
-              // Fallback provider oluştur
-              return LanguageProvider();
-            }
-          },
-        ),
-        Provider<AuthService>(
-          create: (_) {
-            try {
-              return AuthService();
-            } catch (e) {
-              print('Error creating AuthService: $e');
-              return AuthService();
-            }
-          },
-        ),
-      ],
-      child: const _AppWithObserver(),
-    );
+Future<void> _boot() async {
+  try {
+    await FirebaseConfig.initializeFirebase();
+    runApp(const RandeupsApp());
+  } catch (e) {
+    debugPrint('Startup failed: $e');
+    runApp(const _StartupError());
   }
 }
 
-class _AppWithObserver extends StatefulWidget {
-  const _AppWithObserver();
+class RandeupsApp extends StatelessWidget {
+  const RandeupsApp({super.key});
 
   @override
-  State<_AppWithObserver> createState() => _AppWithObserverState();
+  Widget build(BuildContext context) => MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+          ChangeNotifierProvider(create: (_) => LanguageProvider()),
+          ChangeNotifierProvider(create: (_) => Session()),
+        ],
+        child: const _App(),
+      );
 }
 
-class _AppWithObserverState extends State<_AppWithObserver>
-    with WidgetsBindingObserver {
+class _App extends StatefulWidget {
+  const _App();
+  @override
+  State<_App> createState() => _AppState();
+}
+
+class _AppState extends State<_App> with WidgetsBindingObserver {
+  final _navigator = GlobalKey<NavigatorState>();
+  String? _userId;
+  late final StreamSubscription<NotificationModel> _arrivals;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    context.read<Session>().addListener(_onSession);
+    _arrivals = context.read<Session>().arrivals.listen(_announce);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _arrivals.cancel();
     super.dispose();
   }
 
-  @override
-  void didChangePlatformBrightness() {
-    // Sistem teması değiştiğinde ThemeProvider'ı güncelle
-    if (mounted) {
-      final brightness =
-          WidgetsBinding.instance.platformDispatcher.platformBrightness;
-      context.read<ThemeProvider>().updateSystemTheme(brightness);
-    }
+  /// Uygulama açıkken gelen bildirimi üstte göster; dokununca ilgili yer açılır.
+  void _announce(NotificationModel n) {
+    final nav = _navigator.currentState;
+    final overlay = nav?.overlay;
+    if (nav == null || overlay == null) return;
+    final english =
+        context.read<LanguageProvider>().currentLanguage == 'en';
+    final (title, message) = notificationText(n, english: english);
+    showToast(overlay,
+        title: title,
+        message: message,
+        icon: notificationLook(n.type, const AppColors(isDark: false)).$1,
+        color: (c) => notificationLook(n.type, c).$2,
+        fromTop: true,
+        stay: const Duration(seconds: 5),
+        onTap: () => openNotification(nav.context, n));
+  }
+
+  /// Giriş veya çıkışta açık alt ekranları kapatıp köke dön.
+  void _onSession() {
+    final id = context.read<Session>().userId;
+    if (id == _userId) return;
+    _userId = id;
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _navigator.currentState?.popUntil((r) => r.isFirst));
   }
 
   @override
+  void didChangePlatformBrightness() =>
+      context.read<ThemeProvider>().updateSystemTheme(
+          WidgetsBinding.instance.platformDispatcher.platformBrightness);
+
+  @override
   void didChangeLocales(List<Locale>? locales) {
-    // Sistem dili değiştiğinde LanguageProvider'ı güncelle
-    if (mounted && locales != null && locales.isNotEmpty) {
+    if (locales != null && locales.isNotEmpty) {
       context.read<LanguageProvider>().updateSystemLanguage(locales.first);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ThemeProvider>(
-      builder: (context, themeProvider, child) {
-        try {
-          return MaterialApp(
-            title: 'Randeups',
-            debugShowCheckedModeBanner: false,
-            builder: (context, child) {
-              // Error boundary - tüm widget tree'yi sarmalıyoruz
-              return MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: TextScaler.linear(1.0)),
-                child: child ?? const SizedBox(),
-              );
-            },
-            localizationsDelegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: const [
-              Locale('tr', 'TR'), // Türkçe
-              Locale('en', 'US'), // İngilizce
-            ],
-            locale: const Locale('tr', 'TR'), // Varsayılan dil Türkçe
-            theme: themeProvider.lightTheme.copyWith(
-              pageTransitionsTheme: const PageTransitionsTheme(
-                builders: {
-                  TargetPlatform.android: CustomPageTransitionsBuilder(),
-                  TargetPlatform.iOS: CustomPageTransitionsBuilder(),
-                  TargetPlatform.linux: CustomPageTransitionsBuilder(),
-                  TargetPlatform.macOS: CustomPageTransitionsBuilder(),
-                  TargetPlatform.windows: CustomPageTransitionsBuilder(),
-                },
-              ),
-            ),
-            darkTheme: themeProvider.darkTheme.copyWith(
-              pageTransitionsTheme: const PageTransitionsTheme(
-                builders: {
-                  TargetPlatform.android: CustomPageTransitionsBuilder(),
-                  TargetPlatform.iOS: CustomPageTransitionsBuilder(),
-                  TargetPlatform.linux: CustomPageTransitionsBuilder(),
-                  TargetPlatform.macOS: CustomPageTransitionsBuilder(),
-                  TargetPlatform.windows: CustomPageTransitionsBuilder(),
-                },
-              ),
-            ),
-            themeMode:
-                themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-            home: Builder(
-              builder: (context) {
-                try {
-                  return const AuthWrapper();
-                } catch (e, stackTrace) {
-                  print('Error building AuthWrapper: $e');
-                  print('Stack trace: $stackTrace');
-                  return Scaffold(
-                    body: Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.error_outline,
-                              size: 48, color: Colors.red),
-                          const SizedBox(height: 16),
-                          const Text('Uygulama başlatılamadı'),
-                          const SizedBox(height: 8),
-                          Text('$e', style: const TextStyle(fontSize: 12)),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-              },
-            ),
-            routes: {
-              '/onboarding': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    showBannerAd: false,
-                    child: OnboardingScreen(), // Don't show on onboarding
-                  ),
-              '/preferences': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    showBannerAd: false,
-                    child: PreferenceSetupScreen(),
-                  ),
-              '/home': (context) => const PageWithFloatingSettings(
-                    child: HomeScreen(),
-                  ),
-              '/login': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    showBannerAd: false,
-                    child: LoginScreen(),
-                  ),
-              '/register': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    showBannerAd: false,
-                    child: RegisterScreen(),
-                  ),
-              '/settings': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: SettingsScreen(),
-                  ),
-              '/privacy-settings': (context) => const PageWithFloatingSettings(
-                    child: PrivacySettingsScreen(),
-                    showFloatingSettings: false,
-                  ),
-              // '/profile' route removed - handled in onGenerateRoute to support userId parameter
-              '/edit-profile': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: EditProfileScreen(),
-                  ),
-              '/discover': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: DiscoverScreen(),
-                  ),
-              '/dashboard': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: DashboardScreen(),
-                  ),
-              '/create-appointment': (context) =>
-                  const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: CreateAppointmentScreen(),
-                  ),
-              // '/appointments' route removed - handled in onGenerateRoute to ensure refresh
-              '/messages': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: MessagesScreen(),
-                  ),
-              '/notifications': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: NotificationsScreen(),
-                  ),
-              '/calendar': (context) => const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: CalendarScreen(),
-                  ),
-              '/appointment-settings': (context) =>
-                  const PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: AppointmentSettingsScreen(),
-                  ),
-              '/help': (context) => const PageWithFloatingSettings(
-                    child: HelpScreen(),
-                    showFloatingSettings: false,
-                  ),
-              '/about': (context) => const PageWithFloatingSettings(
-                    child: AboutScreen(),
-                    showFloatingSettings: false,
-                  ),
-              '/support': (context) => const PageWithFloatingSettings(
-                    child: SupportScreen(),
-                    showFloatingSettings: false,
-                  ),
-            },
-            onGenerateRoute: (settings) {
-              // Backward compatibility: map legacy '/main' to '/home'
-              if (settings.name == '/main') {
-                return SlidePageTransition(
-                  page: const PageWithFloatingSettings(
-                    child: HomeScreen(),
-                  ),
-                  settings: const RouteSettings(name: '/home'),
-                );
-              }
-
-              // Handle profile route with user ID
-              if (settings.name == '/profile') {
-                print(
-                    'Profile route called with arguments: ${settings.arguments}');
-                final String? userId = settings.arguments as String?;
-                print('Navigating to profile with userId: $userId');
-                return SlidePageTransition(
-                  page: PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: ProfileScreen(userId: userId),
-                  ),
-                  settings: settings,
-                );
-              }
-
-              // Handle chat route with arguments
-              if (settings.name == '/chat' && settings.arguments != null) {
-                final args = settings.arguments as Map<String, dynamic>;
-                final userId = args['userId'] as String;
-                final userName = args['userName'] as String;
-                return SlidePageTransition(
-                  page: PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: ChatScreen(userId: userId, userName: userName),
-                  ),
-                  settings: settings,
-                );
-              }
-
-              // Handle followers/following route with arguments
-              if (settings.name == '/followers-following' &&
-                  settings.arguments != null) {
-                final args = settings.arguments as Map<String, dynamic>;
-                final userId = args['userId'] as String;
-                final initialTab = args['initialTab'] as int? ?? 0;
-                return SlidePageTransition(
-                  page: PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: FollowersFollowingScreen(
-                      userId: userId,
-                      initialTab: initialTab,
-                    ),
-                  ),
-                  settings: settings,
-                );
-              }
-
-              // Handle appointments route
-              if (settings.name == '/appointments') {
-                return SlidePageTransition(
-                  page: PageWithFloatingSettings(
-                    showFloatingSettings: false,
-                    child: AppointmentsScreen(),
-                  ),
-                  settings: settings,
-                );
-              }
-
-              return null;
-            },
-            onUnknownRoute: (settings) => SlidePageTransition(
-              page: const PageWithFloatingSettings(
-                child: HomeScreen(),
-              ),
-              settings: const RouteSettings(name: '/home'),
-            ),
-          );
-        } catch (e, stackTrace) {
-          print('Error building MaterialApp: $e');
-          print('Stack trace: $stackTrace');
-          // Hata durumunda basit bir MaterialApp döndür
-          return MaterialApp(
-            title: 'Randeups',
-            debugShowCheckedModeBanner: false,
-            home: Scaffold(
-              body: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.error_outline,
-                        size: 48, color: Colors.red),
-                    const SizedBox(height: 16),
-                    const Text('Bir hata oluştu'),
-                    const SizedBox(height: 8),
-                    Text('$e', style: const TextStyle(fontSize: 12)),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }
+    final theme = context.watch<ThemeProvider>();
+    final language = context.watch<LanguageProvider>().currentLanguage;
+    return MaterialApp(
+      title: 'Randeups',
+      debugShowCheckedModeBanner: false,
+      navigatorKey: _navigator,
+      locale: language == 'en' ? const Locale('en', 'US') : const Locale('tr', 'TR'),
+      supportedLocales: const [Locale('tr', 'TR'), Locale('en', 'US')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: theme.lightTheme,
+      darkTheme: theme.darkTheme,
+      themeMode: theme.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      builder: (context, child) {
+        final dark = context.isDark;
+        // Büyük yazı tercihini uygula ama yerleşimi bozacak uçları sınırla.
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+            statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarIconBrightness:
+                dark ? Brightness.light : Brightness.dark,
+          ),
+          child: MediaQuery.withClampedTextScaling(
+              minScaleFactor: 0.9, maxScaleFactor: 1.3, child: child!),
+        );
       },
+      home: const AuthWrapper(),
     );
   }
+}
+
+class _StartupError extends StatelessWidget {
+  const _StartupError();
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Builder(
+          builder: (context) => const Scaffold(
+            body: EmptyView(
+              icon: Icons.cloud_off_rounded,
+              title: 'Randeups başlatılamadı',
+              message: 'Bağlantını kontrol edip tekrar dene.',
+              action: 'Tekrar dene',
+              onAction: _boot,
+            ),
+          ),
+        ),
+      );
 }

@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 
 /// Typography system for the application
 class AppTypography {
-  static const fontFamily = 'Poppins';
+  static const fontFamily = 'Manrope';
 
   // Display Styles
   static const displayLarge = TextStyle(
     fontFamily: fontFamily,
     fontSize: 32,
     fontWeight: FontWeight.w700,
+    fontVariations: [FontVariation('wght', 700)],
     letterSpacing: -0.5,
     height: 1.2,
   );
@@ -17,6 +18,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 28,
     fontWeight: FontWeight.w700,
+    fontVariations: [FontVariation('wght', 700)],
     letterSpacing: -0.5,
     height: 1.2,
   );
@@ -25,6 +27,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 24,
     fontWeight: FontWeight.w600,
+    fontVariations: [FontVariation('wght', 600)],
     letterSpacing: -0.3,
     height: 1.3,
   );
@@ -34,6 +37,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 20,
     fontWeight: FontWeight.w600,
+    fontVariations: [FontVariation('wght', 600)],
     letterSpacing: -0.2,
     height: 1.3,
   );
@@ -42,6 +46,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
+    fontVariations: [FontVariation('wght', 600)],
     height: 1.4,
   );
 
@@ -49,6 +54,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w600,
+    fontVariations: [FontVariation('wght', 600)],
     height: 1.4,
   );
 
@@ -57,6 +63,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w400,
+    fontVariations: [FontVariation('wght', 400)],
     height: 1.5,
   );
 
@@ -64,6 +71,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w400,
+    fontVariations: [FontVariation('wght', 400)],
     height: 1.5,
   );
 
@@ -71,6 +79,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 12,
     fontWeight: FontWeight.w400,
+    fontVariations: [FontVariation('wght', 400)],
     height: 1.4,
   );
 
@@ -79,6 +88,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w500,
+    fontVariations: [FontVariation('wght', 500)],
     letterSpacing: 0.1,
   );
 
@@ -86,6 +96,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 12,
     fontWeight: FontWeight.w500,
+    fontVariations: [FontVariation('wght', 500)],
     letterSpacing: 0.5,
   );
 
@@ -93,6 +104,7 @@ class AppTypography {
     fontFamily: fontFamily,
     fontSize: 10,
     fontWeight: FontWeight.w500,
+    fontVariations: [FontVariation('wght', 500)],
     letterSpacing: 0.5,
   );
 }

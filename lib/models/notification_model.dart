@@ -48,7 +48,7 @@ class NotificationModel {
         (e) => e.toString() == 'NotificationType.${map['type']}',
         orElse: () => NotificationType.system,
       ),
-      timestamp: (map['timestamp'] as Timestamp).toDate(),
+      timestamp: (map['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
       isRead: map['isRead'] ?? false,
       senderId: map['senderId'],
       appointmentId: map['appointmentId'],

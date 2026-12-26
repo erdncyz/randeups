@@ -27,6 +27,7 @@ class AppointmentModel {
   final bool requiresFollowRequest; // Takip isteği gerekli mi?
   final List<String> deletedBy; // Randevuyu silen kullanıcıların ID'leri
   final int? durationMinutes; // Randevu süresi (dakika)
+  final num? price; // İşletme hizmet ücreti
 
   AppointmentModel({
     required this.id,
@@ -46,7 +47,14 @@ class AppointmentModel {
     this.requiresFollowRequest = false,
     this.deletedBy = const [],
     this.durationMinutes,
+    this.price,
   });
+
+  int get duration => durationMinutes ?? 60;
+  DateTime get endTime => dateTime.add(Duration(minutes: duration));
+  bool get isPast => endTime.isBefore(DateTime.now());
+  bool overlaps(DateTime start, DateTime end) =>
+      start.isBefore(endTime) && end.isAfter(dateTime);
 
   factory AppointmentModel.fromMap(Map<String, dynamic> map) {
     return AppointmentModel(
@@ -61,7 +69,7 @@ class AppointmentModel {
         (e) => e.toString() == 'AppointmentStatus.${map['status']}',
         orElse: () => AppointmentStatus.pending,
       ),
-      createdAt: (map['createdAt'] as Timestamp).toDate(),
+      createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       acceptedAt: map['acceptedAt'] != null
           ? (map['acceptedAt'] as Timestamp).toDate()
           : null,
@@ -76,6 +84,7 @@ class AppointmentModel {
       requiresFollowRequest: map['requiresFollowRequest'] ?? false,
       deletedBy: List<String>.from(map['deletedBy'] ?? []),
       durationMinutes: map['durationMinutes'],
+      price: map['price'],
     );
   }
 
@@ -99,6 +108,7 @@ class AppointmentModel {
       'requiresFollowRequest': requiresFollowRequest,
       'deletedBy': deletedBy,
       'durationMinutes': durationMinutes,
+      'price': price,
     };
   }
 
@@ -140,6 +150,7 @@ class AppointmentModel {
           requiresFollowRequest ?? this.requiresFollowRequest,
       deletedBy: deletedBy ?? this.deletedBy,
       durationMinutes: durationMinutes ?? this.durationMinutes,
+      price: price,
     );
   }
 }

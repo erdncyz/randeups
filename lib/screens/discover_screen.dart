@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../models/user_model.dart';
-import '../services/auth_service.dart';
-import '../design_system/patterns/screen_wrapper.dart';
-import '../design_system/components/cards/user_card.dart';
-import '../design_system/components/inputs/text_field_widget.dart';
-import '../design_system/components/navigation/app_bar_widget.dart';
-import '../design_system/components/feedback/empty_state.dart';
-import '../design_system/tokens/app_colors.dart';
-import '../design_system/tokens/app_animations.dart';
+import '../providers/session.dart';
+import '../ui/categories.dart';
+import '../ui/kit.dart';
+import 'profile_screen.dart';
+
+/// Türkçe büyük/küçük harf ve aksan farklarını yok sayan arama metni.
+String foldText(String s) {
+  const map = {
+    'İ': 'i', 'I': 'i', 'ı': 'i', 'Ş': 's', 'ş': 's', 'Ğ': 'g', 'ğ': 'g',
+    'Ü': 'u', 'ü': 'u', 'Ö': 'o', 'ö': 'o', 'Ç': 'c', 'ç': 'c', //
+  };
+  return s.split('').map((ch) => map[ch] ?? ch).join().toLowerCase();
+}
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -16,274 +23,201 @@ class DiscoverScreen extends StatefulWidget {
   State<DiscoverScreen> createState() => _DiscoverScreenState();
 }
 
-class _DiscoverScreenState extends State<DiscoverScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-
-  final AuthService _authService = AuthService();
-  final TextEditingController _searchController = TextEditingController();
-  List<UserModel> _users = [];
-  bool _isLoading = true;
-  String _searchQuery = '';
-  List<String> _followingUsers = [];
-  List<String> _blockedUsers = [];
+class _DiscoverScreenState extends State<DiscoverScreen> {
+  final _search = TextEditingController();
+  List<UserModel>? _users;
+  bool _failed = false;
+  String _kind = 'all';
+  String? _category;
 
   @override
   void initState() {
     super.initState();
-
-    _animationController = AnimationController(
-      duration: AppAnimations.fadeIn,
-      vsync: this,
-    );
-
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: AppAnimations.easeInOut,
-    ));
-
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.1),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: AppAnimations.easeOut,
-    ));
-
-    _loadUsers();
+    _load();
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
-    _animationController.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  Future<void> _loadUsers() async {
+  Future<void> _load() async {
+    final session = context.read<Session>();
     try {
-      final users = await _authService.getAllUsers();
-      final currentUser = await _authService.getCurrentUserProfile();
-
+      final users = await session.auth.getAllUsers();
+      users.forEach(session.remember);
       if (mounted) {
         setState(() {
           _users = users;
-          _followingUsers = currentUser.following;
-          _blockedUsers = currentUser.blockedUsers;
-          _isLoading = false;
+          _failed = false;
         });
-        _animationController.forward();
       }
     } catch (e) {
-      print('Error loading users: $e');
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Kullanıcılar yüklenemedi: ${e.toString()}'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      debugPrint('Discover failed: $e');
+      if (mounted) setState(() => _failed = _users == null);
     }
   }
 
-  Future<void> _toggleFollow(UserModel user) async {
-    try {
-      if (_followingUsers.contains(user.id)) {
-        await _authService.unfollowUser(user.id);
-        if (mounted) {
-          setState(() {
-            _followingUsers.remove(user.id);
-          });
-        }
-      } else {
-        await _authService.followUser(user.id);
-        if (mounted) {
-          setState(() {
-            _followingUsers.add(user.id);
-          });
-        }
+  List<UserModel> _visible(BuildContext context, UserModel me) {
+    final q = foldText(_search.text.trim());
+    return (_users ?? []).where((u) {
+      if (me.blockedUsers.contains(u.id) || u.blockedUsers.contains(me.id)) {
+        return false;
       }
-    } catch (e) {
-      print('Follow/Unfollow error: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Hata: ${e.toString()}'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+      if (_kind != 'all' && u.isBusiness != (_kind == 'business')) {
+        return false;
       }
-    }
-  }
-
-  List<UserModel> get _filteredUsers {
-    // Filter out current user
-    final currentUserId = _authService.currentUser?.uid;
-    var filteredList =
-        _users.where((user) => user.id != currentUserId && !_blockedUsers.contains(user.id)).toList();
-
-    // Apply search filter if query is not empty
-    if (_searchQuery.isNotEmpty) {
-      filteredList = filteredList.where((user) {
-        return user.displayName
-                .toLowerCase()
-                .contains(_searchQuery.toLowerCase()) ||
-            (user.bio?.toLowerCase().contains(_searchQuery.toLowerCase()) ??
-                false) ||
-            user.interests.any((interest) =>
-                interest.toLowerCase().contains(_searchQuery.toLowerCase()));
-      }).toList();
-    }
-
-    return filteredList;
+      if (_kind == 'business' && _category != null && u.category != _category) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return foldText([
+        u.displayName,
+        u.bio ?? '',
+        u.address,
+        ...u.interests,
+        ...u.services.map((s) => s.name),
+        if (u.isBusiness) categoryName(context, u.category),
+      ].join(' '))
+          .contains(q);
+    }).toList()
+      ..sort((a, b) => b.followers.length.compareTo(a.followers.length));
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final colors = AppColors(isDark: isDark);
-
-    return Scaffold(
-      appBar: AppBarWidget(
-        title: 'Kullanıcıları Keşfet',
-        showBackButton: true,
-      ),
-      body: ListScreenWrapper(
-        isLoading: _isLoading,
-        loadingMessage: 'Kullanıcılar yükleniyor...',
-        onRefresh: _loadUsers,
-        child: Column(
-          children: [
-            // Search Bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: SlideTransition(
-                position: _slideAnimation,
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: TextFieldWidget(
-                    controller: _searchController,
-                    hint: 'İsim, biyografi veya ilgi alanlarına göre ara...',
-                    prefixIcon: Icon(
-                      Icons.search,
-                      color: colors.primary,
-                    ),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: Icon(
-                              Icons.clear,
-                              color: colors.textTertiary,
-                            ),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() {
-                                _searchQuery = '';
-                              });
-                            },
-                          )
-                        : null,
-                    onChanged: (value) {
-                      setState(() {
-                        _searchQuery = value;
-                      });
-                    },
-                  ),
-                ),
-              ),
-            ),
-
-            // User count
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    '${_filteredUsers.length} kullanıcı bulundu',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            // Users List
-            Expanded(
-              child: SlideTransition(
-                position: _slideAnimation,
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: _filteredUsers.isEmpty
-                      ? EmptyState(
-                          icon: _searchQuery.isEmpty
-                              ? Icons.people_outline
-                              : Icons.search_off,
-                          title: _searchQuery.isEmpty
-                              ? 'Henüz kullanıcı yok'
-                              : 'Sonuç bulunamadı',
-                          message: _searchQuery.isEmpty
-                              ? 'Kullanıcılar katıldıklarında burada görünecek'
-                              : 'Arama terimlerinizi değiştirmeyi deneyin',
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          itemCount: _filteredUsers.length,
-                          // Add cache extent for better scrolling performance
-                          cacheExtent: 100,
-                          itemBuilder: (context, index) {
-                            final user = _filteredUsers[index];
-                            final isFollowing =
-                                _followingUsers.contains(user.id);
-
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: UserCard(
-                                user: user,
-                                onTap: () {
-                                  Navigator.pushNamed(
-                                    context,
-                                    '/profile',
-                                    arguments: user.id,
-                                  );
-                                },
-                                trailing: IconButton(
-                                  onPressed: () => _toggleFollow(user),
-                                  icon: Icon(
-                                    isFollowing
-                                        ? Icons.check_circle
-                                        : Icons.person_add,
-                                    color: isFollowing
-                                        ? Colors.green
-                                        : const Color(0xFF667eea),
-                                    size: 28,
-                                  ),
-                                  tooltip: isFollowing ? 'Takipte' : 'Takip Et',
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ),
-            ),
-          ],
+    final me = context.watch<Session>().me;
+    final users = _visible(context, me);
+    return AppPage(
+      maxWidth: 720,
+      title: context.t('Keşfet', 'Discover'),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+          child: SearchField(
+              controller: _search,
+              hint: context.t('İsim, hizmet veya konum ara',
+                  'Search name, service or place'),
+              onChanged: (_) => setState(() {})),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Segmented(
+              options: {
+                'all': context.t('Tümü', 'All'),
+                'personal': context.t('Kişiler', 'People'),
+                'business': context.t('İşletmeler', 'Businesses'),
+              },
+              value: _kind,
+              onChanged: (v) => setState(() => _kind = v)),
+        ),
+        if (_kind == 'business')
+          SizedBox(
+            height: 68,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              children: [
+                for (final id in <String?>[null, ...businessCategories.keys])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: PickChip(
+                        id == null
+                            ? context.t('Tümü', 'All')
+                            : categoryName(context, id),
+                        icon: id == null ? null : categoryIcon(id),
+                        selected: _category == id,
+                        onTap: () => setState(() => _category = id)),
+                  ),
+              ],
+            ),
+          )
+        else
+          const SizedBox(height: 14),
+        Expanded(
+          child: _failed
+              ? ErrorRetry(onRetry: _load)
+              : _users == null
+                  ? const ListSkeleton(kind: SkeletonKind.person)
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: users.isEmpty
+                          ? ListView(children: [
+                              EmptyView(
+                                icon: Icons.search_off_rounded,
+                                title: context.t(
+                                    'Sonuç yok', 'Nothing found'),
+                                message: _search.text.isEmpty
+                                    ? context.t(
+                                        'Bu bölümde henüz kimse yok.',
+                                        'No one is listed here yet.')
+                                    : context.t(
+                                        'Farklı bir kelime veya kategori dene.',
+                                        'Try another word or category.'),
+                              )
+                            ])
+                          : ListView.separated(
+                              padding:
+                                  const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                              itemCount: users.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (_, i) => PersonCard(users[i])),
+                    ),
+        ),
+      ]),
+    );
+  }
+}
+
+class PersonCard extends StatelessWidget {
+  final UserModel user;
+  final Widget? trailing;
+  const PersonCard(this.user, {super.key, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final u = user;
+    final paid = u.services.where((s) => s.price > 0).map((s) => s.price);
+    final sub = u.isBusiness
+        ? [
+            categoryName(context, u.category),
+            if (u.address.isNotEmpty) u.address
+          ].join(' · ')
+        : ((u.bio ?? '').isNotEmpty
+            ? u.bio!
+            : context.t('${u.followers.length} takipçi',
+                '${u.followers.length} followers'));
+    return AppCard(
+      onTap: () => context.push(ProfileScreen(userId: u.id)),
+      child: Row(children: [
+        Avatar(u, size: 58),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(u.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: txt(16, 700, c.textPrimary)),
+            const SizedBox(height: 2),
+            Text(sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: txt(13.5, 500, c.textSecondary)),
+            if (paid.isNotEmpty) ...[
+              const SizedBox(height: 5),
+              Text(
+                  context.t(
+                      'Başlangıç ${fmtPrice(context, paid.reduce((a, b) => a < b ? a : b))}',
+                      'From ${fmtPrice(context, paid.reduce((a, b) => a < b ? a : b))}'),
+                  style: txt(13.5, 700, c.link)),
+            ],
+          ]),
+        ),
+        trailing ?? Icon(Icons.chevron_right_rounded, color: c.textTertiary),
+      ]),
     );
   }
 }

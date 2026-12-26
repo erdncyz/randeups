@@ -29,19 +29,5 @@
     # Cache control
     Cache-Control = "public, max-age=0, must-revalidate"
 
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    # Static assets için uzun cache
-    Cache-Control = "public, max-age=31536000, immutable"
-
-[[headers]]
-  for = "/*.js"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-
-[[headers]]
-  for = "/*.css"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-
+# Flutter çıktısı (main.dart.js, assets/*) dosya adında sürüm taşımaz; uzun süreli
+# önbellek kullanıcıları eski sürümde bırakır. Bu yüzden yukarıdaki kural hepsine uygulanır.

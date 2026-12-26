@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../tokens/app_colors.dart';
@@ -7,12 +8,21 @@ import '../tokens/app_spacing.dart';
 /// Centralized theme system for the application
 /// Provides consistent light and dark theme configurations using design tokens
 class AppTheme {
+  static const _transitions = PageTransitionsTheme(builders: {
+    TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+    TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+    TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+  });
+
   /// Light theme configuration
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       fontFamily: AppTypography.fontFamily,
+      pageTransitionsTheme: _transitions,
       
       // Color Scheme
       colorScheme: ColorScheme.light(
@@ -323,6 +333,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       fontFamily: AppTypography.fontFamily,
+      pageTransitionsTheme: _transitions,
       
       // Color Scheme
       colorScheme: ColorScheme.dark(
@@ -339,7 +350,7 @@ class AppTheme {
         onSecondary: DarkColors.textPrimary,
         onSurface: DarkColors.textPrimary,
         onSurfaceVariant: DarkColors.textSecondary,
-        onError: DarkColors.textPrimary,
+        onError: DarkColors.background,
         outline: DarkColors.border,
         outlineVariant: DarkColors.borderLight,
       ),
@@ -403,7 +414,7 @@ class AppTheme {
       // Text Button Theme
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: DarkColors.primary,
+          foregroundColor: DarkColors.primaryLight,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.md,
@@ -417,9 +428,9 @@ class AppTheme {
       // Outlined Button Theme
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: DarkColors.primary,
+          foregroundColor: DarkColors.primaryLight,
           side: const BorderSide(
-            color: DarkColors.primary,
+            color: DarkColors.primaryLight,
             width: 1.5,
           ),
           padding: const EdgeInsets.symmetric(
@@ -461,7 +472,7 @@ class AppTheme {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(
-            color: DarkColors.primary,
+            color: DarkColors.primaryLight,
             width: 2,
           ),
         ),
@@ -509,7 +520,7 @@ class AppTheme {
       // Bottom Navigation Bar Theme
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: DarkColors.surface,
-        selectedItemColor: DarkColors.primary,
+        selectedItemColor: DarkColors.primaryLight,
         unselectedItemColor: DarkColors.textTertiary,
         selectedLabelStyle: AppTypography.labelSmall,
         unselectedLabelStyle: AppTypography.labelSmall,
@@ -604,7 +615,7 @@ class AppTheme {
       
       // Progress Indicator Theme
       progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: DarkColors.primary,
+        color: DarkColors.primaryLight,
         linearTrackColor: DarkColors.borderLight,
         circularTrackColor: DarkColors.borderLight,
       ),

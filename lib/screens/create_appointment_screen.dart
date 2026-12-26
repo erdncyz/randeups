@@ -1,21 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'dart:convert';
-import '../models/user_model.dart';
-import '../models/appointment_model.dart';
-import '../services/auth_service.dart';
-import '../services/appointment_service.dart';
-import '../providers/theme_provider.dart';
-import '../design_system/patterns/screen_wrapper.dart';
-import '../design_system/components/inputs/text_field_widget.dart';
-import '../design_system/components/buttons/primary_button.dart';
-import '../design_system/components/navigation/app_bar_widget.dart';
-import '../design_system/tokens/app_spacing.dart';
 
+import '../models/user_model.dart';
+import '../providers/session.dart';
+import '../services/appointment_service.dart';
+import '../ui/kit.dart';
+import 'appointment_detail_screen.dart';
+
+/// Randevu alma: ne, ne zaman, onayla. Yalnızca gerçekten boş saatler seçilir.
 class CreateAppointmentScreen extends StatefulWidget {
-  final String? receiverId;
-  const CreateAppointmentScreen({super.key, this.receiverId});
+  final UserModel host;
+  final ServiceModel? service;
+  const CreateAppointmentScreen({super.key, required this.host, this.service});
 
   @override
   State<CreateAppointmentScreen> createState() =>
@@ -23,1202 +19,460 @@ class CreateAppointmentScreen extends StatefulWidget {
 }
 
 class _CreateAppointmentScreenState extends State<CreateAppointmentScreen> {
-  final AuthService _authService = AuthService();
-  final AppointmentService _appointmentService = AppointmentService();
-  final _formKey = GlobalKey<FormState>();
+  final _form = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _location = TextEditingController();
+  final _note = TextEditingController();
+  late UserModel _host = widget.host;
+  late ServiceModel? _service = widget.service ??
+      (_host.services.length == 1 ? _host.services.first : null);
+  int _duration = 60;
+  late DateTime _day = _firstOpenDay();
+  DateTime? _time;
+  List<TimeSlot>? _slots;
+  bool _failed = false;
+  bool _busy = false;
+  int _request = 0;
 
-  final _titleController = TextEditingController();
-  final _descriptionController = TextEditingController();
-  final _locationController = TextEditingController();
-  final _messageController = TextEditingController();
+  bool get _byService => _host.services.isNotEmpty;
+  int get _minutes =>
+      _byService ? (_service?.durationMinutes ?? 30) : _duration;
 
-  List<UserModel> _users = [];
-  UserModel? _selectedUser;
-  DateTime _selectedDate = DateTime.now();
-  TimeOfDay _selectedTime = TimeOfDay.now();
-  TimeOfDay _selectedEndTime = TimeOfDay.now().replacing(hour: TimeOfDay.now().hour + 1);
-  bool _isLoading = true;
-  bool _isCreating = false;
-  bool _isReminderSet = false;
-  DateTime? _reminderTime;
+  static DateTime _today() {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day);
+  }
+
+  bool _isOpen(DateTime d) =>
+      _host.availableDays.contains(d.weekday) &&
+      !_host.blockedDates.contains(dateKey(d));
+
+  DateTime _addDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
+
+  DateTime _firstOpenDay() {
+    final now = DateTime.now().add(Duration(hours: _host.minNoticeHours));
+    for (var i = 0; i < 60; i++) {
+      final d = _addDays(_today(), i);
+      final close = atTime(d, _host.availableHours['end'] ?? '18:00');
+      if (_isOpen(d) && close.isAfter(now)) return d;
+    }
+    return _today();
+  }
 
   @override
   void initState() {
     super.initState();
-    final now = TimeOfDay.now();
-    _selectedTime = TimeOfDay(hour: now.hour + 1, minute: 0); // Default next hour start
-    _selectedEndTime = TimeOfDay(hour: now.hour + 2, minute: 0); // Default 1 hour duration
-    _loadUsers();
+    _location.text = _host.address;
+    _loadSlots();
+    _refreshHost();
   }
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _descriptionController.dispose();
-    _locationController.dispose();
-    _messageController.dispose();
+    _title.dispose();
+    _location.dispose();
+    _note.dispose();
     super.dispose();
   }
 
-  Future<void> _loadUsers() async {
+  Future<void> _refreshHost() async {
     try {
-      final users = await _authService.getFollowingUsers();
-      setState(() {
-        _users = users;
-        _isLoading = false;
-      });
-
-      if (widget.receiverId != null && users.isNotEmpty) {
-        try {
-          _selectedUser = users.firstWhere(
-            (user) => user.id == widget.receiverId,
-          );
-          _fetchBusySlots();
-        } catch (e) {
-          // If receiverId not found in following users, don't set selected user
-          _selectedUser = null;
-        }
-      }
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
-    }
+      final fresh =
+          await context.read<Session>().auth.getUserProfile(widget.host.id);
+      if (mounted) setState(() => _host = fresh);
+    } catch (_) {}
   }
 
-  Future<void> _selectDate() async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-    );
-    if (picked != null && picked != _selectedDate) {
-      setState(() {
-        _selectedDate = picked;
-      });
-      _fetchBusySlots();
-    }
-  }
-
-  Future<void> _selectTime() async {
-    final TimeOfDay? picked = await showTimePicker(
-      context: context,
-      initialTime: _selectedTime,
-    );
-    if (picked != null && picked != _selectedTime) {
-      setState(() {
-        _selectedTime = picked;
-        // Auto-adjust end time to be 1 hour later if it becomes invalid
-        if ((_selectedEndTime.hour * 60 + _selectedEndTime.minute) <= (picked.hour * 60 + picked.minute)) {
-           _selectedEndTime = TimeOfDay(hour: picked.hour + 1, minute: picked.minute);
-        }
-      });
-    }
-  }
-
-  Future<void> _selectEndTime() async {
-    final TimeOfDay? picked = await showTimePicker(
-      context: context,
-      initialTime: _selectedEndTime,
-    );
-    if (picked != null && picked != _selectedEndTime) {
-      if ((picked.hour * 60 + picked.minute) <= (_selectedTime.hour * 60 + _selectedTime.minute)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Bitiş saati başlangıç saatinden sonra olmalıdır.'),
-              behavior: SnackBarBehavior.floating,
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-          return;
-      }
-      setState(() {
-        _selectedEndTime = picked;
-      });
-    }
-  }
-
-
-  Future<void> _selectReminderTime() async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate:
-          _reminderTime ?? _selectedDate.subtract(const Duration(hours: 1)),
-      firstDate: DateTime.now(),
-      lastDate: _selectedDate,
-    );
-    if (picked != null) {
-      final TimeOfDay? timePicked = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay.fromDateTime(
-            _reminderTime ?? _selectedDate.subtract(const Duration(hours: 1))),
-      );
-      if (timePicked != null) {
-        setState(() {
-          _reminderTime = DateTime(
-            picked.year,
-            picked.month,
-            picked.day,
-            timePicked.hour,
-            timePicked.minute,
-          );
-        });
-      }
-    }
-  }
-
-  Future<void> _createAppointment() async {
-    print('Creating appointment, validating form...'); // Debug
-    final isValid = _formKey.currentState!.validate();
-    print('Form valid: $isValid'); // Debug
-    if (!isValid) {
-      // Force rebuild to show errors
-      setState(() {});
-      return;
-    }
-    if (_selectedUser == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Lütfen bir kullanıcı seçin'),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-      return;
-    }
-
-    // Validate time range
-    final startTotalMinutes = _selectedTime.hour * 60 + _selectedTime.minute;
-    final endTotalMinutes = _selectedEndTime.hour * 60 + _selectedEndTime.minute;
-    
-    if (endTotalMinutes <= startTotalMinutes) {
-       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Bitiş saati başlangıç saatinden sonra olmalıdır'),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-      return;
-    }
-
+  Future<void> _loadSlots() async {
+    final request = ++_request;
     setState(() {
-      _isCreating = true;
+      _slots = null;
+      _failed = false;
     });
-
     try {
-      final dateTime = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        _selectedTime.hour,
-        _selectedTime.minute,
-      );
-      
-      final durationInMinutes = endTotalMinutes - startTotalMinutes;
-
-      // Check if appointment is in the past
-      if (dateTime.isBefore(DateTime.now())) {
-        if (mounted) {
-          setState(() {
-            _isCreating = false;
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Geçmiş bir tarihe randevu oluşturamazsınız'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-          );
-        }
-        return;
-      }
-
-      // Check if selected day is in receiver's available days
-      final selectedWeekday = dateTime.weekday; // 1=Monday, 7=Sunday
-      if (!_selectedUser!.availableDays.contains(selectedWeekday)) {
-        if (mounted) {
-          setState(() {
-            _isCreating = false;
-          });
-          final dayNames = [
-            'Pazartesi',
-            'Salı',
-            'Çarşamba',
-            'Perşembe',
-            'Cuma',
-            'Cumartesi',
-            'Pazar'
-          ];
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                  '${_selectedUser!.displayName} ${dayNames[selectedWeekday - 1]} günü müsait değil'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-          );
-        }
-        return;
-      }
-
-      // Check if selected time is within receiver's available hours
-      // Convert everything to minutes for comparison
-      final availableStart = _selectedUser!.availableHours['start'] as String;
-      final availableEnd = _selectedUser!.availableHours['end'] as String;
-
-      final startParts = availableStart.split(':');
-      final availableStartMinutes =
-          int.parse(startParts[0]) * 60 + int.parse(startParts[1]);
-
-      final endParts = availableEnd.split(':');
-      final availableEndMinutes = int.parse(endParts[0]) * 60 + int.parse(endParts[1]);
-
-      // Check if the appointment interval is within available hours
-      // startTotalMinutes must be >= availableStartMinutes
-      // endTotalMinutes must be <= availableEndMinutes
-      if (startTotalMinutes < availableStartMinutes ||
-          endTotalMinutes > availableEndMinutes) {
-        if (mounted) {
-          setState(() {
-            _isCreating = false;
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                  '${_selectedUser!.displayName} sadece $availableStart - $availableEnd saatleri arasında müsait'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-          );
-        }
-        return;
-      }
-
-      // Check for conflicts
-      try {
-        final allAppointments = await _appointmentService.getAllAppointments();
-        final userAppointments = allAppointments.where((appointment) {
-          final isUserInvolved = appointment.senderId == _selectedUser!.id ||
-              appointment.receiverId == _selectedUser!.id;
-          final isActiveStatus =
-              appointment.status == AppointmentStatus.pending ||
-                  appointment.status == AppointmentStatus.accepted;
-          return isUserInvolved && isActiveStatus;
-        }).toList();
-
-        final newStart = dateTime;
-        final newEnd = newStart.add(Duration(minutes: durationInMinutes));
-
-        for (var appointment in userAppointments) {
-          // Assume 60 minutes if duration is missing (legacy)
-          final duration = appointment.durationMinutes ?? 60;
-          final apptStart = appointment.dateTime;
-          final apptEnd = apptStart.add(Duration(minutes: duration));
-          
-          // Check for overlap
-          if (newStart.isBefore(apptEnd) && newEnd.isAfter(apptStart)) {
-             if (mounted) {
-              setState(() {
-                _isCreating = false;
-              });
-              _showConflictDialog(appointment);
-            }
-            return;
-          }
-        }
-      } catch (e) {
-        // Continue if conflict check fails
-      }
-
-      await _appointmentService.createAppointment(
-        receiverId: _selectedUser!.id,
-        title: _titleController.text.trim(),
-        description: _descriptionController.text.trim(),
-        dateTime: dateTime,
-        location: _locationController.text.trim(),
-        message: _messageController.text.trim().isEmpty
-            ? null
-            : _messageController.text.trim(),
-        isReminderSet: _isReminderSet,
-        reminderTime: _reminderTime,
-        durationMinutes: durationInMinutes,
-      );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Randevu başarıyla oluşturuldu!'),
-            backgroundColor: Theme.of(context).colorScheme.tertiary,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-        );
-        Navigator.pop(context, true);
-      }
+      final slots = await context
+          .read<Session>()
+          .appointmentService
+          .daySlots(_host, _day, _minutes);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _slots = slots;
+        if (!slots.any((s) => s.available && s.start == _time)) _time = null;
+      });
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Hata: ${e.toString()}'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isCreating = false;
-        });
-      }
+      debugPrint('Slots failed: $e');
+      if (mounted && request == _request) setState(() => _failed = true);
     }
   }
 
-  void _showConflictDialog(AppointmentModel conflictingAppointment) {
-    final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: theme.colorScheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.secondary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.event_busy,
-                color: theme.colorScheme.secondary,
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.lg),
-            Expanded(
-              child: Text(
-                'Zaman Çakışması',
-                style: textTheme.headlineMedium,
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Bu kullanıcının seçtiğiniz saatte zaten bir randevusu var.',
-              style: textTheme.bodyLarge,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.secondary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: theme.colorScheme.secondary.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.event,
-                        color: theme.colorScheme.secondary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          conflictingAppointment.title,
-                          style: textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.access_time,
-                        color: theme.colorScheme.secondary,
-                        size: 18,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        '${conflictingAppointment.dateTime.hour}:${conflictingAppointment.dateTime.minute.toString().padLeft(2, '0')}',
-                        style: textTheme.bodySmall,
-                      ),
-                      const SizedBox(width: AppSpacing.lg),
-                      Icon(
-                        Icons.calendar_today,
-                        color: theme.colorScheme.secondary,
-                        size: 18,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        '${conflictingAppointment.dateTime.day}/${conflictingAppointment.dateTime.month}/${conflictingAppointment.dateTime.year}',
-                        style: textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              'Lütfen farklı bir tarih veya saat seçin.',
-              style: textTheme.bodySmall?.copyWith(
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          PrimaryButton(
-            text: 'Anladım',
-            onPressed: () => Navigator.pop(context),
-            width: double.infinity,
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<DateTime> _busySlots = [];
-  bool _isLoadingSlots = false;
-
-  Future<void> _fetchBusySlots() async {
-    if (_selectedUser == null) return;
-
-    setState(() {
-      _isLoadingSlots = true;
-      _busySlots = [];
-    });
-
-    try {
-      final allAppointments = await _appointmentService.getAllAppointments();
-      final userAppointments = allAppointments.where((appointment) {
-        final isUserInvolved = appointment.senderId == _selectedUser!.id ||
-            appointment.receiverId == _selectedUser!.id;
-        final isActiveStatus =
-            appointment.status == AppointmentStatus.pending ||
-                appointment.status == AppointmentStatus.accepted;
-        
-        // Check if same day
-        final isSameDay = 
-            appointment.dateTime.year == _selectedDate.year &&
-            appointment.dateTime.month == _selectedDate.month &&
-            appointment.dateTime.day == _selectedDate.day;
-
-        return isUserInvolved && isActiveStatus && isSameDay;
-      }).toList();
-
-      setState(() {
-        _busySlots = userAppointments.map((e) => e.dateTime).toList();
-        _busySlots.sort(); // Sort by time
-        _isLoadingSlots = false;
-      });
-    } catch (e) {
-      print('Error fetching slots: $e');
-      setState(() {
-        _isLoadingSlots = false;
-      });
+  Future<void> _book() async {
+    if (!_byService && !_form.currentState!.validate()) return;
+    if (_byService && _service == null) {
+      context.toast(
+          context.t('Önce bir hizmet seç.', 'Choose a service first.'),
+          error: true);
+      return;
     }
-  }
-
-  Widget _buildAvailabilityInfo(TextTheme textTheme) {
-    if (_selectedUser == null) return const SizedBox.shrink();
-
-    final availableDays = _selectedUser!.availableDays;
-    final availableHours = _selectedUser!.availableHours;
-    final start = availableHours['start'] ?? '09:00';
-    final end = availableHours['end'] ?? '18:00';
-    
-    final dayNames = [
-      '', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'
-    ];
-    final selectedDayName = dayNames[_selectedDate.weekday];
-    final isDayAvailable = availableDays.contains(_selectedDate.weekday);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // General Availability
-        Text(
-          '📅 Çalışma Günleri: ${availableDays.map((d) => dayNames[d].substring(0, 3)).join(', ')}',
-          style: textTheme.bodySmall,
-        ),
-        Text(
-          '⏰ Saatler: $start - $end',
-          style: textTheme.bodySmall,
-        ),
-        const SizedBox(height: 8),
-        Divider(height: 16, color: Theme.of(context).dividerColor.withValues(alpha: 0.1)),
-        
-        // Specific Day Status
-        Row(
-          children: [
-            Text(
-              '$selectedDayName Günü:',
-              style: textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: isDayAvailable 
-                    ? Colors.green.withValues(alpha: 0.1) 
-                    : Colors.red.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                isDayAvailable ? 'Müsait' : 'Çalışmıyor',
-                style: textTheme.bodySmall?.copyWith(
-                  color: isDayAvailable ? Colors.green : Colors.red,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        
-        if (isDayAvailable) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Dolu Saatler:',
-            style: textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          _isLoadingSlots 
-              ? const SizedBox(
-                  height: 20, 
-                  width: 20, 
-                  child: CircularProgressIndicator(strokeWidth: 2)
-                )
-              : _busySlots.isEmpty 
-                  ? Text(
-                      'Bu gün henüz randevusu yok.',
-                      style: textTheme.bodySmall?.copyWith(color: Colors.grey),
-                    )
-                  : Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: _busySlots.map((date) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.access_time, size: 12, color: Colors.red),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: Colors.red,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                    ),
-        ]
-      ],
-    );
+    setState(() => _busy = true);
+    try {
+      final a =
+          await context.read<Session>().appointmentService.createAppointment(
+                receiverId: _host.id,
+                title: _byService ? _service!.name : _title.text.trim(),
+                dateTime: _time!,
+                durationMinutes: _minutes,
+                location: _location.text.trim(),
+                description: _note.text.trim(),
+                price: _byService ? _service!.price : null,
+              );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+          pageRoute(AppointmentDetailScreen(id: a.id, justCreated: true)));
+    } catch (e) {
+      if (mounted) {
+        context.toastError(e);
+        setState(() => _busy = false);
+        _loadSlots();
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
-
-    return Scaffold(
-      appBar: AppBarWidget(
-        title: 'Randevu Oluştur',
-        showBackButton: true,
-        actions: [
-          IconButton(
-            onPressed: _isCreating ? null : _createAppointment,
-            icon: _isCreating
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        theme.colorScheme.primary,
-                      ),
-                    ),
-                  )
-                : Icon(
-                    Icons.check_rounded,
-                    color: theme.colorScheme.primary,
-                  ),
-          ),
-        ],
-      ),
-      body: ScreenWrapper(
-        isLoading: _isLoading,
-        loadingMessage: 'Yükleniyor...',
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // User Selection
-              if (widget.receiverId == null) ...[
-                Text(
-                  'Kullanıcı Seç',
-                  style: textTheme.headlineSmall,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                SizedBox(
-                  height: 110,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _users.length,
-                    itemBuilder: (context, index) {
-                      final user = _users[index];
-                      final isSelected = _selectedUser?.id == user.id;
-
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _selectedUser = user;
-                          });
-                          _fetchBusySlots();
-                        },
-                        child: Container(
-                          width: 90,
-                          margin: const EdgeInsets.only(right: AppSpacing.md),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: AppSpacing.md,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: isSelected
-                                ? LinearGradient(
-                                    colors: [
-                                      theme.colorScheme.primary
-                                          .withValues(alpha: 0.2),
-                                      theme.colorScheme.primary
-                                          .withValues(alpha: 0.1),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  )
-                                : null,
-                            color: isSelected
-                                ? null
-                                : theme.colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isSelected
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.outline
-                                      .withValues(alpha: 0.2),
-                              width: isSelected ? 2 : 1,
-                            ),
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: theme.colorScheme.primary
-                                          .withValues(alpha: 0.3),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      theme.colorScheme.primary,
-                                      theme.colorScheme.primary
-                                          .withValues(alpha: 0.8),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: theme.colorScheme.primary
-                                          .withValues(alpha: 0.3),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: ClipOval(
-                                  child: user.photoURL != null &&
-                                          user.photoURL!.isNotEmpty
-                                      ? (user.photoURL!
-                                              .startsWith('data:image')
-                                          ? Image.memory(
-                                              base64Decode(user.photoURL!
-                                                  .split(',')
-                                                  .last),
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (context, error,
-                                                      stackTrace) =>
-                                                  Icon(
-                                                Icons.person,
-                                                size: 24,
-                                                color:
-                                                    theme.colorScheme.onPrimary,
-                                              ),
-                                            )
-                                          : CachedNetworkImage(
-                                              imageUrl: user.photoURL!,
-                                              fit: BoxFit.cover,
-                                              placeholder: (context, url) =>
-                                                  Icon(
-                                                Icons.person,
-                                                size: 24,
-                                                color:
-                                                    theme.colorScheme.onPrimary,
-                                              ),
-                                              errorWidget:
-                                                  (context, url, error) => Icon(
-                                                Icons.person,
-                                                size: 24,
-                                                color:
-                                                    theme.colorScheme.onPrimary,
-                                              ),
-                                            ))
-                                      : Icon(
-                                          Icons.person,
-                                          size: 24,
-                                          color: theme.colorScheme.onPrimary,
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                user.displayName,
-                                style: textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12,
-                                ),
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xxl),
-              ],
-
-              // Title Field
-              TextFieldWidget(
-                label: 'Başlık *',
-                hint: 'Randevu başlığı',
-                controller: _titleController,
-                prefixIcon: Icon(
-                  Icons.title,
-                  color: theme.colorScheme.primary,
-                  size: 20,
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Başlık zorunludur';
-                  }
-                  if (value.trim().length < 3) {
-                    return 'Başlık en az 3 karakter olmalıdır';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: AppSpacing.lg),
-
-              // Description Field
-              TextFieldWidget(
-                label: 'Açıklama *',
-                hint: 'Randevu açıklaması',
-                controller: _descriptionController,
-                maxLines: 3,
-                prefixIcon: Icon(
-                  Icons.description,
-                  color: theme.colorScheme.primary,
-                  size: 20,
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Açıklama zorunludur';
-                  }
-                  if (value.trim().length < 10) {
-                    return 'Açıklama en az 10 karakter olmalıdır';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: AppSpacing.lg),
-
-              // Date and Time Selection
-              // Date Selection
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Tarih',
-                    style: textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  GestureDetector(
-                    onTap: _selectDate,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.lg,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: theme.colorScheme.outline
-                              .withValues(alpha: 0.2),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.calendar_today,
-                            color: theme.colorScheme.primary,
-                            size: 20,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(
-                            '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
-                            style: textTheme.bodyLarge,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: AppSpacing.md),
-
-              // Time Selection (Start & End)
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Başlangıç',
-                          style: textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        GestureDetector(
-                          onTap: _selectTime,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.lg,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surface,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: theme.colorScheme.outline
-                                    .withValues(alpha: 0.2),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.access_time,
-                                  color: theme.colorScheme.primary,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  _selectedTime.format(context),
-                                  style: textTheme.bodyLarge,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Bitiş',
-                          style: textTheme.labelLarge,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        GestureDetector(
-                          onTap: _selectEndTime,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.lg,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surface,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: theme.colorScheme.outline
-                                    .withValues(alpha: 0.2),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.update,
-                                  color: theme.colorScheme.primary,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  _selectedEndTime.format(context),
-                                  style: textTheme.bodyLarge,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              if (_selectedUser != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: theme.colorScheme.outline.withOpacity(0.1),
-                    ),
-                  ),
-                  child: Column(
+    final c = context.c;
+    final me = context.watch<Session>().me;
+    final blocker = bookingBlocker(me, _host);
+    if (blocker != null) {
+      return AppPage(
+        title: context.t('Randevu al', 'Book'),
+        body: EmptyView(
+            icon: Icons.lock_outline_rounded,
+            title: _host.displayName,
+            message: context.t(blocker.tr, blocker.en),
+            action: context.t('Geri dön', 'Go back'),
+            onAction: () => Navigator.pop(context)),
+      );
+    }
+    return AppPage(
+      title: context.t('Randevu al', 'Book'),
+      bottom: AppButton(
+          _time == null
+              ? context.t('Saat seç', 'Choose a time')
+              : context.t(
+                  '${fmtShort(context, _time!)} ${fmtTime(context, _time!)} için iste',
+                  'Request ${fmtShort(context, _time!)}, ${fmtTime(context, _time!)}'),
+          loading: _busy,
+          onPressed: _time == null ? null : _book),
+      body: Form(
+        key: _form,
+        child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+          children: [
+            Row(children: [
+              Avatar(_host, size: 48),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            size: 16,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(
-                            '${_selectedUser!.displayName} Müsaitlik Durumu',
-                            style: textTheme.labelLarge?.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _buildAvailabilityInfo(textTheme),
-                    ],
-                  ),
-                ),
-              ],
-
-              const SizedBox(height: AppSpacing.lg),
-
-              // Location Field
-              TextFieldWidget(
-                label: 'Konum *',
-                hint: 'Randevu konumu',
-                controller: _locationController,
-                prefixIcon: Icon(
-                  Icons.location_on,
-                  color: theme.colorScheme.primary,
-                  size: 20,
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Konum zorunludur';
-                  }
-                  if (value.trim().length < 3) {
-                    return 'Konum en az 3 karakter olmalıdır';
-                  }
-                  return null;
-                },
+                      Text(_host.displayName,
+                          style: txt(17, 700, c.textPrimary)),
+                      Text(
+                          _host.autoAcceptAppointments
+                              ? context.t(
+                                  'Anında onaylanır', 'Confirmed instantly')
+                              : context.t('Talebin onaya gönderilir',
+                                  'Your request needs approval'),
+                          style: txt(13.5, 500, c.textSecondary)),
+                    ]),
               ),
-
-              const SizedBox(height: AppSpacing.lg),
-
-              // Message Field
-              TextFieldWidget(
-                label: 'Mesaj (Opsiyonel)',
-                hint: 'Randevu öncesi mesajınız...',
-                controller: _messageController,
-                maxLines: 3,
-                prefixIcon: Icon(
-                  Icons.message,
-                  color: theme.colorScheme.primary,
-                  size: 20,
+            ]),
+            if (_byService) ...[
+              SectionTitle(context.t('Hizmet', 'Service')),
+              for (final s in _host.services)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child:
+                      ServiceRow(s, selected: _service?.id == s.id, onTap: () {
+                    setState(() => _service = s);
+                    _loadSlots();
+                  }),
                 ),
-              ),
-
-              const SizedBox(height: AppSpacing.lg),
-
-              // Reminder Toggle
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.notifications,
-                          color: theme.colorScheme.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Text(
-                            'Hatırlatıcı Ayarla',
-                            style: textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        Switch(
-                          value: _isReminderSet,
-                          onChanged: (value) {
-                            setState(() {
-                              _isReminderSet = value;
-                              if (!value) {
-                                _reminderTime = null;
-                              }
-                            });
-                          },
-                          activeColor: theme.colorScheme.primary,
-                          activeTrackColor:
-                              theme.colorScheme.primary.withValues(alpha: 0.3),
-                          inactiveThumbColor: theme.colorScheme.outline,
-                          inactiveTrackColor: theme.colorScheme.surfaceVariant,
-                          trackOutlineColor:
-                              WidgetStateProperty.resolveWith((states) {
-                            if (states.contains(WidgetState.selected)) {
-                              return theme.colorScheme.primary
-                                  .withValues(alpha: 0.5);
-                            }
-                            return theme.colorScheme.outline
-                                .withValues(alpha: 0.5);
-                          }),
-                        ),
-                      ],
-                    ),
-                    if (_isReminderSet) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      GestureDetector(
-                        onTap: _selectReminderTime,
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: theme.colorScheme.outline
-                                  .withValues(alpha: 0.2),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.schedule,
-                                color: theme.colorScheme.primary,
-                                size: 18,
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Text(
-                                _reminderTime != null
-                                    ? 'Hatırlatıcı: ${_reminderTime!.day}/${_reminderTime!.month}/${_reminderTime!.year} ${_reminderTime!.hour}:${_reminderTime!.minute.toString().padLeft(2, '0')}'
-                                    : 'Hatırlatıcı zamanı seçin',
-                                style: textTheme.bodyMedium,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: AppSpacing.huge),
+            ] else ...[
+              const SizedBox(height: 24),
+              AppField(
+                  controller: _title,
+                  label: context.t('Konu', 'What for?'),
+                  hint: context.t('Örn. Kahve, proje görüşmesi',
+                      'e.g. Coffee, project call'),
+                  icon: Icons.edit_outlined,
+                  maxLength: 60,
+                  capitalization: TextCapitalization.sentences,
+                  validator: (v) => v.trim().isEmpty
+                      ? context.t('Kısaca konuyu yaz.', 'Add a short topic.')
+                      : null),
+              const SizedBox(height: 8),
+              Text(context.t('Süre', 'Duration'),
+                  style: txt(13, 700, c.textSecondary)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final m in [30, 60, 90, 120])
+                  PickChip(fmtDuration(context, m), selected: _duration == m,
+                      onTap: () {
+                    setState(() => _duration = m);
+                    _loadSlots();
+                  }),
+              ]),
             ],
+            SectionTitle(context.t('Gün', 'Day'),
+                action: context.t('Takvim', 'Calendar'), onAction: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: _isOpen(_day) ? _day : null,
+                firstDate: _today(),
+                lastDate: _addDays(_today(), 180),
+                selectableDayPredicate: _isOpen,
+              );
+              if (picked != null) _pickDay(picked);
+            }),
+            _dayStrip(),
+            SectionTitle(context.t('Saat', 'Time')),
+            _slotGrid(),
+            const SizedBox(height: 24),
+            AppField(
+                controller: _location,
+                label: context.t('Yer (isteğe bağlı)', 'Place (optional)'),
+                icon: Icons.place_outlined,
+                capitalization: TextCapitalization.sentences),
+            const SizedBox(height: 16),
+            AppField(
+                controller: _note,
+                label: context.t('Not (isteğe bağlı)', 'Note (optional)'),
+                maxLines: 3,
+                maxLength: 300,
+                capitalization: TextCapitalization.sentences),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _pickDay(DateTime d) {
+    setState(() {
+      _day = d;
+      _time = null;
+    });
+    _loadSlots();
+  }
+
+  Widget _dayStrip() {
+    final c = context.c;
+    final days = [for (var i = 0; i < 21; i++) _addDays(_today(), i)];
+    if (!days.contains(_day)) days.add(_day);
+    return SizedBox(
+      height: 76,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: days.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final d = days[i];
+          final open = _isOpen(d);
+          final selected = d == _day;
+          final fg = selected
+              ? Colors.white
+              : open
+                  ? c.textPrimary
+                  : c.textTertiary;
+          return Semantics(
+            button: true,
+            selected: selected,
+            enabled: open,
+            label: fmtDay(context, d),
+            excludeSemantics: true,
+            onTap: open ? () => _pickDay(d) : null,
+            child: Material(
+              color: selected
+                  ? c.primary
+                  : open
+                      ? c.surface
+                      : Colors.transparent,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: selected ? c.primary : c.border)),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: open ? () => _pickDay(d) : null,
+                child: SizedBox(
+                  width: 58,
+                  child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(weekdayShort(context)[d.weekday - 1],
+                            style: txt(12.5, 600,
+                                selected ? Colors.white : c.textSecondary)),
+                        const SizedBox(height: 2),
+                        Text('${d.day}',
+                            style: txt(20, 800, fg, spacing: -0.5).copyWith(
+                                decoration:
+                                    open ? null : TextDecoration.lineThrough)),
+                      ]),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _slotGrid() {
+    final c = context.c;
+    if (_failed) return ErrorRetry(onRetry: _loadSlots);
+    // Bugün çoktan geçmiş saatler yalnızca kalabalık yapar.
+    final now = DateTime.now();
+    final slots = _slots
+        ?.where((s) => s.available || s.start.isAfter(now))
+        .toList();
+    if (slots == null) {
+      return Shimmer(
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          for (var i = 0; i < 12; i++)
+            const Bone(width: 76, height: 46, radius: 14),
+        ]),
+      );
+    }
+    if (!slots.any((s) => s.available)) {
+      return AppCard(
+        child: Text(
+            context.t('Bu günde boş saat kalmadı. Başka bir gün seç.',
+                'No open times left on this day. Try another day.'),
+            style: txt(14.5, 500, c.textSecondary)),
+      );
+    }
+    return LayoutBuilder(builder: (context, box) {
+      final columns = (box.maxWidth / 84).floor().clamp(3, 7);
+      final width = (box.maxWidth - (columns - 1) * 8) / columns;
+      Widget tile(TimeSlot s) => Semantics(
+            button: true,
+            enabled: s.available,
+            selected: s.start == _time,
+            child: Material(
+              color: s.start == _time
+                  ? c.primary
+                  : s.available
+                      ? c.surface
+                      : Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13),
+                side: BorderSide(
+                    color: s.start == _time
+                        ? c.primary
+                        : s.available
+                            ? c.border
+                            : Colors.transparent),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(13),
+                onTap:
+                    s.available ? () => setState(() => _time = s.start) : null,
+                child: SizedBox(
+                  width: width,
+                  height: 46,
+                  child: Center(
+                    child: Text(fmtTime(context, s.start),
+                        style: txt(
+                                15,
+                                s.available ? 700 : 500,
+                                s.start == _time
+                                    ? Colors.white
+                                    : s.available
+                                        ? c.textPrimary
+                                        : c.textTertiary)
+                            .copyWith(
+                                decoration: s.available
+                                    ? null
+                                    : TextDecoration.lineThrough)),
+                  ),
+                ),
+              ),
+            ),
+          );
+      final parts = [
+        (context.t('Sabah', 'Morning'), Icons.wb_twilight_rounded, 0, 12),
+        (
+          context.t('Öğleden sonra', 'Afternoon'),
+          Icons.wb_sunny_outlined,
+          12,
+          17
+        ),
+        (context.t('Akşam', 'Evening'), Icons.nights_stay_outlined, 17, 24),
+      ];
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (name, icon, from, to) in parts)
+          if (slots.any((s) => s.start.hour >= from && s.start.hour < to)) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 10),
+              child: Row(children: [
+                Icon(icon, size: 17, color: c.textSecondary),
+                const SizedBox(width: 7),
+                Text(name, style: txt(13.5, 700, c.textSecondary)),
+              ]),
+            ),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final s in slots)
+                if (s.start.hour >= from && s.start.hour < to) tile(s),
+            ]),
+            const SizedBox(height: 14),
+          ],
+      ]);
+    });
+  }
+}
+
+class ServiceRow extends StatelessWidget {
+  final ServiceModel service;
+  final bool? selected;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  const ServiceRow(this.service,
+      {super.key, this.selected, this.onTap, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final on = selected ?? false;
+    return Semantics(
+      selected: selected,
+      child: Material(
+        color: on ? c.brandSoft : c.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side:
+                BorderSide(color: on ? c.link : c.border, width: on ? 1.8 : 1)),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            child: Row(children: [
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(service.name, style: txt(15.5, 700, c.textPrimary)),
+                      const SizedBox(height: 1),
+                      Text(fmtDuration(context, service.durationMinutes),
+                          style: txt(13.5, 500, c.textSecondary)),
+                    ]),
+              ),
+              const SizedBox(width: 12),
+              Text(fmtPrice(context, service.price),
+                  style: txt(15.5, 800, c.textPrimary)),
+              if (trailing != null) ...[const SizedBox(width: 6), trailing!],
+            ]),
           ),
         ),
       ),

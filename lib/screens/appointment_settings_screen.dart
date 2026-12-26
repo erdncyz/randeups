@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import '../services/auth_service.dart';
-import '../design_system/patterns/screen_wrapper.dart';
-import '../design_system/components/buttons/primary_button.dart';
-import '../design_system/components/navigation/app_bar_widget.dart';
-import '../design_system/tokens/app_spacing.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/session.dart';
+import '../services/appointment_service.dart' show atTime, timeKey;
+import '../ui/kit.dart';
+
+/// Müsaitlik: hangi günler, hangi saatler, hangi kurallar.
 class AppointmentSettingsScreen extends StatefulWidget {
   const AppointmentSettingsScreen({super.key});
 
@@ -14,452 +15,154 @@ class AppointmentSettingsScreen extends StatefulWidget {
 }
 
 class _AppointmentSettingsScreenState extends State<AppointmentSettingsScreen> {
-  final AuthService _authService = AuthService();
-  bool _isLoading = false;
+  late final _me = context.read<Session>().me;
+  late final Set<int> _days = {..._me.availableDays};
+  late String _start = _me.availableHours['start'] ?? '09:00';
+  late String _end = _me.availableHours['end'] ?? '18:00';
+  late bool _auto = _me.autoAcceptAppointments;
+  late int _limit = _me.maxAppointmentsPerDay;
+  late int _notice = _me.minNoticeHours;
+  bool _busy = false;
 
-  // Settings
-  bool _isPrivateProfile = false;
-  bool _autoAcceptAppointments = false;
-  List<int> _availableDays = [1, 2, 3, 4, 5, 6, 7];
-  TimeOfDay _startTime = const TimeOfDay(hour: 9, minute: 0);
-  TimeOfDay _endTime = const TimeOfDay(hour: 18, minute: 0);
-  int _maxAppointmentsPerDay = 5;
-  int _minNoticeHours = 2;
-
-  final List<String> _dayNames = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSettings();
+  Future<void> _pick(bool start) async {
+    final current = atTime(DateTime.now(), start ? _start : _end);
+    final t = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.fromDateTime(current),
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+            child: child!));
+    if (t == null) return;
+    // Saatler yarım saatlik dilimlere oturur.
+    final minute = t.minute < 15
+        ? 0
+        : t.minute < 45
+            ? 30
+            : 60;
+    final total = (t.hour * 60 + minute).clamp(0, 23 * 60 + 30);
+    final value = timeKey(DateTime(2000, 1, 1, total ~/ 60, total % 60));
+    setState(() => start ? _start = value : _end = value);
   }
 
-  Future<void> _loadSettings() async {
-    setState(() => _isLoading = true);
-
+  Future<void> _save() async {
+    if (_days.isEmpty) {
+      context.toast(
+          context.t('En az bir gün seç.', 'Choose at least one day.'),
+          error: true);
+      return;
+    }
+    if (_start.compareTo(_end) >= 0) {
+      context.toast(
+          context.t('Kapanış saati açılıştan sonra olmalı.',
+              'Closing time must be after opening time.'),
+          error: true);
+      return;
+    }
+    setState(() => _busy = true);
     try {
-      final user = await _authService.getCurrentUserProfile();
-      print('📥 Ayarlar yükleniyor...');
-      print('   autoAcceptAppointments: ${user.autoAcceptAppointments}');
-      print('   appointmentSettings: ${user.appointmentSettings}');
-      setState(() {
-        _isPrivateProfile = user.isPrivateProfile;
-        _autoAcceptAppointments = user.autoAcceptAppointments;
-        _availableDays = user.availableDays;
-        _maxAppointmentsPerDay = user.maxAppointmentsPerDay;
-        _minNoticeHours = user.minNoticeHours;
-
-        final hours = user.availableHours;
-        _startTime = _parseTimeString(hours['start'] ?? '09:00');
-        _endTime = _parseTimeString(hours['end'] ?? '18:00');
+      await context.read<Session>().auth.updateAppointmentSettings({
+        'availableDays': _days.toList()..sort(),
+        'availableHours': {'start': _start, 'end': _end},
+        'autoAcceptAppointments': _auto,
+        'maxAppointmentsPerDay': _limit,
+        'minNoticeHours': _notice,
+        'configured': true,
       });
+      if (!mounted) return;
+      context.toast(context.t('Müsaitliğin kaydedildi.', 'Availability saved.'));
+      Navigator.pop(context);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ayarlar yüklenemedi: $e')),
-      );
-    } finally {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  TimeOfDay _parseTimeString(String timeString) {
-    final parts = timeString.split(':');
-    return TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
-  }
-
-  String _formatTimeOfDay(TimeOfDay time) {
-    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-  }
-
-  Future<void> _saveSettings() async {
-    setState(() => _isLoading = true);
-
-    try {
-      await _authService.updateAppointmentSettings(
-        isPrivateProfile: _isPrivateProfile,
-        autoAcceptAppointments: _autoAcceptAppointments,
-        availableDays: _availableDays,
-        availableHours: {
-          'start': _formatTimeOfDay(_startTime),
-          'end': _formatTimeOfDay(_endTime),
-        },
-        maxAppointmentsPerDay: _maxAppointmentsPerDay,
-        minNoticeHours: _minNoticeHours,
-      );
-
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Ayarlar kaydedildi')),
-        );
-        Navigator.pop(context);
+        context.toastError(e);
+        setState(() => _busy = false);
       }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ayarlar kaydedilemedi: $e')),
-      );
-    } finally {
-      setState(() => _isLoading = false);
     }
   }
+
+  String _noticeLabel(int h) => h == 0
+      ? context.t('Yok', 'None')
+      : h % 24 == 0
+          ? context.t('${h ~/ 24} gün', h == 24 ? '1 day' : '${h ~/ 24} days')
+          : context.t('$h saat', h == 1 ? '1 hour' : '$h hours');
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
-
-    return Scaffold(
-      appBar: AppBarWidget(
-        title: 'Randevu Ayarları',
-        showBackButton: true,
-        actions: [
-          if (!_isLoading)
-            TextButton(
-              onPressed: _saveSettings,
-              child: Text(
-                'Kaydet',
-                style: textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-        ],
-      ),
-      body: ScreenWrapper(
-        isLoading: _isLoading,
-        loadingMessage: 'Ayarlar yükleniyor...',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Privacy Settings
-            _buildSection(
-              'Profil Gizliliği',
-              Icons.privacy_tip,
-              [
-                SwitchListTile(
-                  title: Text(
-                    'Gizli Profil',
-                    style: textTheme.bodyLarge,
-                  ),
-                  subtitle: Text(
-                    'Gizli profilde sadece takipçileriniz randevu talebinde bulunabilir',
-                    style: textTheme.bodyMedium,
-                  ),
-                  value: _isPrivateProfile,
-                  onChanged: (value) =>
-                      setState(() => _isPrivateProfile = value),
-                  activeThumbColor: theme.colorScheme.primary,
-                ),
-              ],
-            ),
-
-            const SizedBox(height: AppSpacing.lg),
-
-            // Appointment Acceptance
-            _buildSection(
-              'Randevu Kabulü',
-              Icons.check_circle,
-              [
-                SwitchListTile(
-                  title: Text(
-                    'Otomatik Kabul',
-                    style: textTheme.bodyLarge,
-                  ),
-                  subtitle: Text(
-                    'Randevu talepleri otomatik olarak kabul edilsin',
-                    style: textTheme.bodyMedium,
-                  ),
-                  value: _autoAcceptAppointments,
-                  onChanged: (value) =>
-                      setState(() => _autoAcceptAppointments = value),
-                  activeThumbColor: theme.colorScheme.primary,
-                ),
-              ],
-            ),
-
-            const SizedBox(height: AppSpacing.lg),
-
-            // Available Days
-            _buildSection(
-              'Müsait Günler',
-              Icons.calendar_today,
-              [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(7, (index) {
-                      final dayNumber = index + 1;
-                      final isSelected = _availableDays.contains(dayNumber);
-
-                      return Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              if (isSelected) {
-                                _availableDays.remove(dayNumber);
-                              } else {
-                                _availableDays.add(dayNumber);
-                              }
-                            });
-                          },
-                          child: Container(
-                            margin: const EdgeInsets.only(right: 3),
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              gradient: isSelected
-                                  ? LinearGradient(
-                                      colors: [
-                                        theme.colorScheme.primary
-                                            .withValues(alpha: 0.15),
-                                        theme.colorScheme.primary
-                                            .withValues(alpha: 0.08),
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    )
-                                  : null,
-                              color: isSelected
-                                  ? null
-                                  : theme.colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isSelected
-                                    ? theme.colorScheme.primary
-                                        .withValues(alpha: 0.4)
-                                    : theme.colorScheme.outline
-                                        .withValues(alpha: 0.2),
-                                width: isSelected ? 1.5 : 1,
-                              ),
-                              boxShadow: isSelected
-                                  ? [
-                                      BoxShadow(
-                                        color: theme.colorScheme.primary
-                                            .withValues(alpha: 0.1),
-                                        blurRadius: 3,
-                                        offset: const Offset(0, 1),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                _dayNames[index],
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: isSelected
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.onSurfaceVariant,
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                  fontSize: 10,
-                                  letterSpacing: -0.5,
-                                ),
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: AppSpacing.lg),
-
-            // Available Hours
-            _buildSection(
-              'Müsait Saatler',
-              Icons.access_time,
-              [
-                ListTile(
-                  title: Text(
-                    'Başlangıç Saati',
-                    style: textTheme.bodyLarge,
-                  ),
-                  subtitle: Text(
-                    _formatTimeOfDay(_startTime),
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  trailing: Icon(
-                    Icons.edit,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  onTap: () async {
-                    final time = await showTimePicker(
-                      context: context,
-                      initialTime: _startTime,
-                    );
-                    if (time != null) {
-                      setState(() => _startTime = time);
-                    }
-                  },
-                ),
-                ListTile(
-                  title: Text(
-                    'Bitiş Saati',
-                    style: textTheme.bodyLarge,
-                  ),
-                  subtitle: Text(
-                    _formatTimeOfDay(_endTime),
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  trailing: Icon(
-                    Icons.edit,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  onTap: () async {
-                    final time = await showTimePicker(
-                      context: context,
-                      initialTime: _endTime,
-                    );
-                    if (time != null) {
-                      setState(() => _endTime = time);
-                    }
-                  },
-                ),
-              ],
-            ),
-
-            const SizedBox(height: AppSpacing.lg),
-
-            // Limits
-            _buildSection(
-              'Sınırlar',
-              Icons.tune,
-              [
-                ListTile(
-                  title: Text(
-                    'Günlük Maksimum Randevu',
-                    style: textTheme.bodyLarge,
-                  ),
-                  subtitle: Text(
-                    '$_maxAppointmentsPerDay randevu',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        onPressed: () {
-                          if (_maxAppointmentsPerDay > 1) {
-                            setState(() => _maxAppointmentsPerDay--);
-                          }
-                        },
-                        icon: Icon(
-                          Icons.remove_circle_outline,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          setState(() => _maxAppointmentsPerDay++);
-                        },
-                        icon: Icon(
-                          Icons.add_circle_outline,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                ListTile(
-                  title: Text(
-                    'Minimum Önceden Bildirim',
-                    style: textTheme.bodyLarge,
-                  ),
-                  subtitle: Text(
-                    '$_minNoticeHours saat',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        onPressed: () {
-                          if (_minNoticeHours > 1) {
-                            setState(() => _minNoticeHours--);
-                          }
-                        },
-                        icon: Icon(
-                          Icons.remove_circle_outline,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          setState(() => _minNoticeHours++);
-                        },
-                        icon: Icon(
-                          Icons.add_circle_outline,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: AppSpacing.huge),
-
-            // Save Button
-            PrimaryButton(
-              text: 'Ayarları Kaydet',
-              icon: Icons.save,
-              onPressed: _saveSettings,
-              width: double.infinity,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSection(String title, IconData icon, List<Widget> children) {
-    final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.2),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                icon,
-                color: theme.colorScheme.primary,
-                size: 24,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Text(
-                title,
-                style: textTheme.headlineSmall,
-              ),
-            ],
+    final c = context.c;
+    Widget time(String label, String value, bool start) => Expanded(
+          child: AppCard(
+            onTap: () => _pick(start),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: txt(13, 600, c.textSecondary)),
+                  const SizedBox(height: 2),
+                  Text(value, style: txt(24, 800, c.textPrimary, spacing: -0.5)),
+                ]),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          ...children,
+        );
+    return AppPage(
+      title: context.t('Müsaitlik', 'Availability'),
+      bottom: AppButton(context.t('Kaydet', 'Save'),
+          loading: _busy, onPressed: _save),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        children: [
+          SectionTitle(context.t('Açık günler', 'Open days')),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var d = 1; d <= 7; d++)
+              PickChip(weekdayShort(context)[d - 1],
+                  selected: _days.contains(d),
+                  onTap: () => setState(() =>
+                      _days.contains(d) ? _days.remove(d) : _days.add(d))),
+          ]),
+          SectionTitle(context.t('Saatler', 'Hours')),
+          Row(children: [
+            time(context.t('Açılış', 'Opens'), _start, true),
+            const SizedBox(width: 12),
+            time(context.t('Kapanış', 'Closes'), _end, false),
+          ]),
+          SectionTitle(context.t('Kurallar', 'Rules')),
+          TileGroup(children: [
+            SwitchTile(
+                title: context.t('Otomatik onayla', 'Confirm automatically'),
+                subtitle: context.t('Boş saate gelen talepler beklemeden onaylanır.',
+                    'Requests for open times are confirmed right away.'),
+                value: _auto,
+                onChanged: (v) => setState(() => _auto = v)),
+            AppTile(
+                title: context.t('Günlük en fazla randevu', 'Daily limit'),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                      tooltip: context.t('Azalt', 'Decrease'),
+                      onPressed:
+                          _limit > 1 ? () => setState(() => _limit--) : null,
+                      icon: const Icon(Icons.remove_circle_outline_rounded)),
+                  SizedBox(
+                      width: 28,
+                      child: Text('$_limit',
+                          textAlign: TextAlign.center,
+                          style: txt(17, 800, c.textPrimary))),
+                  IconButton(
+                      tooltip: context.t('Artır', 'Increase'),
+                      onPressed:
+                          _limit < 50 ? () => setState(() => _limit++) : null,
+                      icon: const Icon(Icons.add_circle_outline_rounded)),
+                ])),
+          ]),
+          SectionTitle(context.t('En az ne kadar önceden alınabilir?',
+              'Minimum notice')),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final h in {0, 1, 2, 6, 12, 24, 48, _notice}.toList()..sort())
+              PickChip(_noticeLabel(h),
+                  selected: h == _notice,
+                  onTap: () => setState(() => _notice = h)),
+          ]),
+          const SizedBox(height: 20),
+          Text(
+              context.t(
+                  'Tek bir günü veya saati kapatmak için takvimi kullan.',
+                  'To close a single day or time, use the calendar.'),
+              style: txt(14, 500, c.textSecondary)),
         ],
       ),
     );

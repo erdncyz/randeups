@@ -3,77 +3,75 @@ import 'package:flutter/material.dart';
 /// Light mode color palette
 class LightColors {
   // Primary Colors
-  static const primary =
-      Color(0xFF4F46E5); // Indigo - darker for better contrast
-  static const primaryLight = Color(0xFF6366F1);
-  static const primaryDark = Color(0xFF4338CA);
+  static const primary = Color(0xFF0F5C4D);
+  static const primaryLight = Color(0xFF2F8F78);
+  static const primaryDark = Color(0xFF0A3F35);
 
   // Secondary Colors
-  static const secondary = Color(0xFF8B5CF6); // Purple
-  static const secondaryLight = Color(0xFFA78BFA);
-  static const secondaryDark = Color(0xFF7C3AED);
+  static const secondary = Color(0xFF1F5F7A);
+  static const secondaryLight = Color(0xFF4E93B0);
+  static const secondaryDark = Color(0xFF164659);
 
   // Accent Colors
-  static const accent = Color(0xFFEC4899); // Pink
-  static const accentLight = Color(0xFFF472B6);
+  static const accent = Color(0xFFB4690E);
+  static const accentLight = Color(0xFFFFC27A);
 
   // Neutral Colors
-  static const background = Color(0xFFE8E8EA); // Daha koyu gri ton
+  static const background = Color(0xFFF5F8F6);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceVariant = Color(0xFFF5F5F5);
+  static const surfaceVariant = Color(0xFFEAF0ED);
 
   // Text Colors
-  static const textPrimary = Color(0xFF1F2937);
-  static const textSecondary = Color(0xFF6B7280);
-  static const textTertiary = Color(0xFF9CA3AF);
+  static const textPrimary = Color(0xFF10201B);
+  static const textSecondary = Color(0xFF4F6059);
+  static const textTertiary = Color(0xFF62726B);
 
   // Semantic Colors
-  static const success = Color(0xFF059669); // Darker green for better contrast
-  static const warning = Color(0xFFD97706); // Darker amber for better contrast
-  static const error = Color(0xFFDC2626); // Darker red for better contrast
-  static const info = Color(0xFF2563EB); // Darker blue for better contrast
+  static const success = Color(0xFF137A54);
+  static const warning = Color(0xFFA85B08);
+  static const error = Color(0xFFC2313F);
+  static const info = Color(0xFF1F5F7A);
 
   // Border Colors
-  static const border = Color(0xFFE5E7EB);
-  static const borderLight = Color(0xFFF3F4F6);
+  static const border = Color(0xFFDFE7E3);
+  static const borderLight = Color(0xFFEAF0ED);
 }
 
 /// Dark mode color palette
 class DarkColors {
   // Primary Colors
-  static const primary =
-      Color(0xFF6366F1); // Adjusted for better contrast with light text
-  static const primaryLight = Color(0xFF818CF8);
-  static const primaryDark = Color(0xFF4F46E5);
+  static const primary = Color(0xFF17806A);
+  static const primaryLight = Color(0xFF74E6BF);
+  static const primaryDark = Color(0xFF0F5C4D);
 
   // Secondary Colors
-  static const secondary = Color(0xFFA78BFA);
-  static const secondaryLight = Color(0xFFC4B5FD);
-  static const secondaryDark = Color(0xFF8B5CF6);
+  static const secondary = Color(0xFF3F8FB0);
+  static const secondaryLight = Color(0xFF8CCBE6);
+  static const secondaryDark = Color(0xFF1F5F7A);
 
   // Accent Colors
-  static const accent = Color(0xFFF472B6);
-  static const accentLight = Color(0xFFF9A8D4);
+  static const accent = Color(0xFFFFB866);
+  static const accentLight = Color(0xFFFFD4A1);
 
   // Neutral Colors
-  static const background = Color(0xFF0F172A);
-  static const surface = Color(0xFF1E293B);
-  static const surfaceVariant = Color(0xFF334155);
+  static const background = Color(0xFF0A1210);
+  static const surface = Color(0xFF121D1A);
+  static const surfaceVariant = Color(0xFF1B2A26);
 
   // Text Colors
-  static const textPrimary = Color(0xFFF1F5F9);
-  static const textSecondary = Color(0xFFCBD5E1);
-  static const textTertiary = Color(0xFF94A3B8);
+  static const textPrimary = Color(0xFFEFF6F3);
+  static const textSecondary = Color(0xFFA5B8B0);
+  static const textTertiary = Color(0xFF82958D);
 
   // Semantic Colors
-  static const success = Color(0xFF34D399);
-  static const warning = Color(0xFFFBBF24);
-  static const error = Color(0xFFF87171);
-  static const info = Color(0xFF60A5FA);
+  static const success = Color(0xFF6BDDA4);
+  static const warning = Color(0xFFFFC36B);
+  static const error = Color(0xFFFF8A8F);
+  static const info = Color(0xFF8CCBE6);
 
   // Border Colors
-  static const border = Color(0xFF475569);
-  static const borderLight = Color(0xFF334155);
+  static const border = Color(0xFF243530);
+  static const borderLight = Color(0xFF1B2A26);
 }
 
 /// App color scheme that adapts to theme mode

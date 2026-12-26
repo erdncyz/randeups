@@ -1,11 +1,16 @@
-import 'dart:io';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 class FirebaseConfig {
   // Web yapılandırması
+  // Test kipinde anahtar bilerek geçersiz: sayfa yenilenince web SDK'sı
+  // emülatöre geçmeden önce istek atabiliyor, bu istek gerçek projeye ulaşmasın.
   static const FirebaseOptions webOptions = FirebaseOptions(
-    apiKey: "AIzaSyByEPTiAdkUZonu8RZ4nn8Y9l0DAxQvSB0",
+    apiKey: useEmulator
+        ? "emulator-only"
+        : "AIzaSyByEPTiAdkUZonu8RZ4nn8Y9l0DAxQvSB0",
     authDomain: "randevups-852ad.firebaseapp.com",
     projectId: "randevups-852ad",
     storageBucket: "randevups-852ad.firebasestorage.app",
@@ -27,53 +32,37 @@ class FirebaseConfig {
   // Android yapılandırması
   static const FirebaseOptions androidOptions = FirebaseOptions(
     apiKey: "AIzaSyByEPTiAdkUZonu8RZ4nn8Y9l0DAxQvSB0",
-    appId: "1:194399373985:android:YOUR_ANDROID_APP_ID", // Firebase Console'dan Android appId'yi buraya ekleyin
+    appId: "1:194399373985:android:c3983f40a8aa60b1487ee0",
     messagingSenderId: "194399373985",
     projectId: "randevups-852ad",
     storageBucket: "randevups-852ad.firebasestorage.app",
   );
 
+  /// Yerel Firebase emülatörü: `--dart-define=USE_EMULATOR=true`
+  static const bool useEmulator = bool.fromEnvironment('USE_EMULATOR');
+
   static Future<void> initializeFirebase() async {
-    try {
-      FirebaseOptions? options;
-      
-      if (kIsWeb) {
-        options = webOptions;
-        await Firebase.initializeApp(options: options);
-      } else if (Platform.isIOS) {
-        // iOS için önce GoogleService-Info.plist dosyasını kullanmayı dene
-        // Eğer bu başarısız olursa manuel yapılandırmaya geç
-        try {
-          // GoogleService-Info.plist dosyası varsa otomatik yüklenir
-          await Firebase.initializeApp();
-          print('Firebase initialized successfully for iOS using GoogleService-Info.plist');
-        } catch (e) {
-          // GoogleService-Info.plist yoksa veya hata varsa manuel yapılandırma kullan
-          print('Firebase initialization with GoogleService-Info.plist failed: $e');
-          print('Using manual iOS configuration');
-          options = iosOptions;
-          await Firebase.initializeApp(options: options);
-          print('Firebase initialized successfully for iOS using manual configuration');
-        }
-      } else if (Platform.isAndroid) {
-        // Android için google-services.json dosyası varsa otomatik yüklenir
-        // Yoksa manuel yapılandırma kullanılır
-        try {
-          // Önce varsayılan yapılandırmayı dene (google-services.json varsa)
-          await Firebase.initializeApp();
-        } catch (e) {
-          // google-services.json yoksa manuel yapılandırma kullan
-          print('google-services.json not found, using manual configuration');
-          options = androidOptions;
-          await Firebase.initializeApp(options: options);
-        }
-      } else {
-        // Diğer platformlar için varsayılan yapılandırma
+    if (kIsWeb) {
+      await Firebase.initializeApp(options: webOptions);
+    } else {
+      // Yerel yapılandırma dosyası (plist / google-services.json) varsa onu,
+      // yoksa aşağıdaki seçenekleri kullan.
+      try {
         await Firebase.initializeApp();
+      } catch (_) {
+        await Firebase.initializeApp(
+          options: defaultTargetPlatform == TargetPlatform.android
+              ? androidOptions
+              : iosOptions,
+        );
       }
-    } catch (e) {
-      print('Firebase initialization error: $e');
-      rethrow;
+    }
+    if (useEmulator) {
+      final host = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+          ? '10.0.2.2'
+          : '127.0.0.1';
+      await FirebaseAuth.instance.useAuthEmulator(host, 9099);
+      FirebaseFirestore.instance.useFirestoreEmulator(host, 8085);
     }
   }
 }

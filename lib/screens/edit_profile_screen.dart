@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
-import '../models/user_model.dart';
-import '../services/auth_service.dart';
-import '../design_system/tokens/app_colors.dart';
-import '../design_system/tokens/app_typography.dart';
-import '../design_system/tokens/app_spacing.dart';
-import '../widgets/profile_image_widget.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/session.dart';
+import '../ui/categories.dart';
+import '../ui/kit.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -17,526 +14,261 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  final AuthService _authService = AuthService();
-  final ImagePicker _picker = ImagePicker();
-
-  // Clean Google photo URL
-  String? _cleanPhotoUrl(String? photoUrl) {
-    if (photoUrl == null || photoUrl.isEmpty) return null;
-    
-    try {
-      final uri = Uri.parse(photoUrl);
-      if (uri.host.contains('googleusercontent.com')) {
-        // Remove all size parameters
-        String cleanUrl = photoUrl;
-        if (cleanUrl.contains('=')) {
-          cleanUrl = cleanUrl.substring(0, cleanUrl.indexOf('='));
-        }
-        return '$cleanUrl=s400-c';
-      }
-      return photoUrl;
-    } catch (e) {
-      return photoUrl;
-    }
-  }
-  final _formKey = GlobalKey<FormState>();
-  
-  final _nameController = TextEditingController();
-  final _bioController = TextEditingController();
-  
-  UserModel? _user;
-  bool _isLoading = true;
-  bool _isSaving = false;
+  final _form = GlobalKey<FormState>();
+  late final _me = context.read<Session>().me;
+  late final _name = TextEditingController(text: _me.displayName);
+  late final _bio = TextEditingController(text: _me.bio);
+  late final _phone = TextEditingController(text: _me.phone);
+  late final _address = TextEditingController(text: _me.address);
+  late final _links =
+      TextEditingController(text: _me.socialMediaLinks.join('\n'));
+  final _interest = TextEditingController();
+  late final List<String> _interests = [..._me.interests];
+  late String _category = _me.category.isEmpty ? 'other' : _me.category;
+  bool _busy = false;
+  bool _photoBusy = false;
+  bool _dirty = false;
 
   @override
   void initState() {
     super.initState();
-    _loadUserProfile();
+    for (final t in [_name, _bio, _phone, _address, _links]) {
+      t.addListener(_touch);
+    }
+  }
+
+  void _touch() {
+    if (!_dirty) setState(() => _dirty = true);
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _bioController.dispose();
+    for (final t in [_name, _bio, _phone, _address, _links, _interest]) {
+      t.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _loadUserProfile() async {
+  Future<void> _photoAction(Future<void> Function() f) async {
+    setState(() => _photoBusy = true);
     try {
-      final user = await _authService.getCurrentUserProfile();
-      setState(() {
-        _user = user;
-        _nameController.text = user.displayName;
-        _bioController.text = user.bio ?? '';
-        _isLoading = false;
-      });
+      await f();
     } catch (e) {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _pickImage() async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      try {
-        setState(() => _isSaving = true);
-        await _authService.updateProfilePhoto(image);
-        await _loadUserProfile();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Profil fotoğrafı güncellendi'), backgroundColor: Colors.green),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
-          );
-        }
-      } finally {
-        setState(() => _isSaving = false);
-      }
-    }
-  }
-
-  Future<void> _saveProfile() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isSaving = true);
-    try {
-      await _authService.updateUserProfile(
-        displayName: _nameController.text.trim(),
-        bio: _bioController.text.trim(),
-        interests: _user?.interests,
-        socialMediaLinks: _user?.socialMediaLinks,
-      );
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profil güncellendi'), backgroundColor: Colors.green),
-        );
-        Navigator.pop(context);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
-        );
-      }
+      if (mounted) context.toastError(e);
     } finally {
-      setState(() => _isSaving = false);
+      if (mounted) setState(() => _photoBusy = false);
     }
   }
 
-  void _showInterestsDialog(AppColors colors) {
-    final controller = TextEditingController();
-    final currentInterests = List<String>.from(_user?.interests ?? []);
-
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: colors.surface,
-          title: Text('İlgi Alanları', style: TextStyle(color: colors.textPrimary)),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: controller,
-                  style: TextStyle(color: colors.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'İlgi alanı ekle',
-                    hintStyle: TextStyle(color: colors.textTertiary),
-                    suffixIcon: IconButton(
-                      icon: Icon(Icons.add, color: colors.primary),
-                      onPressed: () {
-                        if (controller.text.trim().isNotEmpty) {
-                          setDialogState(() {
-                            currentInterests.add(controller.text.trim());
-                            controller.clear();
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                  onSubmitted: (value) {
-                    if (value.trim().isNotEmpty) {
-                      setDialogState(() {
-                        currentInterests.add(value.trim());
-                        controller.clear();
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 16),
-                if (currentInterests.isNotEmpty)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: currentInterests.map((interest) {
-                      return Chip(
-                        label: Text(interest),
-                        deleteIcon: Icon(Icons.close, size: 18),
-                        onDeleted: () {
-                          setDialogState(() {
-                            currentInterests.remove(interest);
-                          });
-                        },
-                      );
-                    }).toList(),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('İptal', style: TextStyle(color: colors.textSecondary)),
-            ),
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _user = _user?.copyWith(interests: currentInterests);
-                });
-                Navigator.pop(context);
-              },
-              child: Text('Kaydet', style: TextStyle(color: colors.primary)),
-            ),
-          ],
-        ),
-      ),
-    );
+  void _photoMenu() {
+    final auth = context.read<Session>().auth;
+    Future<void> pick(ImageSource source) => _photoAction(() async {
+          final file = await ImagePicker().pickImage(
+              source: source, maxWidth: 512, maxHeight: 512, imageQuality: 78);
+          if (file != null) await auth.updateProfilePhoto(file);
+        });
+    showSheet<void>(context,
+        title: context.t('Profil fotoğrafı', 'Profile photo'),
+        builder: (sheet) => TileGroup(children: [
+              AppTile(
+                  icon: Icons.photo_library_outlined,
+                  title: context.t('Galeriden seç', 'Choose from gallery'),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    pick(ImageSource.gallery);
+                  }),
+              if (ImagePicker().supportsImageSource(ImageSource.camera))
+                AppTile(
+                    icon: Icons.photo_camera_outlined,
+                    title: context.t('Fotoğraf çek', 'Take a photo'),
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      pick(ImageSource.camera);
+                    }),
+              if ((context.read<Session>().me.photoURL ?? '').isNotEmpty)
+                AppTile(
+                    icon: Icons.delete_outline_rounded,
+                    danger: true,
+                    title: context.t('Fotoğrafı kaldır', 'Remove photo'),
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      _photoAction(auth.removeProfilePhoto);
+                    }),
+            ]));
   }
 
-  void _showSocialLinksDialog(AppColors colors) {
-    final controller = TextEditingController();
-    final currentLinks = List<String>.from(_user?.socialMediaLinks ?? []);
+  void _addInterest(String raw) {
+    final v = raw.trim();
+    _interest.clear();
+    if (v.isEmpty ||
+        _interests.length >= 12 ||
+        _interests.any((i) => i.toLowerCase() == v.toLowerCase())) {
+      return;
+    }
+    setState(() {
+      _interests.add(v);
+      _dirty = true;
+    });
+  }
 
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: colors.surface,
-          title: Text('Sosyal Medya Linkleri', style: TextStyle(color: colors.textPrimary)),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: controller,
-                  style: TextStyle(color: colors.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'Link ekle (https://...)',
-                    hintStyle: TextStyle(color: colors.textTertiary),
-                    suffixIcon: IconButton(
-                      icon: Icon(Icons.add, color: colors.primary),
-                      onPressed: () {
-                        if (controller.text.trim().isNotEmpty) {
-                          setDialogState(() {
-                            currentLinks.add(controller.text.trim());
-                            controller.clear();
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                  onSubmitted: (value) {
-                    if (value.trim().isNotEmpty) {
-                      setDialogState(() {
-                        currentLinks.add(value.trim());
-                        controller.clear();
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 16),
-                if (currentLinks.isNotEmpty)
-                  ...currentLinks.map((link) {
-                    return ListTile(
-                      dense: true,
-                      leading: Icon(Icons.link, color: colors.primary, size: 20),
-                      title: Text(
-                        link,
-                        style: TextStyle(color: colors.textPrimary, fontSize: 14),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: IconButton(
-                        icon: Icon(Icons.delete, color: colors.error, size: 20),
-                        onPressed: () {
-                          setDialogState(() {
-                            currentLinks.remove(link);
-                          });
-                        },
-                      ),
-                    );
-                  }).toList(),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('İptal', style: TextStyle(color: colors.textSecondary)),
-            ),
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _user = _user?.copyWith(socialMediaLinks: currentLinks);
-                });
-                Navigator.pop(context);
-              },
-              child: Text('Kaydet', style: TextStyle(color: colors.primary)),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    _addInterest(_interest.text);
+    setState(() => _busy = true);
+    try {
+      await context.read<Session>().auth.updateProfile({
+        'displayName': _name.text.trim(),
+        'bio': _bio.text.trim(),
+        'interests': _interests,
+        'socialMediaLinks': _links.text
+            .split('\n')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList(),
+        if (_me.isBusiness)
+          'business': {
+            'category': _category,
+            'phone': _phone.text.trim(),
+            'address': _address.text.trim(),
+          },
+      });
+      if (!mounted) return;
+      _dirty = false;
+      context.toast(context.t('Profilin güncellendi.', 'Profile updated.'));
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        context.toastError(e);
+        setState(() => _busy = false);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final colors = AppColors(isDark: isDark);
-
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: colors.background,
-        appBar: AppBar(
-          backgroundColor: colors.background,
-          elevation: 0,
-          leading: IconButton(
-            icon: Icon(Icons.close, color: colors.textPrimary),
-            onPressed: () => Navigator.pop(context),
-          ),
-          title: Text('Profili Düzenle', style: AppTypography.headingMedium.copyWith(color: colors.textPrimary)),
-        ),
-        body: Center(child: CircularProgressIndicator(color: colors.primary)),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        backgroundColor: colors.background,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.close, color: colors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text('Profili Düzenle', style: AppTypography.headingMedium.copyWith(color: colors.textPrimary)),
-        actions: [
-          TextButton(
-            onPressed: _isSaving ? null : _saveProfile,
-            child: _isSaving
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: colors.primary),
-                  )
-                : Text(
-                    'Bitti',
-                    style: AppTypography.labelLarge.copyWith(
-                      color: colors.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-          ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          children: [
-            const SizedBox(height: AppSpacing.lg),
-            
-            // Profile Photo
-            Center(
-              child: GestureDetector(
-                onTap: _pickImage,
-                child: Stack(
-                  children: [
-                    Container(
-                      width: 90,
-                      height: 90,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors.border, width: 1),
-                      ),
-                      child: ClipOval(
-                        child: _user?.photoURL != null && _user!.photoURL!.isNotEmpty
-                            ? ProfileImageWidget(
-                                imageUrl: _cleanPhotoUrl(_user!.photoURL) ?? _user!.photoURL!,
-                                fit: BoxFit.cover,
-                                width: 90,
-                                height: 90,
-                                placeholder: Container(
-                                  color: colors.surfaceVariant,
-                                  child: Center(
-                                    child: CircularProgressIndicator(
-                                      color: colors.primary,
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                ),
-                                errorWidget: Container(
-                                  color: colors.surfaceVariant,
-                                  child: Icon(Icons.person, size: 45, color: colors.textTertiary),
-                                ),
-                              )
-                            : Container(
-                                color: colors.surfaceVariant,
-                                child: Icon(Icons.person, size: 45, color: colors.textTertiary),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            
-            const SizedBox(height: AppSpacing.md),
-            
-            Center(
-              child: TextButton(
-                onPressed: _pickImage,
-                child: Text(
-                  'Profil fotoğrafını değiştir',
-                  style: AppTypography.labelLarge.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-            
-            const SizedBox(height: AppSpacing.xl),
-            
-            // Form Fields
-            _buildTextField(
-              controller: _nameController,
-              label: 'İsim',
-              colors: colors,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'İsim gerekli';
-                }
-                return null;
-              },
-            ),
-            
-            _buildTextField(
-              controller: _bioController,
-              label: 'Biyografi',
-              colors: colors,
-              maxLines: 3,
-              maxLength: 150,
-            ),
-            
-            const SizedBox(height: AppSpacing.lg),
-            
-            // Additional Options
-            _buildListTile(
-              title: 'İlgi Alanları',
-              subtitle: _user?.interests.isEmpty ?? true ? 'Ekle' : _user!.interests.join(', '),
-              colors: colors,
-              onTap: () => _showInterestsDialog(colors),
-            ),
-            
-            Divider(height: 1, color: colors.border),
-            
-            _buildListTile(
-              title: 'Sosyal Medya Linkleri',
-              subtitle: _user?.socialMediaLinks.isEmpty ?? true ? 'Ekle' : '${_user!.socialMediaLinks.length} link',
-              colors: colors,
-              onTap: () => _showSocialLinksDialog(colors),
-            ),
-            
-            const SizedBox(height: AppSpacing.xxl),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    required AppColors colors,
-    int maxLines = 1,
-    int? maxLength,
-    String? Function(String?)? validator,
-  }) {
-    return Column(
-      children: [
-        Divider(height: 1, color: colors.border),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
-          child: Row(
-            crossAxisAlignment: maxLines > 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+    final c = context.c;
+    final me = context.watch<Session>().me;
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (popped, _) async {
+        if (popped || _busy) return;
+        final leave = await confirm(context,
+            title: context.t('Değişiklikler atılsın mı?', 'Discard changes?'),
+            message: context.t('Kaydetmediğin değişiklikler kaybolur.',
+                'Your unsaved changes will be lost.'),
+            action: context.t('Değişiklikleri at', 'Discard'));
+        if (leave && context.mounted) {
+          setState(() => _dirty = false);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) Navigator.pop(context);
+          });
+        }
+      },
+      child: AppPage(
+        title: context.t('Profili düzenle', 'Edit profile'),
+        bottom: AppButton(context.t('Kaydet', 'Save'),
+            loading: _busy, onPressed: _dirty ? _save : null),
+        body: Form(
+          key: _form,
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
-              SizedBox(
-                width: 100,
-                child: Text(
-                  label,
-                  style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
+              Center(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(28),
+                  onTap: _photoBusy ? null : _photoMenu,
+                  child: Column(children: [
+                    Stack(alignment: Alignment.center, children: [
+                      Avatar(me, size: 96),
+                      if (_photoBusy) const CircularProgressIndicator(),
+                    ]),
+                    Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Text(context.t('Fotoğrafı değiştir', 'Change photo'),
+                          style: txt(14.5, 700, c.link)),
+                    ),
+                  ]),
                 ),
               ),
-              Expanded(
-                child: TextFormField(
-                  controller: controller,
-                  maxLines: maxLines,
-                  maxLength: maxLength,
-                  validator: validator,
-                  style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    hintText: label,
-                    hintStyle: AppTypography.bodyMedium.copyWith(color: colors.textTertiary),
-                    counterText: '',
-                  ),
-                ),
-              ),
+              const SizedBox(height: 12),
+              AppField(
+                  controller: _name,
+                  label: me.isBusiness
+                      ? context.t('İşletme adı', 'Business name')
+                      : context.t('Ad soyad', 'Full name'),
+                  capitalization: TextCapitalization.words,
+                  validator: (v) => v.trim().length < 2
+                      ? context.t('En az 2 karakter gir.',
+                          'Enter at least 2 characters.')
+                      : null),
+              const SizedBox(height: 16),
+              AppField(
+                  controller: _bio,
+                  label: context.t('Hakkında', 'About'),
+                  maxLines: 3,
+                  maxLength: 160,
+                  capitalization: TextCapitalization.sentences),
+              if (me.isBusiness) ...[
+                const SizedBox(height: 8),
+                CategoryPicker(
+                    value: _category,
+                    onChanged: (v) => setState(() {
+                          _category = v;
+                          _dirty = true;
+                        })),
+                const SizedBox(height: 16),
+                AppField(
+                    controller: _phone,
+                    label: context.t('Telefon', 'Phone'),
+                    keyboard: TextInputType.phone,
+                    validator: (v) =>
+                        v.replaceAll(RegExp(r'\D'), '').length < 10
+                            ? context.t('Geçerli bir telefon numarası gir.',
+                                'Enter a valid phone number.')
+                            : null),
+                const SizedBox(height: 16),
+                AppField(
+                    controller: _address,
+                    label: context.t('Adres', 'Address'),
+                    capitalization: TextCapitalization.sentences),
+              ],
+              const SizedBox(height: 16),
+              AppField(
+                  controller: _interest,
+                  label: context.t('İlgi alanı ekle', 'Add an interest'),
+                  hint: context.t('Yaz ve klavyeden onayla', 'Type and press done'),
+                  action: TextInputAction.done,
+                  capitalization: TextCapitalization.sentences,
+                  onSubmitted: _addInterest),
+              if (_interests.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final i in _interests)
+                    InputChip(
+                        label: Text(i, style: txt(14, 600, c.textPrimary)),
+                        backgroundColor: c.surface,
+                        side: BorderSide(color: c.border),
+                        shape: const StadiumBorder(),
+                        deleteIconColor: c.textSecondary,
+                        deleteButtonTooltipMessage:
+                            context.t('Kaldır', 'Remove'),
+                        onDeleted: () => setState(() {
+                              _interests.remove(i);
+                              _dirty = true;
+                            })),
+                ]),
+              ],
+              const SizedBox(height: 16),
+              AppField(
+                  controller: _links,
+                  label: context.t(
+                      'Bağlantılar (her satıra bir tane)', 'Links (one per line)'),
+                  hint: 'instagram.com/randeups',
+                  keyboard: TextInputType.multiline,
+                  maxLines: 3),
             ],
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildListTile({
-    required String title,
-    required String subtitle,
-    required AppColors colors,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 100,
-              child: Text(
-                title,
-                style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                subtitle,
-                style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary),
-                textAlign: TextAlign.right,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Icon(Icons.chevron_right, color: colors.textTertiary, size: 20),
-          ],
         ),
       ),
     );

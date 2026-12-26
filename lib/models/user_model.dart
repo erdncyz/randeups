@@ -1,5 +1,36 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// İşletmenin sunduğu, randevu alınabilen hizmet.
+class ServiceModel {
+  final String id;
+  final String name;
+  final int durationMinutes;
+  final num price;
+
+  const ServiceModel({
+    required this.id,
+    required this.name,
+    this.durationMinutes = 30,
+    this.price = 0,
+  });
+
+  factory ServiceModel.fromMap(Map<String, dynamic> m) => ServiceModel(
+        id: m['id']?.toString() ?? '',
+        name: m['name']?.toString() ?? '',
+        durationMinutes: (m['durationMinutes'] as num?)?.toInt() ?? 30,
+        price: (m['price'] as num?) ?? 0,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'name': name,
+        'durationMinutes': durationMinutes,
+        'price': price,
+      };
+}
+
+DateTime _date(dynamic v) => v is Timestamp ? v.toDate() : DateTime.now();
+
 class UserModel {
   final String id;
   final String email;
@@ -21,6 +52,10 @@ class UserModel {
   final String language;
   final bool emailVerified;
   final bool disabled;
+  final String accountType; // 'personal' | 'business'
+  final Map<String, dynamic> business; // category, phone, address
+  final List<ServiceModel> services;
+  final bool onboarded; // Sosyal girişte hesap türü seçildi mi?
 
   UserModel({
     required this.id,
@@ -56,6 +91,10 @@ class UserModel {
     this.language = 'tr',
     this.emailVerified = false,
     this.disabled = false,
+    this.accountType = 'personal',
+    this.business = const {},
+    this.services = const [],
+    this.onboarded = true,
   });
 
   factory UserModel.fromMap(Map<String, dynamic> map) {
@@ -87,12 +126,19 @@ class UserModel {
                 'minNoticeHours': 2,
                 'blockedDates': [],
               }),
-      createdAt: (map['createdAt'] as Timestamp).toDate(),
-      lastSeen: (map['lastSeen'] as Timestamp).toDate(),
+      createdAt: _date(map['createdAt']),
+      lastSeen: _date(map['lastSeen']),
       timezone: map['timezone'],
       language: map['language'] ?? 'tr',
       emailVerified: map['emailVerified'] ?? false,
       disabled: map['disabled'] ?? false,
+      accountType: map['accountType'] ?? 'personal',
+      business: Map<String, dynamic>.from(map['business'] ?? {}),
+      services: ((map['services'] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => ServiceModel.fromMap(Map<String, dynamic>.from(e)))
+          .toList(),
+      onboarded: map['onboarded'] ?? true,
     );
   }
 
@@ -118,6 +164,10 @@ class UserModel {
       'language': language,
       'emailVerified': emailVerified,
       'disabled': disabled,
+      'accountType': accountType,
+      'business': business,
+      'services': services.map((e) => e.toMap()).toList(),
+      'onboarded': onboarded,
     };
   }
 
@@ -142,6 +192,10 @@ class UserModel {
     String? language,
     bool? emailVerified,
     bool? disabled,
+    String? accountType,
+    Map<String, dynamic>? business,
+    List<ServiceModel>? services,
+    bool? onboarded,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -164,10 +218,18 @@ class UserModel {
       language: language ?? this.language,
       emailVerified: emailVerified ?? this.emailVerified,
       disabled: disabled ?? this.disabled,
+      accountType: accountType ?? this.accountType,
+      business: business ?? this.business,
+      services: services ?? this.services,
+      onboarded: onboarded ?? this.onboarded,
     );
   }
 
   // Yardımcı metodlar
+  bool get isBusiness => accountType == 'business';
+  String get category => business['category']?.toString() ?? '';
+  String get phone => business['phone']?.toString() ?? '';
+  String get address => business['address']?.toString() ?? '';
   bool get isPrivateProfile => appointmentSettings['isPrivateProfile'] ?? false;
   bool get autoAcceptAppointments =>
       appointmentSettings['autoAcceptAppointments'] ?? false;

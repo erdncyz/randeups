@@ -275,272 +275,277 @@ class _ProfileScreenState extends State<ProfileScreen>
           children: [
             // Header with back button and edit button
             SlideTransition(
-                position: _slideAnimation,
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xxl),
-                    child: Row(
-                      children: [
+              position: _slideAnimation,
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xxl),
+                  child: Row(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          color: colors.surfaceVariant,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: Icon(
+                            Icons.arrow_back_ios_rounded,
+                            color: colors.textPrimary,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (_isOwnProfile)
                         Container(
                           decoration: BoxDecoration(
                             color: colors.surfaceVariant,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: IconButton(
-                            onPressed: () => Navigator.pop(context),
+                            onPressed: () {
+                              Navigator.pushNamed(context, '/edit-profile');
+                            },
                             icon: Icon(
-                              Icons.arrow_back_ios_rounded,
+                              Icons.edit_rounded,
                               color: colors.textPrimary,
                               size: 20,
                             ),
                           ),
                         ),
-                        const Spacer(),
-                        if (_isOwnProfile)
-                          Container(
-                            decoration: BoxDecoration(
-                              color: colors.surfaceVariant,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: IconButton(
-                              onPressed: () {
-                                Navigator.pushNamed(context, '/edit-profile');
-                              },
-                              icon: Icon(
-                                Icons.edit_rounded,
-                                color: colors.textPrimary,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
               ),
+            ),
 
             // Profile Photo and Basic Info
             SlideTransition(
-                position: _slideAnimation,
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                    child: Column(
-                      children: [
-                        // Profile Photo
-                        GestureDetector(
-                          onTap: _isOwnProfile ? _pickImage : null,
-                          child: Stack(
-                            children: [
-                              Container(
-                                width: 120,
-                                height: 120,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    colors: [colors.primary, colors.secondary],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: colors.primary.withValues(alpha: 0.3),
-                                      blurRadius: 20,
-                                      offset: const Offset(0, 10),
-                                    ),
-                                  ],
+              position: _slideAnimation,
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+                  child: Column(
+                    children: [
+                      // Profile Photo
+                      GestureDetector(
+                        onTap: _isOwnProfile ? _pickImage : null,
+                        child: Stack(
+                          children: [
+                            Container(
+                              width: 120,
+                              height: 120,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: LinearGradient(
+                                  colors: [colors.primary, colors.secondary],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
                                 ),
-                                child: ClipOval(
-                                  child: _user!.photoURL != null &&
-                                          _user!.photoURL!.isNotEmpty
-                                      ? CachedNetworkImage(
-                                          imageUrl: _user!.photoURL!,
-                                          fit: BoxFit.cover,
-                                          placeholder: (context, url) =>
-                                              Container(
-                                            color: colors.surfaceVariant,
-                                            child: Icon(
-                                              Icons.person,
-                                              size: 60,
-                                              color: colors.textTertiary,
-                                            ),
-                                          ),
-                                          errorWidget: (context, url, error) =>
-                                              Icon(
+                                boxShadow: [
+                                  BoxShadow(
+                                    color:
+                                        colors.primary.withValues(alpha: 0.3),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 10),
+                                  ),
+                                ],
+                              ),
+                              child: ClipOval(
+                                child: _user!.photoURL != null &&
+                                        _user!.photoURL!.isNotEmpty
+                                    ? CachedNetworkImage(
+                                        imageUrl: _user!.photoURL!,
+                                        fit: BoxFit.cover,
+                                        placeholder: (context, url) =>
+                                            Container(
+                                          color: colors.surfaceVariant,
+                                          child: Icon(
                                             Icons.person,
                                             size: 60,
-                                            color: Colors.white,
+                                            color: colors.textTertiary,
                                           ),
-                                        )
-                                      : Icon(
+                                        ),
+                                        errorWidget: (context, url, error) =>
+                                            Icon(
                                           Icons.person,
                                           size: 60,
                                           color: Colors.white,
                                         ),
-                                ),
-                              ),
-                              if (_isOwnProfile)
-                                Positioned(
-                                  bottom: 0,
-                                  right: 0,
-                                  child: Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [colors.accent, colors.secondary],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
+                                      )
+                                    : Icon(
+                                        Icons.person,
+                                        size: 60,
+                                        color: Colors.white,
                                       ),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: colors.background,
-                                        width: 3,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: colors.accent.withValues(alpha: 0.4),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ],
-                                    ),
-                                    child: const Icon(
-                                      Icons.add,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: AppSpacing.xl),
-
-                        // Name and Verification Status
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              _user!.displayName,
-                              style: AppTypography.displayMedium.copyWith(
-                                color: colors.textPrimary,
                               ),
                             ),
-                            if (_user!.emailVerified)
-                              Container(
-                                margin: const EdgeInsets.only(left: AppSpacing.sm),
-                                padding: const EdgeInsets.all(AppSpacing.xs),
-                                decoration: BoxDecoration(
-                                  color: colors.success,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(
-                                  Icons.verified,
-                                  color: Colors.white,
-                                  size: 16,
+                            if (_isOwnProfile)
+                              Positioned(
+                                bottom: 0,
+                                right: 0,
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [colors.accent, colors.secondary],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: colors.background,
+                                      width: 3,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: colors.accent
+                                            .withValues(alpha: 0.4),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    Icons.add,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
                                 ),
                               ),
                           ],
                         ),
+                      ),
 
-                        const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: AppSpacing.xl),
 
-                        // Email
-                        Text(
-                          _user!.email,
-                          style: AppTypography.bodyLarge.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-
-                        const SizedBox(height: AppSpacing.xxl),
-
-                        // Follow/Unfollow Button
-                        if (!_isOwnProfile) _buildFollowButton(colors),
-
-                        const SizedBox(height: AppSpacing.xxl),
-
-                        // Stats Row
-                        BaseCard(
-                          padding: const EdgeInsets.all(AppSpacing.xl),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
-                            children: [
-                              _buildStatItem(
-                                'Followers',
-                                _user!.followers.length.toString(),
-                                Icons.people,
-                                colors,
-                              ),
-                              _buildStatItem(
-                                'Following',
-                                _user!.following.length.toString(),
-                                Icons.person_add,
-                                colors,
-                              ),
-                              _buildStatItem(
-                                'Appointments',
-                                '0', // TODO: Add appointment count
-                                Icons.calendar_today,
-                                colors,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: AppSpacing.xxxl),
-
-            // Bio Section
-            if (_user!.bio != null && _user!.bio!.isNotEmpty)
-              SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                      child: BaseCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.info_outline,
-                                  color: colors.primary,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  'About',
-                                  style: AppTypography.headingMedium.copyWith(
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                              ],
+                      // Name and Verification Status
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _user!.displayName,
+                            style: AppTypography.displayMedium.copyWith(
+                              color: colors.textPrimary,
                             ),
-                            const SizedBox(height: AppSpacing.md),
-                            Text(
-                              _user!.bio!,
-                              style: AppTypography.bodyMedium.copyWith(
-                                color: colors.textSecondary,
-                                height: 1.5,
+                          ),
+                          if (_user!.emailVerified)
+                            Container(
+                              margin:
+                                  const EdgeInsets.only(left: AppSpacing.sm),
+                              padding: const EdgeInsets.all(AppSpacing.xs),
+                              decoration: BoxDecoration(
+                                color: colors.success,
+                                borderRadius: BorderRadius.circular(12),
                               ),
+                              child: const Icon(
+                                Icons.verified,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                            ),
+                        ],
+                      ),
+
+                      const SizedBox(height: AppSpacing.sm),
+
+                      // Email
+                      Text(
+                        _user!.email,
+                        style: AppTypography.bodyLarge.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+
+                      const SizedBox(height: AppSpacing.xxl),
+
+                      // Follow/Unfollow Button
+                      if (!_isOwnProfile) _buildFollowButton(colors),
+
+                      const SizedBox(height: AppSpacing.xxl),
+
+                      // Stats Row
+                      BaseCard(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _buildStatItem(
+                              'Followers',
+                              _user!.followers.length.toString(),
+                              Icons.people,
+                              colors,
+                            ),
+                            _buildStatItem(
+                              'Following',
+                              _user!.following.length.toString(),
+                              Icons.person_add,
+                              colors,
+                            ),
+                            _buildStatItem(
+                              'Appointments',
+                              '0', // TODO: Add appointment count
+                              Icons.calendar_today,
+                              colors,
                             ),
                           ],
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: AppSpacing.xxxl),
+
+            // Bio Section
+            if (_user!.bio != null && _user!.bio!.isNotEmpty)
+              SlideTransition(
+                position: _slideAnimation,
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+                    child: BaseCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.info_outline,
+                                color: colors.primary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Text(
+                                'About',
+                                style: AppTypography.headingMedium.copyWith(
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            _user!.bio!,
+                            style: AppTypography.bodyMedium.copyWith(
+                              color: colors.textSecondary,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
+              ),
 
             if (_user!.bio != null && _user!.bio!.isNotEmpty)
               const SizedBox(height: AppSpacing.xl),
@@ -548,63 +553,65 @@ class _ProfileScreenState extends State<ProfileScreen>
             // Interests Section
             if (_user!.interests.isNotEmpty)
               SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                      child: BaseCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.interests,
-                                  color: colors.primary,
-                                  size: 20,
+                position: _slideAnimation,
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+                    child: BaseCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.interests,
+                                color: colors.primary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Text(
+                                'Interests',
+                                style: AppTypography.headingMedium.copyWith(
+                                  color: colors.textPrimary,
                                 ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  'Interests',
-                                  style: AppTypography.headingMedium.copyWith(
-                                    color: colors.textPrimary,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.sm,
+                            children: _user!.interests.map((interest) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.sm,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.primary.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color:
+                                        colors.primary.withValues(alpha: 0.3),
                                   ),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            Wrap(
-                              spacing: AppSpacing.sm,
-                              runSpacing: AppSpacing.sm,
-                              children: _user!.interests.map((interest) {
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.md,
-                                    vertical: AppSpacing.sm,
+                                child: Text(
+                                  interest,
+                                  style: AppTypography.labelMedium.copyWith(
+                                    color: colors.primary,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: colors.primary.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: colors.primary.withValues(alpha: 0.3),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    interest,
-                                    style: AppTypography.labelMedium.copyWith(
-                                      color: colors.primary,
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ],
-                        ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
+              ),
 
             if (_user!.interests.isNotEmpty)
               const SizedBox(height: AppSpacing.xl),
@@ -612,62 +619,64 @@ class _ProfileScreenState extends State<ProfileScreen>
             // Social Media Links
             if (_user!.socialMediaLinks.isNotEmpty)
               SlideTransition(
-                  position: _slideAnimation,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                      child: BaseCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.link,
-                                  color: colors.primary,
-                                  size: 20,
+                position: _slideAnimation,
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+                    child: BaseCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.link,
+                                color: colors.primary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Text(
+                                'Social Media',
+                                style: AppTypography.headingMedium.copyWith(
+                                  color: colors.textPrimary,
                                 ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  'Social Media',
-                                  style: AppTypography.headingMedium.copyWith(
-                                    color: colors.textPrimary,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          ..._user!.socialMediaLinks.map((link) {
+                            return Container(
+                              margin:
+                                  const EdgeInsets.only(bottom: AppSpacing.sm),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.link,
+                                    color: colors.textSecondary,
+                                    size: 16,
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            ..._user!.socialMediaLinks.map((link) {
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.link,
-                                      color: colors.textSecondary,
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Expanded(
-                                      child: Text(
-                                        link,
-                                        style: AppTypography.bodyMedium.copyWith(
-                                          color: colors.primary,
-                                          decoration: TextDecoration.underline,
-                                        ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      link,
+                                      style: AppTypography.bodyMedium.copyWith(
+                                        color: colors.primary,
+                                        decoration: TextDecoration.underline,
                                       ),
                                     ),
-                                  ],
-                                ),
-                              );
-                            }),
-                          ],
-                        ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
                       ),
                     ),
                   ),
                 ),
+              ),
 
             const SizedBox(height: AppSpacing.huge),
           ],

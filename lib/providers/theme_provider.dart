@@ -7,7 +7,10 @@ class ThemeProvider extends ChangeNotifier {
   static const String _themeKey = 'theme_mode';
   static const String _useSystemThemeKey = 'use_system_theme';
   
-  bool _isDarkMode = false;
+  // İlk karede de cihazın teması kullanılsın; koyu temada beyaz parlama olmasın.
+  bool _isDarkMode = SchedulerBinding
+          .instance.platformDispatcher.platformBrightness ==
+      Brightness.dark;
   bool _useSystemTheme = true;
 
   bool get isDarkMode => _isDarkMode;

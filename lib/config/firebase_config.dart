@@ -32,7 +32,7 @@ class FirebaseConfig {
   // Android yapılandırması
   static const FirebaseOptions androidOptions = FirebaseOptions(
     apiKey: "AIzaSyByEPTiAdkUZonu8RZ4nn8Y9l0DAxQvSB0",
-    appId: "1:194399373985:android:c3983f40a8aa60b1487ee0",
+    appId: "1:194399373985:android:39f372543f777405487ee0",
     messagingSenderId: "194399373985",
     projectId: "randevups-852ad",
     storageBucket: "randevups-852ad.firebasestorage.app",

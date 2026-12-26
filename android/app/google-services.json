@@ -8,14 +8,22 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:194399373985:android:c3983f40a8aa60b1487ee0",
+        "mobilesdk_app_id": "1:194399373985:android:39f372543f777405487ee0",
         "android_client_info": {
           "package_name": "com.randeupps.app"
         }
       },
       "oauth_client": [
         {
-          "client_id": "194399373985-ep9okfrhvfm92a402a16ss04r2co2l3d.apps.googleusercontent.com",
+          "client_id": "194399373985-er27a6f9ht4qn29deebgng9qrncpre8v.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.randeupps.app",
+            "certificate_hash": "41f18d467463b536a556a9eedc2856eefb83131d"
+          }
+        },
+        {
+          "client_id": "194399373985-j8qg4gfb547g8m7odi38actpalp6s5ik.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.randeupps.app",
@@ -40,10 +48,10 @@
               "client_type": 3
             },
             {
-              "client_id": "194399373985-ociq4s3qo9lo19bnkbnifr1venfctsje.apps.googleusercontent.com",
+              "client_id": "194399373985-14v6ssdmojqna2t3l7aq25eudhm6dvju.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.example.randeups"
+                "bundle_id": "com.randeups.app"
               }
             }
           ]

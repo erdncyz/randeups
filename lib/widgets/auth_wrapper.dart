@@ -7,6 +7,7 @@ import '../screens/login_screen.dart';
 import '../screens/onboarding_screen.dart';
 import '../screens/shell_screen.dart';
 import '../screens/verify_email_screen.dart';
+import '../ui/hero_surface.dart';
 import '../ui/kit.dart';
 
 /// Oturum durumuna göre kök ekranı seçer.
@@ -17,7 +18,9 @@ class AuthWrapper extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.select<Session, SessionState>((s) => s.state);
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 250),
+      duration: const Duration(milliseconds: 320),
+      // Giden ekran geçiş bitene kadar altta opak kalır; arada kararma olmaz.
+      switchOutCurve: const Threshold(0),
       child: KeyedSubtree(
         key: ValueKey(state),
         child: switch (state) {
@@ -39,10 +42,8 @@ class _Splash extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final failed = context.select<Session, bool>((s) => s.loadFailed);
-    return Scaffold(
-      body: failed
-          ? ErrorRetry(onRetry: context.read<Session>().retry)
-          : const Center(child: BrandLoader(size: 76)),
-    );
+    return failed
+        ? Scaffold(body: ErrorRetry(onRetry: context.read<Session>().retry))
+        : const SplashView();
   }
 }

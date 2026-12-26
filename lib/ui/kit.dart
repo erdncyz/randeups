@@ -403,7 +403,7 @@ class SectionTitle extends StatelessWidget {
 
 // ------------------------------------------------------------------ Düğmeler
 
-enum ButtonKind { primary, soft, outline, danger, light }
+enum ButtonKind { primary, soft, outline, danger, light, mint, glass }
 
 class AppButton extends StatelessWidget {
   final String label;
@@ -434,6 +434,8 @@ class AppButton extends StatelessWidget {
       ButtonKind.outline => (c.surface, c.textPrimary),
       // Koyu çam yüzeyin üstünde.
       ButtonKind.light => (Colors.white, LightColors.primaryDark),
+      ButtonKind.mint => (OnHero.mint, const Color(0xFF062A23)),
+      ButtonKind.glass => (const Color(0x14FFFFFF), Colors.white),
       ButtonKind.danger => (c.wash(c.error), c.error),
     };
     return SizedBox(
@@ -451,9 +453,12 @@ class AppButton extends StatelessWidget {
           textStyle: txt(compact ? 14 : 16, 700, fg),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(compact ? 14 : 18),
-            side: kind == ButtonKind.outline
-                ? BorderSide(color: c.border, width: 1.2)
-                : BorderSide.none,
+            side: switch (kind) {
+              ButtonKind.outline => BorderSide(color: c.border, width: 1.2),
+              ButtonKind.glass =>
+                const BorderSide(color: Color(0x52FFFFFF), width: 1.2),
+              _ => BorderSide.none,
+            },
           ),
         ),
         child: loading

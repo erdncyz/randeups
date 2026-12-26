@@ -81,54 +81,6 @@ class _BrandPainter extends CustomPainter {
       old.progress != progress || old.onDark != onDark;
 }
 
-/// Çizilip silinen marka işareti: açılış ve tam sayfa bekleme.
-class BrandLoader extends StatefulWidget {
-  final double size;
-  const BrandLoader({super.key, this.size = 64});
-
-  @override
-  State<BrandLoader> createState() => _BrandLoaderState();
-}
-
-class _BrandLoaderState extends State<BrandLoader>
-    with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1900));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    MediaQuery.disableAnimationsOf(context)
-        ? _controller.stop()
-        : _controller.repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        label: context.t('Yükleniyor', 'Loading'),
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            if (!_controller.isAnimating) return BrandMark(size: widget.size);
-            final t = _controller.value;
-            // Çiz, kısa bekle, yumuşakça sil.
-            final draw =
-                Curves.easeInOutCubic.transform((t / 0.55).clamp(0.0, 1.0));
-            final fade = 1 - ((t - 0.84) / 0.16).clamp(0.0, 1.0);
-            return Opacity(
-                opacity: fade,
-                child: BrandMark(size: widget.size, progress: draw));
-          },
-        ),
-      );
-}
-
 /// Düğmede metnin yerini alan üç nokta.
 class LoadingDots extends StatefulWidget {
   final Color color;

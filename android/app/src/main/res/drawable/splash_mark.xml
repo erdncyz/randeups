@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 açılış simgesi 288 dp'lik tuvalde ortalanır; işaret 88 dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp" android:height="288dp"
+    android:viewportWidth="288" android:viewportHeight="288">
+    <group android:translateX="100" android:translateY="100" android:scaleX="1.46667" android:scaleY="1.46667">
+        <path android:pathData="M45,50C41,53 36,55 30,55C16,55 5,44 5,30S16,5 30,5" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="60" android:endX="60" android:endY="0" android:startColor="#3FBF97" android:endColor="#A6F5D8" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M29,39L55,13" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="60" android:endX="60" android:endY="0" android:startColor="#3FBF97" android:endColor="#A6F5D8" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M38,13H55V30" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="60" android:endX="60" android:endY="0" android:startColor="#3FBF97" android:endColor="#A6F5D8" />
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

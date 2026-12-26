@@ -3,9 +3,9 @@
   "short_name": "Randeups",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#F5F8F6",
-  "theme_color": "#F5F8F6",
-  "description": "Randevu al, işletmeni yönet. Kişiler ve işletmeler için randevu uygulaması.",
+  "background_color": "#0D443A",
+  "theme_color": "#0D443A",
+  "description": "Arkadaşından ya da bir işletmeden randevu al. Boş saati gör, seç, onayını al.",
   "prefer_related_applications": false,
   "categories": [
     "productivity",

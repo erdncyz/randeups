@@ -79,3 +79,19 @@ for size in (192, 512):
     save(rounded, f"web/icons/Icon-{size}.png", size)
     save(full, f"web/icons/Icon-maskable-{size}.png", size, alpha=False)
 save(rounded, "web/favicon.png", 48)
+
+# Açılış ekranı işareti: 88 pt, Flutter'daki SplashView ile aynı boy ve renk.
+def mint(size):
+    low, high = (0x3F, 0xBF, 0x97), (0xA6, 0xF5, 0xD8)
+    small = Image.new("RGB", (256, 256))
+    small.putdata([
+        tuple(round(a + (b - a) * (x + 255 - y) / 510) for a, b in zip(low, high))
+        for y in range(256) for x in range(256)])
+    out = small.resize((N, N), Image.BICUBIC).convert("RGBA")
+    out.putalpha(mark(1).getchannel("A"))
+    return out.resize((size, size), Image.LANCZOS)
+
+
+launch = ROOT / "ios/Runner/Assets.xcassets/LaunchImage.imageset"
+for k in (1, 2, 3):
+    mint(88 * k).save(launch / f"LaunchMark@{k}x.png")

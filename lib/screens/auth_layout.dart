@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/language_provider.dart';
+import '../ui/booking_demo.dart';
+import '../ui/hero_surface.dart';
 import '../ui/kit.dart';
 
 /// Giriş, kayıt ve kurulum ekranlarının ortak yerleşimi. Geniş ekranda
@@ -59,46 +61,70 @@ class AuthLayout extends StatelessWidget {
 }
 
 class LanguageToggle extends StatelessWidget {
-  const LanguageToggle({super.key});
+  final bool onDark;
+  const LanguageToggle({super.key, this.onDark = false});
 
   @override
-  Widget build(BuildContext context) => TextButton.icon(
-        onPressed: context.read<LanguageProvider>().toggleLanguage,
-        icon: Icon(Icons.language_rounded,
-            size: 18, color: context.c.textSecondary),
-        label: Text(context.english ? 'Türkçe' : 'English',
-            style: txt(14, 700, context.c.textSecondary)),
-      );
+  Widget build(BuildContext context) {
+    final color = onDark ? OnHero.soft : context.c.textSecondary;
+    return TextButton.icon(
+      onPressed: context.read<LanguageProvider>().toggleLanguage,
+      icon: Icon(Icons.language_rounded, size: 18, color: color),
+      label: Text(context.english ? 'Türkçe' : 'English',
+          style: txt(14, 700, color)),
+    );
+  }
+}
+
+/// Karşılama ve marka panelinin ortak başlığı.
+class HeroHeadline extends StatelessWidget {
+  final double size;
+  const HeroHeadline({super.key, required this.size});
+
+  @override
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+            context.t('Saatini seç,\ngerisi tamam.',
+                'Pick a time.\nYou\'re all set.'),
+            style: txt(size, 800, Colors.white,
+                height: 1.08, spacing: -size * 0.032)),
+        SizedBox(height: size * 0.32),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+              context.t(
+                  'Arkadaşının ya da bir işletmenin boş saatini gör, sana uyanı al.',
+                  'See when a friend or a business is free and take the time that suits you.'),
+              style: txt(
+                  (size * 0.36).clamp(16, 20).toDouble(), 500, OnHero.soft,
+                  height: 1.5)),
+        ),
+      ]);
 }
 
 class BrandPanel extends StatelessWidget {
   const BrandPanel({super.key});
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: HeroPanel(
-          radius: 32,
-          padding: const EdgeInsets.all(48),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Wordmark(onDark: true),
-              const Spacer(),
-              const Center(child: DayPreview()),
-              const Spacer(),
-              Text(
-                  context.t('Randevun,\niki dokunuş uzakta.',
-                      'Your next appointment,\ntwo taps away.'),
-                  style:
-                      txt(40, 800, Colors.white, height: 1.12, spacing: -1.2)),
-              const SizedBox(height: 14),
-              Text(
-                  context.t(
-                      'Boş saatleri gör, seç, onayını al. Telefon trafiği yok.',
-                      'See open times, pick one, get confirmed. No phone tag.'),
-                  style: txt(17, 500, OnHero.soft, height: 1.5)),
-            ],
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.all(20),
+        child: ClipRRect(
+          borderRadius: BorderRadius.all(Radius.circular(32)),
+          child: HeroSurface(
+            child: Padding(
+              padding: EdgeInsets.all(48),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wordmark(onDark: true),
+                  Spacer(),
+                  Center(child: BookingDemo()),
+                  Spacer(),
+                  HeroHeadline(size: 44),
+                ],
+              ),
+            ),
           ),
         ),
       );
@@ -121,69 +147,4 @@ class Wordmark extends StatelessWidget {
                   spacing: -0.6, height: 1)),
         ],
       );
-}
-
-/// Ürünün ne yaptığını gösteren gün çizelgesi (dekoratif).
-class DayPreview extends StatelessWidget {
-  const DayPreview({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget row(String time, Widget child) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(children: [
-            SizedBox(
-                width: 52, child: Text(time, style: txt(13, 600, OnHero.soft))),
-            Expanded(child: child),
-          ]),
-        );
-    Widget block(String title, String sub, Color bg, Color fg) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          decoration:
-              BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
-          child: Row(children: [
-            Expanded(
-                child: Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: txt(14, 700, fg))),
-            const SizedBox(width: 8),
-            Text(sub, style: txt(12.5, 600, fg.withValues(alpha: 0.8))),
-          ]),
-        );
-    final open = Container(
-      height: 42,
-      alignment: Alignment.centerLeft,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: OnHero.faint)),
-      child: Text(context.t('Boş', 'Open'), style: txt(13, 600, OnHero.soft)),
-    );
-    return ExcludeSemantics(
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 380),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-            color: const Color(0x33031A15),
-            border: Border.all(color: const Color(0x1AFFFFFF)),
-            borderRadius: BorderRadius.circular(24)),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          row(
-              '10:00',
-              block(context.t('Saç kesimi', 'Haircut'),
-                  context.t('30 dk', '30 min'), OnHero.faint, Colors.white)),
-          row('10:30', open),
-          row(
-              '11:00',
-              block(context.t('Senin randevun', 'Your appointment'),
-                  context.t('45 dk', '45 min'), OnHero.mint, OnHero.bottom)),
-          row(
-              '12:00',
-              block(context.t('Sakal tıraşı', 'Beard trim'),
-                  context.t('20 dk', '20 min'), OnHero.faint, Colors.white)),
-        ]),
-      ),
-    );
-  }
 }
